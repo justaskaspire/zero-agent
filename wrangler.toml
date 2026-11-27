@@ -1,6 +1,6 @@
 name = "zero-agent"
 main = "index.js"
-compatibility_date = "2026-11-28"
+compatibility_date = "2026-11-27"
 workers_dev = true
 
 [ai]
