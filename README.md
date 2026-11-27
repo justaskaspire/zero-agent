@@ -7,15 +7,26 @@ A small Cloudflare Worker that combines model-based intent selection with determ
 - `index.js` — Worker implementation.
 - `wrangler.toml` — Workers AI and rate-limit bindings.
 - `tests/worker.test.js` — Node.js built-in test suite.
-- `package.json` — ESM mode and test command.
+- `package.json` — ESM mode, test/build/deploy scripts, and Wrangler CLI.
 
 ## Required Cloudflare configuration
 
-1. Deploy this repository as a Cloudflare Worker named `zero-agent`.
-2. Keep the Workers AI binding named `AI`; it is declared in `wrangler.toml`.
-3. Add the Worker secret `AGENT_API_KEY` in Cloudflare. Do not put its value in GitHub.
-4. The `AGENT_RATE_LIMITER` binding is declared in `wrangler.toml` and limits requests to 20 per 60 seconds per Cloudflare location. Cloudflare documents these limits as approximate, not globally strict.
-5. Optional: set `AI_MODEL` as a Worker environment variable to override the default model.
+1. Connect this repository to Cloudflare Workers Builds and use the repository root.
+2. Keep the Worker name as `zero-agent`.
+3. Keep the Workers AI binding named `AI`; it is declared in `wrangler.toml`.
+4. Add the Worker secret `AGENT_API_KEY` in Cloudflare. Do not put its value in GitHub.
+5. The `AGENT_RATE_LIMITER` binding is declared in `wrangler.toml` and limits authenticated requests to 20 per 60 seconds per Cloudflare location. Cloudflare documents these limits as approximate, not globally strict.
+6. Optional: set `AI_MODEL` as a Worker environment variable to override the default model.
+
+Wrangler 4.36.0 or later is required for the rate-limiting binding. The project declares Wrangler as a development dependency.
+
+## Cloudflare Workers Builds commands
+
+- Root directory: `/`
+- Build command: `npm run build` (runs the test suite)
+- Deploy command: `npm run deploy` (runs `wrangler deploy`)
+
+There is no separate compilation step.
 
 ## Routes
 
@@ -36,16 +47,21 @@ Content-Type: application/json
 
 ## Local tests
 
-Requires Node.js with the built-in test runner:
+Requires Node.js:
 
 ```bash
+npm install
 npm test
 ```
 
 The tests use mocked AI and rate-limit bindings. They do not call Cloudflare or consume Workers AI usage.
 
-## Deployment
+## Deployment verification
 
-Cloudflare Workers Builds should deploy the Worker from the repository root using Wrangler. The project has no compilation step. Set the deploy command to `npx wrangler deploy` if the build configuration asks for one.
+After Cloudflare reports a successful deployment:
 
-The Worker is not considered live until Cloudflare deployment succeeds and `/ready` plus an authenticated `POST /api/agent` request have been tested.
+1. Open `/health` to verify the Worker responds.
+2. Open `/ready` to verify the secret and bindings are configured.
+3. Send an authenticated `POST /api/agent` request and verify a response.
+
+The Worker is not considered live until these checks pass.
