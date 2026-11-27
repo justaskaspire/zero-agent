@@ -1,22 +1,13 @@
 /**
- * ZERO AGENT v0.1
- * Cloudflare Worker: one-request, hybrid AI + deterministic tools.
- *
- * Required bindings/secrets:
- *   AI              Workers AI binding
- *   AGENT_API_KEY   Worker secret used to protect POST /api/agent
- *
- * Optional variable:
- *   AI_MODEL        Defaults to @cf/google/gemma-4-26b-a4b-it
- *
- * Routes:
- *   GET  /          Basic service status
- *   GET  /health    Health check
- *   POST /api/agent { "message": "..." }
+ * ZERO AGENT v0.2
+ * Cloudflare Worker: AI reasoning with a small set of deterministic tools.
+ * Required bindings/secrets: AI, AGENT_API_KEY, AGENT_RATE_LIMITER.
+ * Optional variable: AI_MODEL.
  */
 
 const DEFAULT_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const MAX_MESSAGE_LENGTH = 4000;
+const MAX_BODY_BYTES = 64 * 1024;
 
 export default {
   async fetch(request, env) {
@@ -26,14 +17,22 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders() });
     }
 
-    if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/health")) {
-      return json({
-        ok: true,
-        name: "ZERO AGENT",
-        version: "0.1.0",
-        status: "online",
-        endpoint: "POST /api/agent"
-      });
+    if (request.method === "GET" && url.pathname === "/") {
+      return json({ ok: true, name: "ZERO AGENT", version: "0.2.0", status: "online", endpoint: "POST /api/agent" });
+    }
+
+    if (request.method === "GET" && url.pathname === "/health") {
+      return json({ ok: true, status: "alive", version: "0.2.0" });
+    }
+
+    if (request.method === "GET" && url.pathname === "/ready") {
+      const missing = [];
+      if (!env.AGENT_API_KEY) missing.push("AGENT_API_KEY");
+      if (!env.AI || typeof env.AI.run !== "function") missing.push("AI binding");
+      if (!env.AGENT_RATE_LIMITER || typeof env.AGENT_RATE_LIMITER.limit !== "function") missing.push("AGENT_RATE_LIMITER binding");
+      return missing.length
+        ? json({ ok: false, status: "not_ready", missing }, 503)
+        : json({ ok: true, status: "ready", version: "0.2.0" });
     }
 
     if (url.pathname !== "/api/agent") {
@@ -44,12 +43,8 @@ export default {
       return json({ ok: false, error: "Method not allowed. Use POST." }, 405);
     }
 
-    // Keep the endpoint closed until an API key is configured in Worker secrets.
     if (!env.AGENT_API_KEY) {
-      return json({
-        ok: false,
-        error: "Server is not configured yet. Add the AGENT_API_KEY secret."
-      }, 503);
+      return json({ ok: false, error: "Server is not configured." }, 503);
     }
 
     const suppliedKey = request.headers.get("Authorization") || "";
@@ -57,15 +52,43 @@ export default {
       return json({ ok: false, error: "Unauthorized" }, 401);
     }
 
+    if (!env.AGENT_RATE_LIMITER || typeof env.AGENT_RATE_LIMITER.limit !== "function") {
+      return json({ ok: false, error: "Server rate limiter is not configured." }, 503);
+    }
+
+    try {
+      const { success } = await env.AGENT_RATE_LIMITER.limit({ key: "zero-agent-api" });
+      if (!success) {
+        return json({ ok: false, error: "Rate limit exceeded. Try again shortly." }, 429);
+      }
+    } catch (error) {
+      console.error("ZERO AGENT rate limiter error:", error);
+      return json({ ok: false, error: "Request protection is temporarily unavailable." }, 503);
+    }
+
     if (!env.AI || typeof env.AI.run !== "function") {
-      return json({ ok: false, error: "Workers AI binding (AI) is missing." }, 503);
+      return json({ ok: false, error: "AI service is not configured." }, 503);
+    }
+
+    let bodyText;
+    try {
+      bodyText = await readBodyLimited(request, MAX_BODY_BYTES);
+    } catch (error) {
+      if (error instanceof RequestBodyTooLargeError) {
+        return json({ ok: false, error: `Request body is too large (maximum ${MAX_BODY_BYTES} bytes).` }, 413);
+      }
+      return json({ ok: false, error: "Could not read request body." }, 400);
     }
 
     let body;
     try {
-      body = await request.json();
+      body = JSON.parse(bodyText);
     } catch {
       return json({ ok: false, error: "Request body must be valid JSON." }, 400);
+    }
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return json({ ok: false, error: "Request body must be a JSON object." }, 400);
     }
 
     const message = typeof body.message === "string" ? body.message.trim() : "";
@@ -78,26 +101,57 @@ export default {
 
     try {
       const result = await runAgent(message, env);
-      return json({
-        ok: true,
-        agent: "ZERO AGENT",
-        version: "0.1.0",
-        ...result
-      });
+      return json({ ok: true, agent: "ZERO AGENT", version: "0.2.0", ...result });
     } catch (error) {
       console.error("ZERO AGENT error:", error);
-      return json({
-        ok: false,
-        error: "The agent could not complete the request.",
-        detail: error instanceof Error ? error.message : "Unknown error"
-      }, 500);
+      return json({ ok: false, error: "The agent could not complete the request." }, 500);
     }
   }
 };
 
+class RequestBodyTooLargeError extends Error {}
+
+async function readBodyLimited(request, maxBytes) {
+  const contentLength = request.headers.get("Content-Length");
+  if (contentLength !== null) {
+    const declaredLength = Number(contentLength);
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      throw new RequestBodyTooLargeError();
+    }
+  }
+
+  if (!request.body) return "";
+
+  const reader = request.body.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        throw new RequestBodyTooLargeError();
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 async function runAgent(message, env) {
   const model = env.AI_MODEL || DEFAULT_MODEL;
-
   const systemPrompt = [
     "You are ZERO AGENT, a small hybrid AI agent.",
     "Choose exactly one action for the user's request.",
@@ -116,40 +170,33 @@ async function runAgent(message, env) {
       { role: "user", content: message }
     ],
     temperature: 0.1,
-    max_tokens: 500
+    max_tokens: 500,
+    chat_template_kwargs: { enable_thinking: false }
   });
 
   const raw = typeof aiResult === "string"
     ? aiResult
-    : (aiResult?.response || aiResult?.result || "");
+    : (aiResult?.response ?? aiResult?.result ?? "");
 
-  if (!raw || typeof raw !== "string") {
+  if (typeof raw !== "string" || !raw.trim()) {
     throw new Error("The AI model returned an empty or unexpected response.");
   }
 
   const decision = parseModelJson(raw);
+  if (!decision || typeof decision !== "object" || Array.isArray(decision)) {
+    throw new Error("The AI model returned an invalid action object.");
+  }
 
   if (decision.action === "calculator") {
     if (typeof decision.expression !== "string") {
       throw new Error("The model selected calculator without an expression.");
     }
-    return {
-      action: "calculator",
-      input: decision.expression,
-      result: calculate(decision.expression)
-    };
+    return { action: "calculator", input: decision.expression, result: calculate(decision.expression) };
   }
 
   if (decision.action === "datetime") {
     const now = new Date();
-    return {
-      action: "datetime",
-      result: {
-        iso: now.toISOString(),
-        utc: now.toUTCString(),
-        note: "Time is reported in UTC."
-      }
-    };
+    return { action: "datetime", result: { iso: now.toISOString(), utc: now.toUTCString(), note: "Time is reported in UTC." } };
   }
 
   if (decision.action === "answer" && typeof decision.message === "string") {
@@ -161,8 +208,8 @@ async function runAgent(message, env) {
 
 function parseModelJson(text) {
   const cleaned = text.trim()
-    .replace(/^\`\`\`(?:json)?\s*/i, "")
-    .replace(/\s*\`\`\`$/, "");
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/, "");
 
   try {
     return JSON.parse(cleaned);
@@ -176,7 +223,6 @@ function parseModelJson(text) {
   }
 }
 
-// Small recursive-descent parser: evaluates arithmetic without eval() or Function().
 function calculate(source) {
   if (source.length > 100) throw new Error("Calculator expression is too long.");
 
