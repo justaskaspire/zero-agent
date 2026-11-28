@@ -19,9 +19,28 @@ export async function executePlan(plan, registry, {
   if (!Number.isFinite(taskTimeoutMs) || taskTimeoutMs < 100 || taskTimeoutMs > 60_000) throw new Error("Invalid task timeout.");
   if (!Number.isFinite(planTimeoutMs) || planTimeoutMs < 100 || planTimeoutMs > 120_000) throw new Error("Invalid plan timeout.");
 
-  const tasks = new Map();
+  // Model-generated identifiers are labels, not trusted control data. Assign
+  // stable internal IDs by task order and remap dependency references safely.
+  const aliases = new Map();
   for (const task of plan.tasks) {
-    if (!task || typeof task.id !== "string" || !/^[a-zA-Z0-9_-]{1,32}$/.test(task.id)) throw new Error("Invalid task identifier.");
+    if (!task || task.id === undefined || task.id === null) continue;
+    const key = `${typeof task.id}:${String(task.id)}`;
+    if (aliases.has(key)) throw new Error("Duplicate task identifier.");
+    aliases.set(key, `task_${aliases.size + 1}`);
+  }
+  const normalizedTasks = plan.tasks.map((task, index) => {
+    const id = `task_${index + 1}`;
+    const dependencies = task && Array.isArray(task.depends_on)
+      ? task.depends_on.map(dependency => {
+          const key = `${typeof dependency}:${String(dependency)}`;
+          return aliases.get(key) || dependency;
+        })
+      : task?.depends_on;
+    return { ...task, id, depends_on: dependencies };
+  });
+
+  const tasks = new Map();
+  for (const task of normalizedTasks) {
     if (tasks.has(task.id)) throw new Error("Duplicate task identifier.");
     if (!registry.has(task.tool)) throw new Error("Unsupported tool in plan.");
     if (typeof task.input !== "string" || task.input.length > 2000) throw new Error("Invalid task input.");
@@ -111,7 +130,7 @@ export async function executePlan(plan, registry, {
         approval: { tool: task.tool, task_id: task.id, message: "This tool needs explicit user approval. No action was performed." },
         plan: planSummary(tasks), task_results: results,
         pending_execution: {
-          plan: plan.tasks.map(item => ({ id: item.id, tool: item.tool, input: item.input, depends_on: item.depends_on || [] })),
+          plan: [...tasks.values()].map(item => ({ id: item.id, tool: item.tool, input: item.input, depends_on: item.depends_on || [] })),
           task_results: results,
           completed_task_ids: alreadyCompleted,
           task_id: task.id
