@@ -108,6 +108,62 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/goals" || url.pathname.startsWith("/api/goals/")) {
+      if (!["GET", "POST", "PATCH", "DELETE"].includes(request.method)) return json({ ok: false, error: "Method not allowed." }, 405);
+      if (!env.AGENT_API_KEY || (request.headers.get("Authorization") || "") !== `Bearer ${env.AGENT_API_KEY}`) {
+        return json({ ok: false, error: "Unauthorized" }, 401);
+      }
+      if (!env.AGENT_RATE_LIMITER || typeof env.AGENT_RATE_LIMITER.limit !== "function") return json({ ok: false, error: "Server rate limiter is not configured." }, 503);
+      try {
+        const limited = await env.AGENT_RATE_LIMITER.limit({ key: "zero-agent-goals" });
+        if (!limited.success) return json({ ok: false, error: "Rate limit exceeded." }, 429);
+      } catch { return json({ ok: false, error: "Request protection is unavailable." }, 503); }
+      if (!env.AGENT_DB || typeof env.AGENT_DB.prepare !== "function") return json({ ok: false, error: "Persistent goals require the AGENT_DB D1 binding and initial memory migration." }, 503);
+
+      const store = createMemoryStore(env.AGENT_DB);
+      const match = url.pathname.match(/^\/api\/goals\/([A-Za-z0-9-]+)$/);
+      try {
+        if (request.method === "GET" && url.pathname === "/api/goals") {
+          const memories = await store.listMemories(50);
+          const goals = memories.filter(item => item.category === "goal").map(decodeGoal).filter(Boolean);
+          return json({ ok: true, goals });
+        }
+        if (request.method === "POST" && url.pathname === "/api/goals") {
+          const input = JSON.parse(await readBodyLimited(request, 8 * 1024));
+          const goal = validateGoal(input);
+          if (!goal) return json({ ok: false, error: "Provide a title (1–100 chars), description (up to 1000 chars), and valid status." }, 400);
+          const id = crypto.randomUUID();
+          await store.remember({ id, category: "goal", content: JSON.stringify(goal) });
+          return json({ ok: true, goal: { id, ...goal } }, 201);
+        }
+        if (!match || !["PATCH", "DELETE"].includes(request.method)) return json({ ok: false, error: "Use GET/POST /api/goals or PATCH/DELETE /api/goals/{id}." }, 405);
+        const id = match[1];
+        const memories = await store.listMemories(50);
+        const current = memories.find(item => item.id === id && item.category === "goal");
+        if (!current) return json({ ok: false, error: "Goal not found." }, 404);
+        if (request.method === "DELETE") {
+          await store.deleteMemory(id);
+          return json({ ok: true, deleted: true });
+        }
+        const input = JSON.parse(await readBodyLimited(request, 8 * 1024));
+        let previous;
+        try { previous = JSON.parse(current.content); } catch { previous = { title: current.content, description: "", status: "active" }; }
+        const goal = validateGoal({
+          title: input?.title ?? previous.title,
+          description: input?.description ?? previous.description,
+          status: input?.status ?? previous.status
+        });
+        if (!goal) return json({ ok: false, error: "Invalid goal update." }, 400);
+        const updated = await store.updateMemory({ id, category: "goal", content: JSON.stringify(goal) });
+        if (!updated) return json({ ok: false, error: "Goal could not be updated." }, 409);
+        return json({ ok: true, goal: { id, ...goal } });
+      } catch (error) {
+        if (error instanceof RequestBodyTooLargeError) return json({ ok: false, error: "Goal request is too large." }, 413);
+        if (error instanceof SyntaxError) return json({ ok: false, error: "Body must be valid JSON." }, 400);
+        return json({ ok: false, error: "Goal operation failed." }, 500);
+      }
+    }
+
     if (url.pathname === "/api/memory") {
       if (!["GET", "POST", "DELETE"].includes(request.method)) return json({ ok: false, error: "Method not allowed." }, 405);
       if (!env.AGENT_API_KEY || (request.headers.get("Authorization") || "") !== `Bearer ${env.AGENT_API_KEY}`) {
@@ -272,6 +328,27 @@ export default {
     }
   }
 };
+
+
+function validateGoal(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const title = typeof input.title === "string" ? input.title.trim() : "";
+  const description = typeof input.description === "string" ? input.description.trim() : "";
+  const status = input.status === undefined ? "active" : input.status;
+  if (!title || title.length > 100 || description.length > 1000 ||
+      !["active", "paused", "completed"].includes(status)) return null;
+  return { title, description, status };
+}
+
+function decodeGoal(memory) {
+  try {
+    const goal = JSON.parse(memory.content);
+    if (!goal || typeof goal.title !== "string") return null;
+    return { id: memory.id, ...goal, created_at: memory.created_at };
+  } catch {
+    return { id: memory.id, title: String(memory.content).slice(0, 100), description: "", status: "active", created_at: memory.created_at };
+  }
+}
 
 class RequestBodyTooLargeError extends Error {}
 
