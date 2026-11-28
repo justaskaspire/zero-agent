@@ -23,12 +23,12 @@ The executor writes a checkpoint before starting a plan and after each completed
 
 A checkpoint cannot make an external side effect exactly-once: if a tool performs an action and the Worker stops before the checkpoint is durably saved, that tool may run again after recovery. Current registered tools are primarily research/reasoning utilities; this remains an important design constraint for future side-effecting tools.
 
-The job runner uses the same `runAgent` pipeline as synchronous requests. Approval-required outcomes are saved in the approvals table and the job records the approval ID with status `awaiting_approval`. Completed, failed, and approval-required outcomes map to `completed`, `failed`, and `awaiting_approval`.
+The job runner uses the same `runAgent` pipeline as synchronous requests. Approval-required outcomes are saved in the approvals table and linked to the originating job. The Jobs panel shows the approval ID; approving or rejecting the request updates the associated job to its final status. If another approval is needed, the job remains `awaiting_approval` and is linked to the next approval. Completed, failed, and approval-required outcomes map to `completed`, `failed`, and `awaiting_approval`.
 
 ## Database setup
 
 - `migrations/0003_agent_jobs.sql` creates the original job table.
-- `migrations/0004_agent_job_checkpoints.sql` additively adds retry, fencing, completion, and checkpoint columns.
+- `migrations/0004_agent_job_checkpoints.sql` additively adds retry, fencing, completion, and checkpoint columns, plus the optional approval-to-job link.
 
 Neither migration has been applied to production as part of this development work. Apply them in order only after separate review and explicit approval.
 
