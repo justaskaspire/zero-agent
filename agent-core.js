@@ -59,7 +59,9 @@ export async function executePlan(plan, registry, {
       task.status = "running";
       const context = Object.fromEntries(task.depends_on.map(id => [id, results[id]]));
       let lastError;
-      for (let attempt = 0; attempt <= MAX_TASK_RETRIES; attempt += 1) {
+      const toolInfo = registry.describe().find(item => item.name === task.tool);
+      const maxAttempts = toolInfo?.permission === "approval_required" ? 0 : MAX_TASK_RETRIES;
+      for (let attempt = 0; attempt <= maxAttempts; attempt += 1) {
         const remainingTime = deadline - Date.now();
         if (remainingTime <= 0) {
           lastError = new Error("Plan execution time limit exceeded.");
@@ -79,7 +81,7 @@ export async function executePlan(plan, registry, {
       }
       return {
         id: task.id, ok: false, error: safeError(lastError),
-        attempts: lastError?.code === "APPROVAL_REQUIRED" ? 0 : MAX_TASK_RETRIES + 1,
+        attempts: lastError?.code === "APPROVAL_REQUIRED" ? 0 : maxAttempts + 1,
         code: lastError?.code
       };
     }));
