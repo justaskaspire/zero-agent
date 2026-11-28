@@ -108,7 +108,8 @@ function renderEvidence(article, records) {
     }
     panel.append(item);
   }
-  article.querySelector(".message-content").append(panel);
+  const container = article.querySelector(".message-content") || article;
+  container.append(panel);
 }
 
 async function sendMessage(text) {
@@ -154,8 +155,12 @@ async function loadHistory() {
       const card = document.createElement("article"); card.className = "data-card";
       const title = document.createElement("h3"); title.textContent = run.goal;
       const meta = document.createElement("p"); meta.textContent = `${run.status} · ${run.created_at ? new Date(run.created_at).toLocaleString() : "Date unavailable"}`;
-      const detail = document.createElement("pre"); detail.textContent = typeof run.result === "string" ? run.result : JSON.stringify(run.result, null, 2);
-      card.append(title, meta, detail); list.append(card);
+      const detail = document.createElement("pre");
+      const saved = run.result && typeof run.result === "object" ? run.result : null;
+      detail.textContent = saved ? (saved.answer || saved.error || "Run details saved.") : (typeof run.result === "string" ? run.result : JSON.stringify(run.result, null, 2));
+      card.append(title, meta, detail);
+      if (saved?.evidence_ledger) renderEvidence(card, saved.evidence_ledger);
+      list.append(card);
     }
   } catch (error) { makeEmpty(list, error.message); }
 }
