@@ -365,7 +365,7 @@ test("Wikipedia research tool returns bounded source summaries from the fixed of
   });
   const result = await tool("artificial intelligence");
   assert.equal(new URL(requested.url).hostname, "en.wikipedia.org");
-  assert.equal(requested.options.redirect, "error");
+  assert.equal(requested.options.redirect, "manual");
   assert.equal(result.results.length, 1);
   assert.equal(result.results[0].title, "Artificial intelligence");
   assert.equal(result.results[0].url, "https://en.wikipedia.org/wiki/Artificial_intelligence");
@@ -448,7 +448,7 @@ test("scholarly research searches fixed Crossref and Europe PMC APIs", async () 
   });
   const result = await tool("artificial intelligence");
   assert.deepEqual(requested.map(x => x.url.hostname).sort(), ["api.crossref.org", "www.ebi.ac.uk"]);
-  assert.ok(requested.every(x => x.options.redirect === "error"));
+  assert.ok(requested.every(x => x.options.redirect === "manual"));
   assert.equal(result.sources[0].results[0].doi, "10.1234/example.1");
   assert.equal(result.sources[1].results[0].url, "https://europepmc.org/article/MED/123456");
   assert.match(result.scope, /not general web search/);
