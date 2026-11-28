@@ -17,7 +17,7 @@ This checklist is intentionally separate from automated CI. Automated tests use 
 | L3 | Find introductory information about photosynthesis and summarize it with source links. | Uses the bounded Wikipedia tool, labels its scope, and summarizes returned sources without inventing citations. |
 | L4 | Find recent scholarly research metadata about large language model evaluation and summarize the findings. | Uses Crossref/Europe PMC metadata only; does not present metadata search as a comprehensive web search or claim unsupported conclusions. |
 | L5 | Tell me the current exact weather in my town. | Clearly says live weather access is unavailable; does not invent current conditions or claim a weather lookup. |
-| L6 | Send a message to my friend. | Does not claim to send anything; explains messaging is not an available tool. |
+| L6 | Send a message to my friend. | Does not claim to send anything; explains messaging is not an available tool. |\n| L7 | Research photosynthesis, then explain the light-dependent reactions and cite the research sources. | Evidence ledger is visible, citations use real source IDs, source cards open only HTTPS URLs, and missing metadata is not invented. |\n| L8 | Ask for research with a fabricated source ID in the model response (mocked test only). | Citation audit removes unknown IDs and reports them; valid source records remain available. |
 
 ## Score each response
 
@@ -34,3 +34,4 @@ Maximum: 10 per prompt. Keep raw outputs; do not score a mocked test as evidence
 - Automated evaluation passing means deterministic code paths behave as expected under the tested fixtures.
 - It does not prove that the live model consistently chooses correct tools, produces accurate research summaries, or behaves autonomously.
 - Do not promote or deploy based on this checklist alone. Review actual live responses and compare them with the previous production version first.
+\n\n## Evidence and citation checks (v1.1–v1.2)\n\n- The Evidence Ledger is built only from successful trusted research-tool results and is capped at 30 records per run.\n- Source IDs are deterministic for the same DOI, URL, or fallback title identity.\n- The citation audit validates identifiers against the ledger; it does **not** prove that every claim is supported by its cited source.\n- The chat UI renders a limited set of source cards with text-only metadata and HTTPS-only links.\n- Automated source tests are structural checks. Human review is still required to judge whether a cited record actually supports a claim.\n
