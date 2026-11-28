@@ -398,6 +398,17 @@ async function processNextJob(env) {
       if (!persisted) throw new Error("Job checkpoint lease was lost.");
     };
     const result = await runAgent(job.goal, env, { checkpoint: job.checkpoint, onCheckpoint });
+    if (result.action === "approval_required" && result.pending_execution && result.approval) {
+      const approvalId = crypto.randomUUID();
+      await store.createApproval({
+        id: approvalId,
+        taskId: result.approval.task_id,
+        tool: result.approval.tool,
+        goal: job.goal,
+        pendingExecution: result.pending_execution
+      });
+      result.approval_id = approvalId;
+    }
     const status = result.action === "failed" ? "failed"
       : result.action === "approval_required" ? "awaiting_approval" : "completed";
     const saved = await store.finishJob(job.id, job.claim_token, status, {
