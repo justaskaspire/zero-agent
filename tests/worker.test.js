@@ -697,3 +697,25 @@ test("goals API rejects invalid goal content and unauthenticated access", async 
   }), env);
   assert.equal(invalid.status, 400);
 });
+
+
+test("scholarly research applies validated publication-year filters to both providers", async () => {
+  const requested = [];
+  const tool = createScholarlyResearchTool({
+    fetchImpl: async url => {
+      const parsed = new URL(url);
+      requested.push(parsed);
+      if (parsed.hostname === "api.crossref.org") return new Response(JSON.stringify({ message: { items: [] } }), { status: 200 });
+      return new Response(JSON.stringify({ resultList: { result: [] } }), { status: 200 });
+    }
+  });
+  const result = await tool("AI evaluation from:2020 to:2024");
+  const crossref = requested.find(url => url.hostname === "api.crossref.org");
+  const europePmc = requested.find(url => url.hostname === "www.ebi.ac.uk");
+  assert.equal(crossref.searchParams.get("filter"), "from-pub-date:2020-01-01,until-pub-date:2024-12-31");
+  assert.match(europePmc.searchParams.get("query"), /FIRST_PDATE:\[2020-01-01 TO 2024-12-31\]/);
+  assert.deepEqual(result.filters, { from_year: 2020, to_year: 2024 });
+  assert.equal(result.query, "AI evaluation");
+  await assert.rejects(() => tool("AI evaluation from:2025 to:2020"), /cannot be after/);
+  await assert.rejects(() => tool("AI evaluation from:1800"), /between 1900 and 2100/);
+});
