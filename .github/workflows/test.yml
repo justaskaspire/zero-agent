@@ -25,5 +25,7 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Check browser application JavaScript syntax
+        run: node --check public/app.js
       - name: Run test suite
         run: npm test
