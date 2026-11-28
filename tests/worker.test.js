@@ -609,3 +609,91 @@ test("v1.0 task results safely support special object property names", async () 
   assert.equal(Object.hasOwn(result.task_results, "__proto__"), true);
   assert.equal(Object.getPrototypeOf(result.task_results), null);
 });
+
+
+test("D1 memory store updates an existing memory with validation", async () => {
+  const calls = [];
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return { run: async () => { calls.push({ sql, values }); return { meta: { changes: 1 } }; } };
+        }
+      };
+    }
+  };
+  const store = createMemoryStore(db);
+  assert.equal(await store.updateMemory({ id: "goal-1", category: "goal", content: "Updated goal" }), true);
+  assert.match(calls[0].sql, /UPDATE agent_memories/);
+  assert.deepEqual(calls[0].values, ["goal", "Updated goal", "goal-1"]);
+  await assert.rejects(() => store.updateMemory({ id: "goal-1", content: "" }), /between 1 and 1200/);
+});
+
+test("goals API creates, lists, updates, and deletes user-managed goals", async () => {
+  const rows = [];
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            run: async () => {
+              if (sql.startsWith("INSERT INTO agent_memories")) {
+                rows.push({ id: values[0], category: values[1], content: values[2], created_at: values[3] });
+                return { meta: { changes: 1 } };
+              }
+              if (sql.startsWith("UPDATE agent_memories")) {
+                const row = rows.find(item => item.id === values[2]);
+                if (row) { row.category = values[0]; row.content = values[1]; }
+                return { meta: { changes: row ? 1 : 0 } };
+              }
+              if (sql.startsWith("DELETE FROM agent_memories")) {
+                const before = rows.length;
+                for (let i = rows.length - 1; i >= 0; i -= 1) if (rows[i].id === values[0]) rows.splice(i, 1);
+                return { meta: { changes: before - rows.length } };
+              }
+              return { meta: { changes: 1 } };
+            },
+            all: async () => ({ results: rows.slice(0, values[0]).reverse() })
+          };
+        }
+      };
+    }
+  };
+  const env = makeEnv({ AGENT_DB: db });
+  const headers = { Authorization: `Bearer ${API_KEY}` };
+  const create = await worker.fetch(makeRequest("/api/goals", {
+    method: "POST", headers,
+    body: JSON.stringify({ title: "Learn AI engineering", description: "Study agents and models.", status: "active" })
+  }), env);
+  assert.equal(create.status, 201);
+  const created = await create.json();
+  assert.equal(created.goal.title, "Learn AI engineering");
+
+  const listed = await worker.fetch(makeRequest("/api/goals", { headers }), env);
+  assert.equal((await listed.json()).goals.length, 1);
+
+  const updated = await worker.fetch(makeRequest("/api/goals/" + created.goal.id, {
+    method: "PATCH", headers,
+    body: JSON.stringify({ status: "completed" })
+  }), env);
+  assert.equal(updated.status, 200);
+  assert.equal((await updated.json()).goal.status, "completed");
+
+  const deleted = await worker.fetch(makeRequest("/api/goals/" + created.goal.id, { method: "DELETE", headers }), env);
+  assert.equal(deleted.status, 200);
+  assert.equal((await deleted.json()).deleted, true);
+  const afterDelete = await worker.fetch(makeRequest("/api/goals", { headers }), env);
+  assert.equal((await afterDelete.json()).goals.length, 0);
+});
+
+test("goals API rejects invalid goal content and unauthenticated access", async () => {
+  const env = makeEnv({ AGENT_DB: { prepare: () => ({ bind: () => ({ run: async () => ({ meta: { changes: 1 } }), all: async () => ({ results: [] }) }) }) } });
+  const unauthenticated = await worker.fetch(makeRequest("/api/goals"), env);
+  assert.equal(unauthenticated.status, 401);
+  const invalid = await worker.fetch(makeRequest("/api/goals", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${API_KEY}` },
+    body: JSON.stringify({ title: "", status: "unknown" })
+  }), env);
+  assert.equal(invalid.status, 400);
+});
