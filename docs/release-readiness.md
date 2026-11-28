@@ -1,6 +1,6 @@
 # ZERO AGENT v2.0 release readiness
 
-Status: **v2.0.0 production deployment authorized by the user's instruction to proceed through deployment. All four D1 migrations have been applied and schema verification completed successfully; production Worker deployment is being prepared with pre/post-deployment health checks.**
+Status: **DEPLOYED — ZERO AGENT v2.0.0 is live on the production Cloudflare Worker. All four D1 migrations were applied and verified. Deployment workflow and post-deployment health/readiness smoke checks passed.**
 
 ## Audited source baseline
 
@@ -10,8 +10,8 @@ Status: **v2.0.0 production deployment authorized by the user's instruction to p
 - Release candidate branch: `experiment/phase-1-usability`.
 - Automated test run for the migration commit: [46154898346](https://github.com/justaskaspire/zero-agent/actions/runs/46154898346) — **success**, including browser JavaScript syntax validation and the full test suite.
 - Approved migration workflow: [46154898350](https://github.com/justaskaspire/zero-agent/actions/runs/46154898350) — **success**.
-- The production deployment workflow is restricted to this branch and requires the explicit `[deploy-v2.0]` commit marker. It reruns syntax checks and tests, checks the current Worker readiness, deploys, then verifies the v2.0 health and readiness endpoints. The user instructed us to continue through v2.0 deployment.
-- `main` and the deployed Worker were not changed by this audit.
+- Production deployment run [46155135922](https://github.com/justaskaspire/zero-agent/actions/runs/46155135922) — **success** on commit `cc00c5dc5a6a6daed56bb72f6cd37f00e1f86cdc`. It reran syntax checks and tests, confirmed the previous Worker was ready, deployed v2.0, and verified the deployed v2.0 health and readiness endpoints.
+- The production Worker now runs v2.0.0. `main` remains unchanged.
 
 ## Audit results
 
@@ -84,18 +84,19 @@ The migration workflow runs only on this release branch when a commit contains t
 | Version metadata | PASS | `package.json` and Worker health/readiness API version strings set to `2.0.0` |
 | Git release tag | DEFERRED | Create after successful production smoke checks |
 | Production D1 migrations | PASS | All four migrations applied and schema verification passed in run `46154898350` |
-| Production deployment | AUTHORIZED / IN PROGRESS | User asked to proceed through deployment; gated workflow reruns tests and performs pre/post-deployment smoke checks |
+| Production deployment | PASS | Deployment run `46155135922` succeeded on `cc00c5dc5a6a6daed56bb72f6cd37f00e1f86cdc`; preflight, deployment, `/health` version check, and `/ready` check all passed |
 
 ## Safe release sequence
 
 1. All four approved D1 migrations were applied and verified successfully.
-2. Run the production deployment workflow using the explicit `[deploy-v2.0]` marker.
-3. Confirm the deployed Worker reports version `2.0.0` and is ready.
-4. Continue controlled live checks for D1-backed API operations, Workers AI, Cron scheduling, approvals, and browser/mobile behavior.
+2. Production deployment completed successfully in run `46155135922`.
+3. Post-deployment `/health` and `/ready` checks confirmed version `2.0.0` and readiness.
+4. Continue controlled live checks for D1-backed API operations, Workers AI task execution, Cron scheduling, approvals, and browser/mobile behavior.
 
 ## Explicitly not done
 
-- Production deployment is being initiated only through the approved v2.0 deployment workflow.
+- Production deployment completed successfully through the approved v2.0 deployment workflow.
 - All four remote D1 migrations have been applied and verified.
+- Post-deployment health and readiness checks passed.
 - No change to `main`.
 - No claim of live Cloudflare verification.
