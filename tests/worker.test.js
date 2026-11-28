@@ -36,8 +36,8 @@ async function post(message, env = makeEnv()) {
 }
 
 test("agent execution timeout defaults allow longer AI tool calls", () => {
-  assert.equal(DEFAULT_TASK_TIMEOUT_MS, 25_000);
-  assert.equal(DEFAULT_PLAN_TIMEOUT_MS, 60_000);
+  assert.equal(DEFAULT_TASK_TIMEOUT_MS, 45_000);
+  assert.equal(DEFAULT_PLAN_TIMEOUT_MS, 110_000);
 });
 
 test("root returns service information", async () => {
