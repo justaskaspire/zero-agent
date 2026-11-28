@@ -86,7 +86,7 @@ export async function executePlan(plan, registry, {
     task_results: { ...results },
     completed_task_ids: [...tasks.values()].filter(task => task.status === "completed").map(task => task.id)
   });
-  if (typeof onCheckpoint === "function") await onCheckpoint(checkpointState());
+  if (typeof onCheckpoint === "function") await persistCheckpoint(onCheckpoint, checkpointState);
   while (completed < tasks.size) {
     executionRounds += 1;
     if (executionRounds > MAX_PLAN_TASKS) throw new Error("Plan contains a dependency cycle.");
@@ -143,7 +143,7 @@ export async function executePlan(plan, registry, {
       completed += 1;
     }
     if (typeof onCheckpoint === "function" && waveResults.some(outcome => outcome.ok)) {
-      await onCheckpoint(checkpointState());
+      await persistCheckpoint(onCheckpoint, checkpointState);
     }
     if (failureOutcome) {
       return failedResult(tasks, results, completed, executionRounds, failureOutcome.error, failureOutcome.id);
@@ -208,4 +208,13 @@ function failedResult(tasks, results, completed, rounds, error, failedTaskId = n
 }
 function safeError(error) {
   return error instanceof Error ? error.message.slice(0, 160) : "Unknown tool error";
+}
+
+async function persistCheckpoint(callback, getState) {
+  try { await callback(getState()); }
+  catch (error) {
+    const failure = new Error("Could not persist the background task checkpoint.");
+    failure.code = "CHECKPOINT_PERSIST_FAILED";
+    throw failure;
+  }
 }
