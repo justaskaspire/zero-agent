@@ -54,7 +54,7 @@ function formatToolContext(context) {
   const entries = Object.entries(context || {});
   if (!entries.length) return "No prior task results.";
   return entries.map(([taskId, value]) => {
-    if (taskId === "__evidence_ledger__") {
+    if (taskId === "__zero_agent_evidence_ledger__") {
       return "Evidence Ledger (source records; cite source_id values exactly):\\n" + JSON.stringify(value).slice(0, 12000);
     }
     if (value && typeof value === "object" && Array.isArray(value.results)) {
