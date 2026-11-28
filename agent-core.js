@@ -84,29 +84,38 @@ export async function executePlan(plan, registry, {
       };
     }));
 
+    let approvalOutcome = null;
+    let failureOutcome = null;
     for (const outcome of waveResults) {
       const task = tasks.get(outcome.id);
       if (!outcome.ok) {
         task.status = outcome.code === "APPROVAL_REQUIRED" ? "awaiting_approval" : "failed";
-        if (outcome.code === "APPROVAL_REQUIRED") {
-          return {
-            action: "approval_required",
-            approval: { tool: task.tool, task_id: task.id, message: "This tool needs explicit user approval. No action was performed." },
-            plan: planSummary(tasks), task_results: results,
-            pending_execution: {
-              plan: plan.tasks.map(item => ({ id: item.id, tool: item.tool, input: item.input, depends_on: item.depends_on || [] })),
-              task_results: results,
-              completed_task_ids: [...completedSet],
-              task_id: task.id
-            },
-            execution: { completed, total: tasks.size, rounds: executionRounds }
-          };
-        }
-        return failedResult(tasks, results, completed, executionRounds, outcome.error, task.id);
+        if (outcome.code === "APPROVAL_REQUIRED") approvalOutcome ||= outcome;
+        else failureOutcome ||= outcome;
+        continue;
       }
       task.status = "completed";
       results[outcome.id] = outcome.value;
       completed += 1;
+    }
+    if (failureOutcome) {
+      return failedResult(tasks, results, completed, executionRounds, failureOutcome.error, failureOutcome.id);
+    }
+    if (approvalOutcome) {
+      const task = tasks.get(approvalOutcome.id);
+      const alreadyCompleted = [...tasks.values()].filter(item => item.status === "completed").map(item => item.id);
+      return {
+        action: "approval_required",
+        approval: { tool: task.tool, task_id: task.id, message: "This tool needs explicit user approval. No action was performed." },
+        plan: planSummary(tasks), task_results: results,
+        pending_execution: {
+          plan: plan.tasks.map(item => ({ id: item.id, tool: item.tool, input: item.input, depends_on: item.depends_on || [] })),
+          task_results: results,
+          completed_task_ids: alreadyCompleted,
+          task_id: task.id
+        },
+        execution: { completed, total: tasks.size, rounds: executionRounds }
+      };
     }
   }
 
