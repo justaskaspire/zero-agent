@@ -393,7 +393,11 @@ async function processNextJob(env) {
   }
   if (!job) return;
   try {
-    const onCheckpoint = async checkpoint => {\n      const persisted = await store.saveJobCheckpoint(job.id, job.claim_token, checkpoint);\n      if (!persisted) throw new Error("Job checkpoint lease was lost.");\n    };\n    const result = await runAgent(job.goal, env, { checkpoint: job.checkpoint, onCheckpoint });
+    const onCheckpoint = async checkpoint => {
+      const persisted = await store.saveJobCheckpoint(job.id, job.claim_token, checkpoint);
+      if (!persisted) throw new Error("Job checkpoint lease was lost.");
+    };
+    const result = await runAgent(job.goal, env, { checkpoint: job.checkpoint, onCheckpoint });
     const status = result.action === "failed" ? "failed"
       : result.action === "approval_required" ? "awaiting_approval" : "completed";
     const saved = await store.finishJob(job.id, job.claim_token, status, {
