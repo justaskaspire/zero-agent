@@ -17,6 +17,9 @@ const MAX_MESSAGE_LENGTH = 4000;
 const MAX_BODY_BYTES = 64 * 1024;
 
 export default {
+  async scheduled(_controller, env, ctx) {
+    ctx.waitUntil(processNextJob(env));
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
 
@@ -106,6 +109,49 @@ export default {
         await store.finishApproval(approvalId, "failed");
         console.error("ZERO AGENT approval resume failed:", error);
         return json({ ok: false, error: "Could not resume the approved task." }, 500);
+      }
+    }
+
+    if (url.pathname === "/api/jobs" || url.pathname.startsWith("/api/jobs/")) {
+      if (!["GET", "POST", "DELETE"].includes(request.method)) return json({ ok: false, error: "Method not allowed." }, 405);
+      if (!env.AGENT_API_KEY || (request.headers.get("Authorization") || "") !== `Bearer ${env.AGENT_API_KEY}`) {
+        return json({ ok: false, error: "Unauthorized" }, 401);
+      }
+      if (!env.AGENT_RATE_LIMITER || typeof env.AGENT_RATE_LIMITER.limit !== "function") return json({ ok: false, error: "Server rate limiter is not configured." }, 503);
+      try {
+        const limited = await env.AGENT_RATE_LIMITER.limit({ key: "zero-agent-jobs" });
+        if (!limited.success) return json({ ok: false, error: "Rate limit exceeded." }, 429);
+      } catch { return json({ ok: false, error: "Request protection is unavailable." }, 503); }
+      if (!env.AGENT_DB || typeof env.AGENT_DB.prepare !== "function") return json({ ok: false, error: "Durable jobs require the AGENT_DB binding and migrations." }, 503);
+      const store = createMemoryStore(env.AGENT_DB);
+      const match = url.pathname.match(/^\\/api\\/jobs\\/([A-Za-z0-9-]+)$/);
+      try {
+        if (request.method === "POST" && url.pathname === "/api/jobs") {
+          const input = JSON.parse(await readBodyLimited(request, 8 * 1024));
+          const goal = typeof input?.message === "string" ? input.message.trim() : "";
+          if (!goal || goal.length > MAX_MESSAGE_LENGTH) return json({ ok: false, error: "Provide a message between 1 and 4000 characters." }, 400);
+          const id = crypto.randomUUID();
+          await store.createJob({ id, goal });
+          return json({ ok: true, job: { id, status: "pending", goal, created_at: Date.now() } }, 202);
+        }
+        if (request.method === "GET" && url.pathname === "/api/jobs") {
+          return json({ ok: true, jobs: await store.listJobs(50) });
+        }
+        if (!match) return json({ ok: false, error: "Use GET/POST /api/jobs or GET/DELETE /api/jobs/{id}." }, 405);
+        const id = match[1];
+        if (request.method === "GET") {
+          const job = await store.getJob(id);
+          return job ? json({ ok: true, job }) : json({ ok: false, error: "Job not found." }, 404);
+        }
+        const cancelled = await store.cancelJob(id);
+        return cancelled
+          ? json({ ok: true, status: "cancelled" })
+          : json({ ok: false, error: "Job is not pending or does not exist." }, 409);
+      } catch (error) {
+        if (error instanceof RequestBodyTooLargeError) return json({ ok: false, error: "Job request is too large." }, 413);
+        if (error instanceof SyntaxError) return json({ ok: false, error: "Body must be valid JSON." }, 400);
+        console.error("ZERO AGENT job API failed:", error);
+        return json({ ok: false, error: "Job operation failed." }, 500);
       }
     }
 
@@ -331,6 +377,42 @@ export default {
 };
 
 
+
+async function processNextJob(env) {
+  if (!env.AGENT_DB || typeof env.AGENT_DB.prepare !== "function" ||
+      !env.AI || typeof env.AI.run !== "function") return;
+  const store = createMemoryStore(env.AGENT_DB);
+  let job;
+  try { job = await store.claimNextJob(Date.now(), 180_000); }
+  catch (error) {
+    console.error("ZERO AGENT could not claim a background job:", error);
+    return;
+  }
+  if (!job) return;
+  try {
+    const result = await runAgent(job.goal, env);
+    const status = result.action === "failed" ? "failed"
+      : result.action === "approval_required" ? "awaiting_approval" : "completed";
+    const saved = await store.finishJob(job.id, status, {
+      action: result.action,
+      result: result.result ?? null,
+      error: result.error ?? null,
+      plan: result.plan ?? [],
+      execution: result.execution ?? null,
+      evidence_ledger: result.evidence_ledger ?? [],
+      citation_audit: result.citation_audit ?? null,
+      quality_report: result.quality_report ?? null
+    });
+    if (!saved) console.error("ZERO AGENT job lease was lost before completion:", job.id);
+  } catch (error) {
+    console.error("ZERO AGENT background job failed:", error);
+    try {
+      await store.finishJob(job.id, "failed", { action: "failed", error: "Background execution failed." });
+    } catch (saveError) {
+      console.error("ZERO AGENT could not persist background job failure:", saveError);
+    }
+  }
+}
 
 function historyPayload(result) {
   return {
