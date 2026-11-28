@@ -132,7 +132,7 @@ async function sendMessage(text) {
 }
 function switchPanel(panel) {
   activePanel = panel;
-  for (const id of ["chat", "history", "approvals"]) {
+  for (const id of ["chat", "history", "approvals", "goals"]) {
     $(id + "View").classList.toggle("hidden", id !== panel);
     document.querySelector(`[data-panel="${id}"]`).classList.toggle("active", id === panel);
   }
@@ -140,6 +140,7 @@ function switchPanel(panel) {
   $("sidebar").classList.remove("open");
   if (panel === "history") loadHistory();
   if (panel === "approvals") loadApprovals();
+  if (panel === "goals") loadGoals();
 }
 function makeEmpty(target, message) {
   const p = document.createElement("p"); p.className = "empty-state"; p.textContent = message; target.append(p);
@@ -188,6 +189,50 @@ async function loadApprovals() {
     }
   } catch (error) { makeEmpty(list, error.message); }
 }
+
+async function loadGoals() {
+  const list = $("goalsList"); list.replaceChildren();
+  try {
+    const data = await api("/api/goals");
+    if (!data.goals?.length) return makeEmpty(list, "No goals saved yet. Add one above.");
+    for (const goal of data.goals) {
+      const card = document.createElement("article"); card.className = "data-card goal-card";
+      const title = document.createElement("h3"); title.textContent = goal.title;
+      const meta = document.createElement("p"); meta.textContent = "Status: " + goal.status;
+      card.append(title, meta);
+      if (goal.description) {
+        const description = document.createElement("p"); description.className = "goal-description"; description.textContent = goal.description;
+        card.append(description);
+      }
+      const actions = document.createElement("div"); actions.className = "approval-actions";
+      const nextStatus = goal.status === "active" ? "paused" : "active";
+      const toggle = document.createElement("button"); toggle.className = "subtle-button";
+      toggle.textContent = goal.status === "active" ? "Pause" : "Resume";
+      toggle.disabled = goal.status === "completed";
+      toggle.addEventListener("click", async () => {
+        toggle.disabled = true;
+        try { await api("/api/goals/" + encodeURIComponent(goal.id), { method: "PATCH", body: JSON.stringify({ status: nextStatus }) }); loadGoals(); }
+        catch (error) { showToast(error.message); toggle.disabled = false; }
+      });
+      const complete = document.createElement("button"); complete.className = "primary-button compact"; complete.textContent = "Complete";
+      complete.disabled = goal.status === "completed";
+      complete.addEventListener("click", async () => {
+        complete.disabled = true;
+        try { await api("/api/goals/" + encodeURIComponent(goal.id), { method: "PATCH", body: JSON.stringify({ status: "completed" }) }); loadGoals(); }
+        catch (error) { showToast(error.message); complete.disabled = false; }
+      });
+      const remove = document.createElement("button"); remove.className = "subtle-button"; remove.textContent = "Delete";
+      remove.addEventListener("click", async () => {
+        if (!window.confirm("Delete this goal?")) return;
+        remove.disabled = true;
+        try { await api("/api/goals/" + encodeURIComponent(goal.id), { method: "DELETE" }); loadGoals(); }
+        catch (error) { showToast(error.message); remove.disabled = false; }
+      });
+      actions.append(toggle, complete, remove); card.append(actions); list.append(card);
+    }
+  } catch (error) { makeEmpty(list, error.message); }
+}
+
 async function connect(key) {
   apiKey = key.trim();
   try {
@@ -199,6 +244,7 @@ async function connect(key) {
     hideAuth(); setConnected(true); showToast("Connected to ZERO AGENT.");
     if (activePanel === "history") loadHistory();
     if (activePanel === "approvals") loadApprovals();
+    if (activePanel === "goals") loadGoals();
   } catch (error) { apiKey = ""; $("authError").textContent = error.message; }
 }
 $("authForm").addEventListener("submit", event => { event.preventDefault(); connect($("apiKeyInput").value); });
@@ -209,6 +255,16 @@ document.querySelectorAll("[data-panel]").forEach(button => button.addEventListe
 document.querySelectorAll("[data-prompt]").forEach(button => button.addEventListener("click", () => sendMessage(button.dataset.prompt)));
 $("refreshHistory").addEventListener("click", loadHistory);
 $("refreshApprovals").addEventListener("click", loadApprovals);
+$("refreshGoals").addEventListener("click", loadGoals);
+$("goalForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = $("goalForm").querySelector("button[type=submit]"); button.disabled = true;
+  try {
+    await api("/api/goals", { method: "POST", body: JSON.stringify({ title: $("goalTitle").value, description: $("goalDescription").value, status: "active" }) });
+    $("goalForm").reset(); showToast("Goal saved."); loadGoals();
+  } catch (error) { showToast(error.message); }
+  finally { button.disabled = false; }
+});
 $("logoutButton").addEventListener("click", () => { sessionStorage.removeItem(API_KEY_SLOT); apiKey = ""; setConnected(false); showAuth(); });
 $("accountButton").addEventListener("click", () => apiKey ? showToast("Your API key is stored only for this browser tab.") : showAuth());
 $("mobileMenu").addEventListener("click", () => $("sidebar").classList.toggle("open"));
