@@ -491,7 +491,7 @@ async function readBodyLimited(request, maxBytes) {
   return new TextDecoder().decode(bytes);
 }
 
-async function runAgent(message, env) {
+async function runAgent(message, env, options = {}) {
   const model = env.AI_MODEL || DEFAULT_MODEL;
   const registry = createDefaultToolRegistry({ env, model, calculate });
   const availableTools = registry.describe().filter(tool => tool.permission !== "blocked");
@@ -521,53 +521,44 @@ async function runAgent(message, env) {
     "Never claim a tool ran unless its result is included in the execution results; never claim unavailable external actions."
   ].join("\n");
 
-  const aiResult = await env.AI.run(model, {
-    messages: [
-      { role: "system", content: systemPrompt },
-      { role: "user", content: message }
-    ],
-    temperature: 0.1,
-    max_tokens: 900,
-    chat_template_kwargs: { enable_thinking: false }
-  });
-
-  // Workers AI models may return either the legacy response/result shape
-  // or an OpenAI-compatible choices[0].message.content shape.
-  const raw = typeof aiResult === "string"
-    ? aiResult
-    : (
-        aiResult?.response ??
-        aiResult?.result ??
-        aiResult?.choices?.[0]?.message?.content ??
-        aiResult?.output_text ??
-        ""
-      );
-
-  if (typeof raw !== "string" || !raw.trim()) {
-    throw new Error("The AI model returned an empty or unexpected response.");
-  }
-
   let decision;
-  try {
-    decision = parseModelJson(raw);
-  } catch {
-    console.warn("ZERO AGENT planner output was not valid JSON; using direct-answer fallback.");
-    const answer = await generateDirectAnswer(model, env, message);
-    return { action: "answer", result: answer, fallback_used: true, fallback_reason: "planner_output_invalid" };
-  }
-  if (!decision || typeof decision !== "object" || Array.isArray(decision)) {
-    const answer = await generateDirectAnswer(model, env, message);
-    return { action: "answer", result: answer, fallback_used: true, fallback_reason: "planner_output_invalid" };
+  if (options.checkpoint && Array.isArray(options.checkpoint.plan) && options.checkpoint.plan.length) {
+    decision = { tasks: options.checkpoint.plan };
+  } else {
+    const aiResult = await env.AI.run(model, {
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: message }
+      ],
+      temperature: 0.1,
+      max_tokens: 900,
+      chat_template_kwargs: { enable_thinking: false }
+    });
+    const raw = typeof aiResult === "string"
+      ? aiResult
+      : (aiResult?.response ?? aiResult?.result ?? aiResult?.choices?.[0]?.message?.content ?? aiResult?.output_text ?? "");
+    if (typeof raw !== "string" || !raw.trim()) throw new Error("The AI model returned an empty or unexpected response.");
+    try {
+      decision = parseModelJson(raw);
+    } catch {
+      console.warn("ZERO AGENT planner output was not valid JSON; using direct-answer fallback.");
+      const answer = await generateDirectAnswer(model, env, message);
+      return { action: "answer", result: answer, fallback_used: true, fallback_reason: "planner_output_invalid" };
+    }
+    if (!decision || typeof decision !== "object" || Array.isArray(decision)) {
+      const answer = await generateDirectAnswer(model, env, message);
+      return { action: "answer", result: answer, fallback_used: true, fallback_reason: "planner_output_invalid" };
+    }
   }
 
   if (Array.isArray(decision.tasks)) {
-    let execution = await executePlan(decision, registry);
+    let execution = await executePlan(decision, registry, { initialResults: options.checkpoint?.task_results || {}, completedTaskIds: options.checkpoint?.completed_task_ids || [], onCheckpoint: options.onCheckpoint });
     let finalTask = decision.tasks[decision.tasks.length - 1];
 
     // One bounded recovery attempt: preserve completed work and ask the planner
     // for only the remaining tasks. Completed prerequisites are never rerun.
     if (execution.action === "failed" && execution.execution?.completed > 0) {
-      const recovery = await recoverFailedPlan(message, model, env, registry, decision, execution, availableTools);
+      const recovery = await recoverFailedPlan(message, model, env, registry, decision, execution, availableTools, options.onCheckpoint);
       execution = recovery.execution;
       if (recovery.finalTask) finalTask = recovery.finalTask;
     }
@@ -601,7 +592,7 @@ async function runAgent(message, env) {
 }
 
 
-async function recoverFailedPlan(message, model, env, registry, originalPlan, failedExecution, availableTools) {
+async function recoverFailedPlan(message, model, env, registry, originalPlan, failedExecution, availableTools, onCheckpoint = null) {
   const completed = (failedExecution.plan || []).filter(task => task.status === "completed");
   if (!completed.length || completed.length >= 6) {
     return { execution: { ...failedExecution, recovery_attempted: false } };
@@ -664,7 +655,8 @@ async function recoverFailedPlan(message, model, env, registry, originalPlan, fa
         initialResults: failedExecution.task_results,
         completedTaskIds: completedIds,
         taskTimeoutMs: 20_000,
-        planTimeoutMs: 30_000
+        planTimeoutMs: 30_000,
+        onCheckpoint
       }
     );
     return {
