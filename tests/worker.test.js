@@ -791,3 +791,67 @@ test("background jobs API requires authentication, D1, and valid input", async (
   }), makeEnv({ AGENT_DB: { prepare: () => ({ bind: () => ({ run: async () => ({ meta: { changes: 1 } }) }) }) } }));
   assert.equal(invalid.status, 400);
 });
+
+
+test("job claims are fenced, retry-limited, and stale workers cannot finish reclaimed jobs", async () => {
+  const rows = new Map();
+  const db = {
+    prepare(sql) {
+      let v = [];
+      const q = {
+        bind(...args) { v = args; return q; },
+        async first() {
+          if (sql.includes("SELECT id FROM agent_jobs")) {
+            const now = v[0];
+            const row = [...rows.values()].find(x => x.status === "pending" ||
+              (x.status === "running" && x.lease_until < now && x.attempt_count < x.max_attempts));
+            return row ? { id: row.id } : null;
+          }
+          if (sql.includes("SELECT id, goal, status, result_json")) {
+            const row = rows.get(v[0]);
+            return row ? { ...row } : null;
+          }
+          return null;
+        },
+        async run() {
+          if (sql.includes("INSERT INTO agent_jobs")) {
+            const [id, goal, created_at, updated_at] = v;
+            rows.set(id, { id, goal, status: "pending", result_json: null, created_at, updated_at,
+              lease_until: 0, attempt_count: 0, max_attempts: 3, claim_token: null, last_error: null, completed_at: null });
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes("SET status = 'running'")) {
+            const [updated_at, lease_until, claim_token, id, now] = v;
+            const row = rows.get(id);
+            if (!row || !(row.status === "pending" || (row.status === "running" && row.lease_until < now && row.attempt_count < row.max_attempts))) return { meta: { changes: 0 } };
+            Object.assign(row, { status: "running", updated_at, lease_until, claim_token, attempt_count: row.attempt_count + 1, last_error: null });
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes("SET status = ?") && sql.includes("claim_token = ?")) {
+            const [status, result_json, last_error, updated_at, completed_at, id, token] = v;
+            const row = rows.get(id);
+            if (!row || row.status !== "running" || row.claim_token !== token) return { meta: { changes: 0 } };
+            Object.assign(row, { status, result_json, last_error, updated_at, completed_at, lease_until: 0, claim_token: null });
+            return { meta: { changes: 1 } };
+          }
+          return { meta: { changes: 0 } };
+        }
+      };
+      return q;
+    }
+  };
+  const store = createMemoryStore(db);
+  await store.createJob({ id: "job-1", goal: "test recovery", createdAt: 100 });
+  const first = await store.claimNextJob(100, 60_000);
+  assert.equal(first.attempt_count, 1);
+  assert.ok(first.claim_token);
+  assert.equal(await store.finishJob("job-1", "stale-token", "completed", { result: "stale" }), false);
+
+  const reclaimed = await store.claimNextJob(first.lease_until + 1, 60_000);
+  assert.equal(reclaimed.attempt_count, 2);
+  assert.notEqual(reclaimed.claim_token, first.claim_token);
+  assert.equal(await store.finishJob("job-1", first.claim_token, "completed", { result: "old worker" }), false);
+  assert.equal(await store.finishJob("job-1", reclaimed.claim_token, "completed", { result: "correct worker" }), true);
+  assert.equal((await store.getJob("job-1")).status, "completed");
+});
+
