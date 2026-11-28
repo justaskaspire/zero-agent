@@ -1,6 +1,6 @@
 # ZERO AGENT v2.0.0 — Release Candidate
 
-The v2.0.0 release candidate is on `experiment/phase-1-usability`. The four production D1 migrations have been applied and verified; the Worker deployment is being prepared with automated preflight and post-deployment smoke checks. See `docs/release-readiness.md` for the exact release status.
+ZERO AGENT **v2.0.0 is deployed** to the production Cloudflare Worker at `https://zero-agent.justaskaspire.workers.dev`. Deployment run `46155135922` succeeded, including pre-deployment readiness, full tests, deployment, and post-deployment v2.0 health/readiness checks. All four production D1 migrations were applied and verified. See `docs/release-readiness.md` for remaining live-operation checks.
 
 A Cloudflare Worker with a bounded AI task planner, dependency-aware execution waves, limited retries, and a small built-in tool registry.
 
@@ -223,7 +223,7 @@ The v1.0 branch adds a persistent, explicit approval lifecycle for tools registe
 
 ## ZERO AGENT v2.0 development track
 
-The v2.0 implementation milestone is complete on `experiment/phase-1-usability`. Package and Worker API version metadata are `2.0.0`. The four approved migrations have been applied successfully to the production D1 database. Worker deployment is a separate gated step; `main` remains unchanged.
+The v2.0 implementation is deployed from `experiment/phase-1-usability`. Package and Worker API version metadata are `2.0.0`. The four approved migrations have been applied successfully to the production D1 database. The deployment workflow's post-deployment health and readiness checks passed. `main` remains unchanged.
 
 Implemented on the experiment branch:
 - Bounded dependency-aware planning and execution using a fixed trusted tool registry.
@@ -252,4 +252,4 @@ See:
 - Running jobs cannot currently be cancelled through the API, and no automatic retention policy is implemented.
 - Automated CI uses mocked AI and D1 bindings. Passing CI does not prove live Cloudflare Cron, D1, Workers AI, or production migration behavior.
 - The approval-gated note action is tested with a mocked D1 store; live D1 persistence and the complete browser approve/reject/resume flow remain unverified.
-- Production D1 migration is complete and schema verification passed. The v2.0 Worker deployment remains pending the gated deployment workflow and its post-deployment smoke checks.
+- Production D1 migration is complete and schema verification passed. The v2.0 Worker is deployed; the deployment workflow's health and readiness smoke checks passed. Live Cron job execution, Workers AI task execution, and full browser/mobile workflows still need operational verification.
