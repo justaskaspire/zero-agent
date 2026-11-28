@@ -78,10 +78,11 @@ export function createMemoryStore(db) {
       ).bind(bounded).all();
       return result.results || [];
     },
-    async claimApproval(id, updatedAt = Date.now()) {
+    async claimApproval(id, updatedAt = Date.now(), leaseMs = 300_000) {
+      const staleBefore = updatedAt - Math.max(60_000, Math.min(900_000, leaseMs));
       const result = await db.prepare(
-        "UPDATE agent_approvals SET status = 'processing', updated_at = ? WHERE id = ? AND status = 'pending'"
-      ).bind(updatedAt, id).run();
+        "UPDATE agent_approvals SET status = 'processing', updated_at = ? WHERE id = ? AND (status = 'pending' OR (status = 'processing' AND updated_at < ?))"
+      ).bind(updatedAt, id, staleBefore).run();
       return Number(result.meta?.changes || 0) === 1;
     },
     async finishApproval(id, status, updatedAt = Date.now()) {
