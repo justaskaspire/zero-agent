@@ -153,7 +153,7 @@ The feature branch now includes optional Cloudflare D1 persistence.
 
 ### Enable D1 (required for persistence)
 
-1. Create a D1 database named `zero-agent-memory` in your Cloudflare account.
+1. Create a D1 database named `zero-agent-memory` in your Cloudflare account (for example, run `npx wrangler d1 create zero-agent-memory`).
 2. Copy its real database ID into the optional `[[d1_databases]]` block in `wrangler.toml`, keeping the binding name `AGENT_DB`.
 3. Apply the migration with `npx wrangler d1 migrations apply zero-agent-memory --remote`.
 4. Deploy only after reviewing the binding and migration settings.
