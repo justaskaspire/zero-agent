@@ -4,6 +4,7 @@
  */
 
 import { createWikipediaResearchTool } from "./research-tool.js";
+import { createScholarlyResearchTool } from "./scholarly-research-tool.js";
 
 const PERMISSIONS = new Set(["automatic", "approval_required", "blocked"]);
 const TOOL_NAME = /^[a-z][a-z0-9_-]{1,31}$/;
@@ -74,6 +75,13 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = f
     permission: "automatic",
     inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 180 },
     handler: createWikipediaResearchTool({ fetchImpl })
+  });
+  registry.register({
+    name: "scholarly_search",
+    description: "Search Crossref and Europe PMC for scholarly article metadata and abstracts.",
+    permission: "automatic",
+    inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 160 },
+    handler: createScholarlyResearchTool({ fetchImpl })
   });
   registry.register({
     name: "think",
