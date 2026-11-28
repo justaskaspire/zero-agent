@@ -10,7 +10,7 @@ Status: **v2.0.0 production deployment authorized by the user's instruction to p
 - Release candidate branch: `experiment/phase-1-usability`.
 - Automated test run for the migration commit: [46154898346](https://github.com/justaskaspire/zero-agent/actions/runs/46154898346) — **success**, including browser JavaScript syntax validation and the full test suite.
 - Approved migration workflow: [46154898350](https://github.com/justaskaspire/zero-agent/actions/runs/46154898350) — **success**.
-- The production deployment workflow is restricted to this branch and requires the explicit `[deploy-v2.0]` commit marker. It reruns syntax checks and tests, checks the current Worker readiness, deploys, then verifies the v2.0 health and readiness endpoints.
+- The production deployment workflow is restricted to this branch and requires the explicit `[deploy-v2.0]` commit marker. It reruns syntax checks and tests, checks the current Worker readiness, deploys, then verifies the v2.0 health and readiness endpoints. The user instructed us to continue through v2.0 deployment.
 - `main` and the deployed Worker were not changed by this audit.
 
 ## Audit results
@@ -73,7 +73,7 @@ The migration workflow runs only on this release branch when a commit contains t
 |---|---|---|
 | Automated CI | PASS | Run `46154898346` succeeded on the approved migration commit, including `node --check public/app.js` and `npm test` |
 | Browser JS syntax check | PASS | `node --check public/app.js` passed in CI run `46154898346` |
-| Migration SQL review | PASS | Reviewed all four migrations; read-only remote inspection confirms all four pending and the existing base tables match the pre-v2 schema |
+| Migration SQL review | PASS | Reviewed all four migrations; post-migration verification confirms the expected v2.0 schema |
 | D1 migrations and schema | PASS | All four migrations applied and post-migration schema checks passed in run `46154898350` |
 | Live Cron scheduling and lease recovery | NOT VERIFIED | Observe a queued job execute and recover after an interrupted lease |
 | Live Workers AI execution | NOT VERIFIED | Controlled request using the configured model |
@@ -81,9 +81,10 @@ The migration workflow runs only on this release branch when a commit contains t
 | Live approval API/browser flow | NOT VERIFIED | Exercise approve, reject, and resume against a test D1 database |
 | Browser/mobile smoke test | NOT VERIFIED | Test the actual deployed candidate in a browser |
 | Retention and operational monitoring | OPEN | Decide retention policy and operational alerting |
-| Version metadata / release tag | DEFERRED | Set consistent v2.0.0 version metadata at release-candidate cut |
+| Version metadata | PASS | `package.json` and Worker health/readiness API version strings set to `2.0.0` |
+| Git release tag | DEFERRED | Create after successful production smoke checks |
 | Production D1 migrations | PASS | All four migrations applied and schema verification passed in run `46154898350` |
-| Production deployment | AUTHORIZED / IN PROGRESS | User asked to proceed through deployment; deployment workflow includes readiness checks before and after publishing |
+| Production deployment | AUTHORIZED / IN PROGRESS | User asked to proceed through deployment; gated workflow reruns tests and performs pre/post-deployment smoke checks |
 
 ## Safe release sequence
 
