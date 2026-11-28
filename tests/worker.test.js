@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../index.js";
-import { createToolRegistry } from "../tool-registry.js";
+import { createToolRegistry, createDefaultToolRegistry } from "../tool-registry.js";
 import { executePlan, DEFAULT_TASK_TIMEOUT_MS, DEFAULT_PLAN_TIMEOUT_MS } from "../agent-core.js";
 import { createWikipediaResearchTool } from "../research-tool.js";
 import { createMemoryStore } from "../memory-store.js";
@@ -356,6 +356,36 @@ test("runtime registry enforces approval-required and blocked permissions", asyn
   assert.equal(executions, 1);
 });
 
+
+
+test("default save_note tool pauses for approval and persists only after approval", async () => {
+  const calls = [];
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return { run: async () => { calls.push({ sql, values }); return { meta: { changes: 1 } }; } };
+        }
+      };
+    }
+  };
+  const registry = createDefaultToolRegistry({ env: { AGENT_DB: db }, model: "test-model", calculate: value => value });
+  const tool = registry.describe().find(item => item.name === "save_note");
+  assert.equal(tool.permission, "approval_required");
+  const input = JSON.stringify({ content: "Remember this release decision." });
+  await assert.rejects(
+    () => registry.execute("save_note", input),
+    error => error.code === "APPROVAL_REQUIRED"
+  );
+  assert.equal(calls.length, 0);
+  const saved = await registry.execute("save_note", input, {}, { approved: true });
+  assert.equal(saved.saved, true);
+  assert.equal(saved.category, "note");
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].sql, /INSERT INTO agent_memories/);
+  assert.equal(calls[0].values[1], "note");
+  assert.equal(calls[0].values[2], "Remember this release decision.");
+});
 
 test("Wikipedia research tool returns bounded source summaries from the fixed official API", async () => {
   let requested;
