@@ -10,17 +10,19 @@ const TIMEOUT_MS = 8_000;
 
 export function createScholarlyResearchTool({ fetchImpl = fetch } = {}) {
   return async function scholarlySearch(input) {
-    const query = input.trim();
+    const parsed = parseQueryFilters(input.trim());
+    const query = parsed.query;
     if (query.length < 3 || query.length > MAX_QUERY_LENGTH) {
       throw new Error("Scholarly research query must be between 3 and 160 characters.");
     }
     const [crossref, europePmc] = await Promise.all([
-      fetchJson(buildCrossrefUrl(query), fetchImpl, "Crossref"),
-      fetchJson(buildEuropePmcUrl(query), fetchImpl, "Europe PMC")
+      fetchJson(buildCrossrefUrl(query, parsed.filters), fetchImpl, "Crossref"),
+      fetchJson(buildEuropePmcUrl(query, parsed.filters), fetchImpl, "Europe PMC")
     ]);
     if (!crossref.ok && !europePmc.ok) throw new Error("All scholarly research sources are unavailable.");
     return {
       query,
+      ...(parsed.filters ? { filters: parsed.filters } : {}),
       scope: "Scholarly metadata and article records only; this is not general web search.",
       sources: [
         { name: "Crossref", status: crossref.ok ? "ok" : "unavailable", results: crossref.results },
@@ -30,19 +32,30 @@ export function createScholarlyResearchTool({ fetchImpl = fetch } = {}) {
   };
 }
 
-function buildCrossrefUrl(query) {
+function buildCrossrefUrl(query, filters = null) {
   const url = new URL(CROSSREF_ENDPOINT);
   url.searchParams.set("query", query);
   url.searchParams.set("rows", "5");
   url.searchParams.set("select", "DOI,title,author,published,URL,type,container-title");
+  if (filters) {
+    const parts = [];
+    if (filters.from_year) parts.push("from-pub-date:" + filters.from_year + "-01-01");
+    if (filters.to_year) parts.push("until-pub-date:" + filters.to_year + "-12-31");
+    if (parts.length) url.searchParams.set("filter", parts.join(","));
+  }
   return url.toString();
 }
-function buildEuropePmcUrl(query) {
+function buildEuropePmcUrl(query, filters = null) {
   const url = new URL(EUROPE_PMC_ENDPOINT);
   url.searchParams.set("query", query);
   url.searchParams.set("format", "json");
   url.searchParams.set("pageSize", "5");
   url.searchParams.set("resultType", "core");
+  if (filters) {
+    const from = (filters.from_year || 1900) + "-01-01";
+    const to = (filters.to_year || 3000) + "-12-31";
+    url.searchParams.set("query", "(" + query + ") AND FIRST_PDATE:[" + from + " TO " + to + "]");
+  }
   return url.toString();
 }
 
@@ -68,6 +81,27 @@ async function fetchJson(url, fetchImpl, sourceName) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+
+function parseQueryFilters(input) {
+  let fromYear = null;
+  let toYear = null;
+  const query = input.replace(/\\b(from|to):(\\d{4})\\b/gi, (_match, key, yearText) => {
+    const year = Number(yearText);
+    if (!Number.isInteger(year) || year < 1900 || year > 2100) throw new Error("Research year filters must be between 1900 and 2100.");
+    if (key.toLowerCase() === "from") fromYear = year;
+    else toYear = year;
+    return " ";
+  }).replace(/\\s+/g, " ").trim();
+  if (fromYear && toYear && fromYear > toYear) throw new Error("Research start year cannot be after the end year.");
+  return {
+    query,
+    filters: fromYear || toYear ? {
+      ...(fromYear ? { from_year: fromYear } : {}),
+      ...(toYear ? { to_year: toYear } : {})
+    } : null
+  };
 }
 
 function normalizeCrossref(data) {
