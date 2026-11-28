@@ -399,14 +399,19 @@ async function processNextJob(env) {
     };
     const result = await runAgent(job.goal, env, { checkpoint: job.checkpoint, onCheckpoint });
     if (result.action === "approval_required" && result.pending_execution && result.approval) {
-      const approvalId = crypto.randomUUID();
-      await store.createApproval({
-        id: approvalId,
-        taskId: result.approval.task_id,
-        tool: result.approval.tool,
-        goal: job.goal,
-        pendingExecution: result.pending_execution
-      });
+      // Stable per-job approval ID avoids creating duplicate approval records if
+      // the Worker stops after saving the approval but before finishing the job.
+      const approvalId = job.id;
+      const existingApproval = await store.getApproval(approvalId);
+      if (!existingApproval) {
+        await store.createApproval({
+          id: approvalId,
+          taskId: result.approval.task_id,
+          tool: result.approval.tool,
+          goal: job.goal,
+          pendingExecution: result.pending_execution
+        });
+      }
       result.approval_id = approvalId;
     }
     const status = result.action === "failed" ? "failed"
