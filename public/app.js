@@ -254,8 +254,9 @@ async function loadJobs() {
     for (const job of data.jobs) {
       const card = document.createElement("article"); card.className = "data-card job-card";
       const title = document.createElement("h3"); title.textContent = job.goal;
-      const meta = document.createElement("p"); meta.textContent = `${job.status} · ${job.created_at ? new Date(job.created_at).toLocaleString() : "Date unavailable"} · ID ${job.id}`;
+      const meta = document.createElement("p"); meta.textContent = `${job.status} · ${job.created_at ? new Date(job.created_at).toLocaleString() : "Date unavailable"} · Attempt ${job.attempt_count || 0}/${job.max_attempts || 3} · ID ${job.id}`;
       card.append(title, meta);
+      if (job.last_error) { const error = document.createElement("p"); error.className = "job-error"; error.textContent = "Last error: " + job.last_error; card.append(error); }
       if (job.result) {
         const detail = document.createElement("pre");
         const saved = job.result;
