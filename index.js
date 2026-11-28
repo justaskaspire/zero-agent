@@ -24,6 +24,13 @@ export default {
 
     if (url.pathname === "/api/telegram/webhook") return handleTelegramWebhook(request, env, { runAgent });
 
+    // Serve the first-party web app for browser routes; keep API routes on the Worker.
+    if (request.method === "GET" && !url.pathname.startsWith("/api/") &&
+        url.pathname !== "/health" && url.pathname !== "/ready" && env.ASSETS &&
+        typeof env.ASSETS.fetch === "function") {
+      return env.ASSETS.fetch(request);
+    }
+
     if (request.method === "GET" && url.pathname === "/") {
       return json({ ok: true, name: "ZERO AGENT", version: "1.0.0", status: "online", endpoint: "POST /api/agent" });
     }
