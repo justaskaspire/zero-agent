@@ -48,6 +48,19 @@ export async function handleTelegramWebhook(request, env, { runAgent, fetchImpl 
   } catch {
     result = { action: "failed", error: "The agent could not complete the request." };
   }
+  if (result?.action === "approval_required" && result.pending_execution &&
+      env.AGENT_DB && typeof env.AGENT_DB.prepare === "function") {
+    try {
+      const approvalId = crypto.randomUUID();
+      await createMemoryStore(env.AGENT_DB).createApproval({
+        id: approvalId, taskId: result.approval.task_id, tool: result.approval.tool,
+        goal: text, pendingExecution: result.pending_execution
+      });
+      result.approval_id = approvalId;
+    } catch (error) {
+      console.error("ZERO AGENT Telegram approval persistence failed:", error);
+    }
+  }
   const responseText = toTelegramText(result);
   try {
     await sendTelegramMessage(fetchImpl, env.TELEGRAM_BOT_TOKEN, chatId, responseText);
@@ -71,7 +84,7 @@ export async function handleTelegramWebhook(request, env, { runAgent, fetchImpl 
 function toTelegramText(result) {
   let text;
   if (typeof result?.result === "string") text = result.result;
-  else if (result?.action === "approval_required") text = "This task needs your approval before the protected action can run.";
+  else if (result?.action === "approval_required") text = "This task needs your approval before the protected action can run." + (result.approval_id ? " Approval ID: " + result.approval_id + ". Use the authenticated approvals API to approve or reject it." : " Persistent approval storage is not configured.");
   else if (result?.action === "failed") text = "Task failed: " + String(result.error || "Unknown error");
   else text = JSON.stringify(result?.result ?? result ?? {});
   if (typeof text !== "string") text = String(text);
