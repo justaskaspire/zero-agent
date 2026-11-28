@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../index.js";
+import { createToolRegistry } from "../tool-registry.js";
 
 const API_KEY = "test-secret";
 
@@ -32,7 +33,7 @@ async function post(message, env = makeEnv()) {
 test("root returns service information", async () => {
   const response = await worker.fetch(makeRequest("/"), makeEnv());
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).version, "0.3.0");
+  assert.equal((await response.json()).version, "0.4.0");
 });
 
 test("health is a liveness check", async () => {
@@ -174,7 +175,7 @@ test("autonomous planner executes independent tasks in parallel waves and synthe
   const response = await post("Calculate two expressions and summarize them.", env);
   assert.equal(response.status, 200);
   const payload = await response.json();
-  assert.equal(payload.version, "0.3.0");
+  assert.equal(payload.version, "0.4.0");
   assert.equal(payload.action, "autonomous");
   assert.equal(payload.result, "The results are 5 and 20.");
   assert.equal(payload.task_results.sum, 5);
@@ -203,4 +204,52 @@ test("autonomous planner rejects plans exceeding the task limit", async () => {
   const env = makeEnv({ AI: { run: async () => ({ response: JSON.stringify({ tasks }) }) } });
   const response = await post("Create an oversized plan.", env);
   assert.equal(response.status, 500);
+});
+
+
+test("runtime registry registers and describes trusted tools", async () => {
+  const registry = createToolRegistry();
+  registry.register({
+    name: "sample",
+    description: "A test tool.",
+    permission: "automatic",
+    inputSchema: { validate: value => value === "ok" },
+    handler: async input => "ran:" + input
+  });
+  assert.equal(registry.has("sample"), true);
+  assert.equal(registry.describe()[0].name, "sample");
+  assert.equal(await registry.execute("sample", "ok"), "ran:ok");
+});
+
+test("runtime registry rejects unknown tools, invalid input, and duplicate names", async () => {
+  const registry = createToolRegistry();
+  const definition = {
+    name: "sample",
+    description: "A test tool.",
+    permission: "automatic",
+    inputSchema: { validate: value => value === "ok" },
+    handler: async () => "ran"
+  };
+  registry.register(definition);
+  assert.throws(() => registry.register(definition), /already registered/);
+  await assert.rejects(() => registry.execute("missing", "ok"), /Unsupported tool/);
+  await assert.rejects(() => registry.execute("sample", "bad"), /failed validation/);
+});
+
+test("runtime registry enforces approval-required and blocked permissions", async () => {
+  const registry = createToolRegistry();
+  let executions = 0;
+  const base = {
+    description: "Protected test tool.",
+    inputSchema: { validate: value => value === "go" },
+    handler: async () => { executions += 1; return "done"; }
+  };
+  registry.register({ ...base, name: "protected", permission: "approval_required" });
+  registry.register({ ...base, name: "forbidden", permission: "blocked" });
+  await assert.rejects(
+    () => registry.execute("protected", "go"),
+    error => error.code === "APPROVAL_REQUIRED"
+  );
+  await assert.rejects(() => registry.execute("forbidden", "go"), /blocked by policy/);
+  assert.equal(executions, 0);
 });
