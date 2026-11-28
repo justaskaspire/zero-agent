@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d12">
+  <meta name="description" content="ZERO AGENT — your personal AI task agent.">
+  <title>ZERO AGENT</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><span class="brand-mark">Z</span><span>ZERO<span class="brand-light"> AGENT</span></span></div>
+      <button class="new-chat" id="newChat">＋ <span>New chat</span></button>
+      <div class="side-label">WORKSPACE</div>
+      <button class="nav-item active" data-panel="chat"><span>◈</span> Chat</button>
+      <button class="nav-item" data-panel="history"><span>◷</span> History</button>
+      <button class="nav-item" data-panel="approvals"><span>◇</span> Approvals <span class="nav-count" id="approvalCount"></span></button>
+      <div class="sidebar-bottom">
+        <div class="connection"><span class="status-dot" id="statusDot"></span><span id="connectionText">Not connected</span></div>
+        <button class="account" id="accountButton"><span class="avatar">Z</span><span><b>ZERO AGENT</b><small id="accountState">Connect API key</small></span><span class="more">···</span></button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu" aria-label="Open menu">☰</button>
+        <div class="top-title" id="topTitle">Chat <span class="version">v1.0</span></div>
+        <div class="top-actions"><span class="secure-label">● PRIVATE SESSION</span><button class="icon-button" id="logoutButton" title="Disconnect" aria-label="Disconnect">↪</button></div>
+      </header>
+
+      <section class="view chat-view" id="chatView">
+        <div class="welcome" id="welcome">
+          <div class="welcome-orb"><span>Z</span></div>
+          <p class="eyebrow">YOUR AI TASK AGENT</p>
+          <h1>What are we<br><span>working on?</span></h1>
+          <p class="welcome-copy">Give ZERO AGENT a goal. It can plan tasks, use its available tools, and ask for approval when needed.</p>
+          <div class="suggestions">
+            <button class="suggestion" data-prompt="Calculate 125 × 8 and explain the result."><span>⌗</span><b>Quick calculation</b><small>Use the calculator tool</small></button>
+            <button class="suggestion" data-prompt="Give me a beginner-friendly overview of how AI agents work."><span>✳</span><b>Learn something</b><small>Research and explain a topic</small></button>
+            <button class="suggestion" data-prompt="What is today's date and time in UTC?"><span>◷</span><b>Check date & time</b><small>Use the datetime tool</small></button>
+          </div>
+        </div>
+        <div class="messages" id="messages" aria-live="polite"></div>
+        <div class="composer-wrap">
+          <form class="composer" id="composer">
+            <textarea id="messageInput" rows="1" maxlength="4000" placeholder="Message ZERO AGENT…" aria-label="Message ZERO AGENT"></textarea>
+            <div class="composer-footer"><span>Enter to send · Shift + Enter for new line</span><button class="send-button" id="sendButton" type="submit" aria-label="Send message">↑</button></div>
+          </form>
+          <p class="disclaimer">ZERO AGENT can make mistakes. Review important information and approve sensitive actions.</p>
+        </div>
+      </section>
+
+      <section class="view list-view hidden" id="historyView"><div class="section-heading"><div><p class="eyebrow">YOUR WORK</p><h1>History</h1><p>Previous agent runs saved to your workspace.</p></div><button class="subtle-button" id="refreshHistory">↻ Refresh</button></div><div id="historyList" class="card-list"></div></section>
+      <section class="view list-view hidden" id="approvalsView"><div class="section-heading"><div><p class="eyebrow">YOUR CONTROL</p><h1>Approvals</h1><p>Review actions that need your permission.</p></div><button class="subtle-button" id="refreshApprovals">↻ Refresh</button></div><div id="approvalsList" class="card-list"></div></section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="authModal">
+    <form class="auth-card" id="authForm">
+      <div class="welcome-orb small-orb"><span>Z</span></div>
+      <p class="eyebrow">SECURE CONNECTION</p><h2>Connect to ZERO AGENT</h2>
+      <p>Enter the API key configured in your Cloudflare Worker. It stays in this browser tab only.</p>
+      <label for="apiKeyInput">API key</label>
+      <input id="apiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key" required>
+      <button class="primary-button" type="submit" id="connectButton">Connect securely <span>→</span></button>
+      <div class="auth-error" id="authError" role="alert"></div>
+      <small class="privacy-note">Your key is kept in session storage and sent only to this ZERO AGENT origin.</small>
+    </form>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+</body>
+</html>
