@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../index.js";
 import { createToolRegistry } from "../tool-registry.js";
-import { executePlan } from "../agent-core.js";
+import { executePlan, DEFAULT_TASK_TIMEOUT_MS, DEFAULT_PLAN_TIMEOUT_MS } from "../agent-core.js";
 import { createWikipediaResearchTool } from "../research-tool.js";
 import { createMemoryStore } from "../memory-store.js";
 import { createScholarlyResearchTool } from "../scholarly-research-tool.js";
@@ -34,6 +34,11 @@ async function post(message, env = makeEnv()) {
     headers: { Authorization: `Bearer ${API_KEY}` }
   }), env);
 }
+
+test("agent execution timeout defaults allow longer AI tool calls", () => {
+  assert.equal(DEFAULT_TASK_TIMEOUT_MS, 25_000);
+  assert.equal(DEFAULT_PLAN_TIMEOUT_MS, 60_000);
+});
 
 test("root returns service information", async () => {
   const response = await worker.fetch(makeRequest("/"), makeEnv());
