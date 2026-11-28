@@ -3,6 +3,8 @@
  * Only trusted code can register handlers. Model output selects names; it never supplies code.
  */
 
+import { createWikipediaResearchTool } from "./research-tool.js";
+
 const PERMISSIONS = new Set(["automatic", "approval_required", "blocked"]);
 const TOOL_NAME = /^[a-z][a-z0-9_-]{1,31}$/;
 
@@ -47,7 +49,7 @@ export function createToolRegistry() {
   return Object.freeze({ register, describe, execute, has: name => tools.has(name) });
 }
 
-export function createDefaultToolRegistry({ env, model, calculate }) {
+export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = fetch }) {
   const registry = createToolRegistry();
   registry.register({
     name: "calculator",
@@ -65,6 +67,13 @@ export function createDefaultToolRegistry({ env, model, calculate }) {
       const now = new Date();
       return { iso: now.toISOString(), utc: now.toUTCString(), note: "Time is reported in UTC." };
     }
+  });
+  registry.register({
+    name: "wikipedia_search",
+    description: "Search English Wikipedia for up to five introductory source summaries.",
+    permission: "automatic",
+    inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 180 },
+    handler: createWikipediaResearchTool({ fetchImpl })
   });
   registry.register({
     name: "think",
