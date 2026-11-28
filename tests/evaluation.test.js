@@ -166,7 +166,9 @@ test("evaluation: recovery planner output with non-replan task IDs is rejected s
     return { response: "" };
   });
 
-  assert.equal(result.status, 500);
+  assert.equal(result.status, 200);
   assert.equal(recoveryCalls, 1);
-  assert.equal(result.body.failure_reason, "model_failure");
+  assert.equal(result.body.action, "failed");
+  assert.equal(result.body.recovery_attempted, true);
+  assert.equal(result.body.recovery_succeeded, false);
 });
