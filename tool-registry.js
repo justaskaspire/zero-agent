@@ -1,5 +1,5 @@
 /**
- * ZERO AGENT v0.4 — runtime tool registry.
+ * ZERO AGENT v1.0 — trusted runtime tool registry.
  * Only trusted code can register handlers. Model output selects names; it never supplies code.
  */
 
