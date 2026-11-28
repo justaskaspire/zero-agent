@@ -77,7 +77,7 @@ export default {
       if (!claimed) return json({ ok: false, error: "Approval is no longer pending." }, 409);
       try {
         const result = await resumeAgent(approval, env);
-        await store.finishApproval(approvalId, "approved");
+        await store.finishApproval(approvalId, result.action === "failed" ? "failed" : "approved");
         if (result.action === "approval_required" && result.pending_execution) {
           const nextId = crypto.randomUUID();
           await store.createApproval({
