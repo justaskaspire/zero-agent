@@ -44,6 +44,15 @@ export default {
       if (!env.AGENT_API_KEY || (request.headers.get("Authorization") || "") !== `Bearer ${env.AGENT_API_KEY}`) {
         return json({ ok: false, error: "Unauthorized" }, 401);
       }
+      if (!env.AGENT_RATE_LIMITER || typeof env.AGENT_RATE_LIMITER.limit !== "function") {
+        return json({ ok: false, error: "Server rate limiter is not configured." }, 503);
+      }
+      try {
+        const limited = await env.AGENT_RATE_LIMITER.limit({ key: "zero-agent-memory" });
+        if (!limited.success) return json({ ok: false, error: "Rate limit exceeded. Try again shortly." }, 429);
+      } catch {
+        return json({ ok: false, error: "Request protection is temporarily unavailable." }, 503);
+      }
       if (!env.AGENT_DB || typeof env.AGENT_DB.prepare !== "function") {
         return json({ ok: false, error: "Persistent memory is not configured. Add the AGENT_DB D1 binding and apply migrations." }, 503);
       }
@@ -64,6 +73,22 @@ export default {
         if (error instanceof SyntaxError) return json({ ok: false, error: "Body must be valid JSON." }, 400);
         return json({ ok: false, error: "Memory operation failed." }, 500);
       }
+    }
+
+    if (url.pathname === "/api/history") {
+      if (request.method !== "GET") return json({ ok: false, error: "Method not allowed." }, 405);
+      if (!env.AGENT_API_KEY || (request.headers.get("Authorization") || "") !== `Bearer ${env.AGENT_API_KEY}`) {
+        return json({ ok: false, error: "Unauthorized" }, 401);
+      }
+      if (!env.AGENT_RATE_LIMITER || typeof env.AGENT_RATE_LIMITER.limit !== "function") return json({ ok: false, error: "Server rate limiter is not configured." }, 503);
+      try {
+        const limited = await env.AGENT_RATE_LIMITER.limit({ key: "zero-agent-history" });
+        if (!limited.success) return json({ ok: false, error: "Rate limit exceeded. Try again shortly." }, 429);
+      } catch { return json({ ok: false, error: "Request protection is temporarily unavailable." }, 503); }
+      if (!env.AGENT_DB || typeof env.AGENT_DB.prepare !== "function") return json({ ok: false, error: "Persistent history is not configured." }, 503);
+      try {
+        return json({ ok: true, runs: await createMemoryStore(env.AGENT_DB).listRuns(50) });
+      } catch { return json({ ok: false, error: "History retrieval failed." }, 500); }
     }
 
     if (url.pathname !== "/api/agent") {
