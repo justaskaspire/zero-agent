@@ -27,3 +27,6 @@ migrations_dir = "migrations"
 [assets]
 directory = "./public"
 binding = "ASSETS"
+
+[triggers]
+crons = ["*/1 * * * *"]
