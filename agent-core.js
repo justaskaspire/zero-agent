@@ -22,12 +22,12 @@ export async function executePlan(plan, registry, {
   // Model-generated identifiers are labels, not trusted control data. Assign
   // stable internal IDs by task order and remap dependency references safely.
   const aliases = new Map();
-  for (const task of plan.tasks) {
-    if (!task || task.id === undefined || task.id === null) continue;
+  plan.tasks.forEach((task, index) => {
+    if (!task || task.id === undefined || task.id === null) return;
     const key = `${typeof task.id}:${String(task.id)}`;
     if (aliases.has(key)) throw new Error("Duplicate task identifier.");
-    aliases.set(key, `task_${aliases.size + 1}`);
-  }
+    aliases.set(key, `task_${index + 1}`);
+  });
   const normalizedTasks = plan.tasks.map((task, index) => {
     const id = `task_${index + 1}`;
     const dependencies = task && Array.isArray(task.depends_on)
