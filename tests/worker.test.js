@@ -1071,3 +1071,64 @@ test("D1 store resolves a background job after its approval decision", async () 
   assert.equal(captured.values[0], "completed");
   assert.equal(captured.values[5], "job-1");
 });
+
+
+test("approval API approves a protected note and resumes execution through the HTTP route", async () => {
+  const approval = {
+    id: "approval-resume-1", task_id: "save_user_note", tool: "save_note", goal: "Save a note through approval API",
+    plan_json: JSON.stringify([{ id: "save_user_note", tool: "save_note", input: JSON.stringify({ content: "HTTP-approved note" }), depends_on: [] }]),
+    task_results_json: JSON.stringify({}), completed_task_ids_json: JSON.stringify([]),
+    status: "pending", created_at: 1, updated_at: 1, job_id: null
+  };
+  const writes = [];
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            first: async () => sql.includes("FROM agent_approvals") && approval.id === values[0] ? { ...approval } : null,
+            run: async () => {
+              if (sql.includes("INSERT INTO agent_memories")) {
+                writes.push({ sql, values });
+                return { meta: { changes: 1 } };
+              }
+              if (sql.includes("INSERT INTO agent_runs")) return { meta: { changes: 1 } };
+              if (sql.includes("SET status = 'processing'")) {
+                if (approval.id !== values[1] || approval.status !== "pending") return { meta: { changes: 0 } };
+                approval.status = "processing";
+                approval.updated_at = values[0];
+                return { meta: { changes: 1 } };
+              }
+              if (sql.includes("SET status = ?") && sql.includes("WHERE id = ? AND status = 'processing'")) {
+                if (approval.id !== values[2] || approval.status !== "processing") return { meta: { changes: 0 } };
+                approval.status = values[0];
+                approval.updated_at = values[1];
+                return { meta: { changes: 1 } };
+              }
+              return { meta: { changes: 1 } };
+            }
+          };
+        }
+      };
+    }
+  };
+  const env = makeEnv({ AGENT_DB: db });
+  const response = await worker.fetch(makeRequest(`/api/approvals/${approval.id}/approve`, {
+    method: "POST", headers: { Authorization: `Bearer ${API_KEY}` }
+  }), env);
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.ok, true);
+  assert.equal(payload.action, "autonomous");
+  assert.equal(payload.result.saved, true);
+  assert.equal(approval.status, "approved");
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].values[1], "note");
+  assert.equal(writes[0].values[2], "HTTP-approved note");
+
+  const repeated = await worker.fetch(makeRequest(`/api/approvals/${approval.id}/approve`, {
+    method: "POST", headers: { Authorization: `Bearer ${API_KEY}` }
+  }), env);
+  assert.equal(repeated.status, 409);
+  assert.equal(writes.length, 1);
+});
