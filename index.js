@@ -338,6 +338,7 @@ function historyPayload(result) {
     error: result?.error ?? null,
     evidence_ledger: Array.isArray(result?.evidence_ledger) ? result.evidence_ledger : [],
     citation_audit: result?.citation_audit ?? null,
+    quality_report: result?.quality_report ?? null,
     execution: result?.execution ?? null,
     recovery_attempted: result?.recovery_attempted ?? false,
     recovery_succeeded: result?.recovery_succeeded ?? false
