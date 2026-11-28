@@ -643,10 +643,49 @@ test("D1 approval store writes, reads, and atomically claims pending approvals",
   assert.equal(saved.status, "pending");
   assert.equal(saved.plan[0].id, "guarded");
   assert.equal(saved.job_id, "job-1");
-  assert.equal(await store.claimApproval("approval-1"), true);
-  await store.finishApproval("approval-1", "approved");
+  const claimAt = 10_000;
+  assert.equal(await store.claimApproval("approval-1", claimAt), true);
+  assert.equal(await store.finishApproval("approval-1", "approved", claimAt, claimAt + 1), true);
   assert.match(statements[0].sql, /INSERT INTO agent_approvals/);
   assert.match(statements[1].sql, /status = 'processing'/);
+  assert.match(statements[2].sql, /updated_at = \?/);
+});
+
+
+test("stale approval workers cannot finish an approval reclaimed by a newer worker", async () => {
+  let row = { id: "approval-fence", status: "pending", updated_at: 1 };
+  const db = {
+    prepare(sql) {
+      let values = [];
+      const query = {
+        bind(...args) { values = args; return query; },
+        async run() {
+          if (sql.includes("SET status = 'processing'")) {
+            const [updatedAt, id, staleBefore] = values;
+            if (row.id !== id || !(row.status === "pending" ||
+                (row.status === "processing" && row.updated_at < staleBefore))) return { meta: { changes: 0 } };
+            row = { ...row, status: "processing", updated_at: updatedAt };
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes("SET status = ?") && sql.includes("AND updated_at = ?")) {
+            const [status, updatedAt, id, claimAt] = values;
+            if (row.id !== id || row.status !== "processing" || row.updated_at !== claimAt) return { meta: { changes: 0 } };
+            row = { ...row, status, updated_at: updatedAt };
+            return { meta: { changes: 1 } };
+          }
+          return { meta: { changes: 0 } };
+        }
+      };
+      return query;
+    }
+  };
+  const store = createMemoryStore(db);
+  assert.equal(await store.claimApproval("approval-fence", 100_000, 60_000), true);
+  assert.equal(await store.claimApproval("approval-fence", 161_001, 60_000), true);
+  assert.equal(await store.finishApproval("approval-fence", "approved", 100_000), false);
+  assert.equal(row.status, "processing");
+  assert.equal(await store.finishApproval("approval-fence", "approved", 161_001), true);
+  assert.equal(row.status, "approved");
 });
 
 test("v1.0 approvals API is authenticated and requires D1 persistence", async () => {
