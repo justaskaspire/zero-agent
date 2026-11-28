@@ -1,3 +1,4 @@
+import { auditAndAppendSources } from "./source-attribution.js";
 import { executePlan } from "./agent-core.js";
 import { createDefaultToolRegistry } from "./tool-registry.js";
 import { createMemoryStore } from "./memory-store.js";
@@ -383,13 +384,17 @@ async function runAgent(message, env) {
     const execution = await executePlan(decision, registry);
     if (execution.action !== "autonomous") return execution;
     const finalTask = decision.tasks[decision.tasks.length - 1];
-    if (finalTask?.tool === "think") return execution;
+    if (finalTask?.tool === "think") {
+      const attributed = auditAndAppendSources(execution.result, execution.evidence_ledger);
+      return { ...execution, result: attributed.result, citation_audit: attributed.citation_audit };
+    }
     const synthesized = await generateDirectAnswer(
       model, env, message,
       "Explain the useful result to the user. Distinguish facts from uncertainty and do not claim actions that were not performed.\n" +
         JSON.stringify({ task_results: execution.task_results, evidence_ledger: execution.evidence_ledger || [] }).slice(0, 16000)
     );
-    return { ...execution, result: synthesized, answer_synthesized: true };
+    const attributed = auditAndAppendSources(synthesized, execution.evidence_ledger);
+    return { ...execution, result: attributed.result, citation_audit: attributed.citation_audit, answer_synthesized: true };
   }
 
   // Backward-compatible handling for the v0.2 single-action response shape.
