@@ -1,4 +1,4 @@
-# ZERO AGENT v0.8 — Reliable Research and Memory Agent
+# ZERO AGENT v0.9 — Telegram-Ready Autonomous Agent
 
 A Cloudflare Worker with a bounded AI task planner, dependency-aware execution waves, limited retries, and a small built-in tool registry.
 
@@ -183,3 +183,15 @@ The execution engine now applies bounded execution policies:
 - A failed task returns structured failure information and preserves successful prerequisite results instead of converting every tool failure into an opaque server error.
 - Task history records the final action status.
 - Timeouts bound the agent's wait, but JavaScript cannot forcibly stop an already-started handler; all registered external tools must continue to enforce their own request timeouts.
+
+## Telegram Interface v0.9
+
+An optional Telegram webhook endpoint is available at /api/telegram/webhook.
+
+- Requires TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, and TELEGRAM_ALLOWED_CHAT_IDS Worker secrets/variables.
+- Chat allowlisting is mandatory; an empty allowlist does not create a public bot.
+- Validates Telegram's X-Telegram-Bot-Api-Secret-Token header and uses the existing rate limiter.
+- Accepts text messages only, with bounded request/message sizes.
+- Replies through the fixed api.telegram.org Bot API host; redirects are rejected and the outbound request times out after 8 seconds.
+- Configure the Telegram webhook to this Worker route and set the same secret token on Telegram's setWebhook request.
+- Telegram credentials and chat IDs are not included in source control. No bot has been created or connected by this code change.
