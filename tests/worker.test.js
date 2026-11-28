@@ -159,14 +159,28 @@ test("division by zero produces a generic server error", async () => {
   assert.equal(response.status, 500);
   const payload = await response.json();
   assert.equal(payload.error, "The agent could not complete the request.");
+  assert.equal(payload.code, "AGENT_EXECUTION_FAILED");
+  assert.equal(payload.failure_reason, "tool_or_execution_failure");
   assert.equal("detail" in payload, false);
 });
 
-test("malformed model output produces a generic server error", async () => {
-  const env = makeEnv({ AI: { run: async () => ({ response: "not JSON" }) } });
+test("malformed planner output falls back to a direct natural-language answer", async () => {
+  let calls = 0;
+  const env = makeEnv({
+    AI: { run: async () => {
+      calls += 1;
+      return calls === 1
+        ? { response: "not JSON" }
+        : { response: "Hello directly from the fallback." };
+    } }
+  });
   const response = await post("hello", env);
-  assert.equal(response.status, 500);
-  assert.equal("detail" in await response.json(), false);
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.result, "Hello directly from the fallback.");
+  assert.equal(payload.fallback_used, true);
+  assert.equal(payload.fallback_reason, "planner_output_invalid");
+  assert.equal(calls, 2);
 });
 
 test("rate limiter errors fail closed", async () => {
@@ -204,6 +218,28 @@ test("autonomous planner executes independent tasks in parallel waves and synthe
   assert.equal(payload.task_results.product, 20);
   assert.equal(payload.execution.completed, 3);
   assert.equal(payload.execution.rounds, 2);
+  assert.equal(calls, 2);
+});
+
+test("autonomous planner synthesizes a user-facing answer when the last task is not think", async () => {
+  let calls = 0;
+  const env = makeEnv({
+    AI: { run: async (_model, input) => {
+      calls += 1;
+      if (input.messages[0].content.includes("task planner")) {
+        return { response: JSON.stringify({ tasks: [
+          { id: "calc", tool: "calculator", input: "6 * 7", depends_on: [] }
+        ] }) };
+      }
+      return { response: "The calculation result is 42." };
+    } }
+  });
+  const response = await post("Calculate 6 times 7 and explain it.", env);
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.result, "The calculation result is 42.");
+  assert.equal(payload.answer_synthesized, true);
+  assert.equal(payload.task_results.calc, 42);
   assert.equal(calls, 2);
 });
 
