@@ -36,7 +36,7 @@ export function createWikipediaResearchTool({ fetchImpl = fetch } = {}) {
       const response = await fetchImpl(url.toString(), {
         method: "GET",
         headers: { "Accept": "application/json", "User-Agent": "ZERO-AGENT/0.5 (public research prototype)" },
-        redirect: "error",
+        redirect: "manual",
         signal: controller.signal
       });
       if (!response || !response.ok) throw new Error("Public research source is unavailable.");
