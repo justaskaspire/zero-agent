@@ -555,7 +555,7 @@ test("D1 approval store writes, reads, and atomically claims pending approvals",
     id: "approval-1", task_id: "guarded", tool: "protected", goal: "do work",
     plan_json: JSON.stringify([{ id: "guarded", tool: "protected", input: "run", depends_on: [] }]),
     task_results_json: JSON.stringify({}), completed_task_ids_json: JSON.stringify([]),
-    status: "pending", created_at: 1, updated_at: 1
+    status: "pending", created_at: 1, updated_at: 1, job_id: "job-1"
   };
   const db = {
     prepare(sql) {
@@ -577,7 +577,7 @@ test("D1 approval store writes, reads, and atomically claims pending approvals",
   });
   const saved = await store.getApproval("approval-1");
   assert.equal(saved.status, "pending");
-  assert.equal(saved.plan[0].id, "guarded");
+  assert.equal(saved.plan[0].id, "guarded");\n  assert.equal(saved.job_id, "job-1");
   assert.equal(await store.claimApproval("approval-1"), true);
   await store.finishApproval("approval-1", "approved");
   assert.match(statements[0].sql, /INSERT INTO agent_approvals/);
@@ -921,4 +921,23 @@ test("plan execution resumes from durable checkpoints without repeating complete
   assert.equal(resumed.result, "second_done");
   assert.equal(calls.first, 1);
   assert.equal(calls.second, 1);
+});
+
+
+test("D1 store resolves a background job after its approval decision", async () => {
+  let captured = null;
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return { run: async () => { captured = { sql, values }; return { meta: { changes: 1 } }; } };
+        }
+      };
+    }
+  };
+  const store = createMemoryStore(db);
+  assert.equal(await store.resolveAwaitingJob("job-1", "completed", { action: "autonomous", result: "done" }), true);
+  assert.match(captured.sql, /status = 'awaiting_approval'/);
+  assert.equal(captured.values[0], "completed");
+  assert.equal(captured.values[5], "job-1");
 });
