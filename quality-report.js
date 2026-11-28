@@ -1,0 +1,26 @@
+/**
+ * ZERO AGENT v1.3 — deterministic execution-quality metadata.
+ * This reports observable runtime checks; it is not a factuality score.
+ */
+export function buildQualityReport(execution, citationAudit = null) {
+  const completed = Number(execution?.execution?.completed || 0);
+  const total = Number(execution?.execution?.total || 0);
+  const evidenceCount = Array.isArray(execution?.evidence_ledger) ? execution.evidence_ledger.length : 0;
+  const invalidCitations = Array.isArray(citationAudit?.invalid_ids) ? citationAudit.invalid_ids.length : 0;
+  const validCitations = Array.isArray(citationAudit?.valid_ids) ? citationAudit.valid_ids.length : 0;
+  return {
+    execution_complete: execution?.action === "autonomous",
+    tasks_completed: completed,
+    tasks_total: total,
+    evidence_records: evidenceCount,
+    valid_source_citations: validCitations,
+    invalid_source_citations: invalidCitations,
+    recovery_attempted: Boolean(execution?.recovery_attempted),
+    recovery_succeeded: Boolean(execution?.recovery_succeeded),
+    limits: [
+      "Source IDs are checked against retrieved records.",
+      "Citation validation does not independently prove factual claims.",
+      "Live model accuracy requires separate human evaluation."
+    ]
+  };
+}
