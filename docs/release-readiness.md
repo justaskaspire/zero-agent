@@ -6,9 +6,10 @@ Status: **v2.0.0 release candidate — user has authorized proceeding toward pro
 
 - Repository: `justaskaspire/zero-agent`
 - Branch: `experiment/phase-1-usability`
-- Audited code HEAD: `cff740f6793d7cac8cd774056837da6361c6f60c`
-- Exact-code-HEAD GitHub Actions test run: [46154348479](https://github.com/justaskaspire/zero-agent/actions/runs/46154348479) — **success**. All steps passed, including browser JavaScript syntax validation and the full test suite.
-- The paired production-deployment workflow run [46154348450](https://github.com/justaskaspire/zero-agent/actions/runs/46154348450) was **skipped**, as expected because the commit did not carry the deployment trigger.
+- Release candidate version: `2.0.0` (package metadata).
+- Audited code HEAD: `a97831f1f1b6c9b76f9f4bec49916805ce1d5435`
+- Exact-code-HEAD GitHub Actions test run: [46154527396](https://github.com/justaskaspire/zero-agent/actions/runs/46154527396) — **success**. All steps passed, including browser JavaScript syntax validation and the full test suite.
+- The production deployment workflow is now manual-only, restricted to this branch, and requires the exact confirmation input `YES`; it reruns syntax checks and tests before deploying. It has not been dispatched.
 - `main` and the deployed Worker were not changed by this audit.
 
 ## Audit results
@@ -33,7 +34,7 @@ Reviewed in order:
 3. `0003_agent_jobs.sql` — creates `agent_jobs` and its indexes.
 4. `0004_agent_job_checkpoints.sql` — adds retry/checkpoint columns to `agent_jobs` and `job_id` to `agent_approvals`.
 
-The v2 additions are additive and depend on the earlier tables. The remote D1 migration history has **not** been inspected, and no migration has been applied during this audit. A read-only GitHub Actions workflow has been added to inspect the remote migration list. Before applying, inspect the remote pending-migration list and confirm the database is the intended `zero-agent-memory` instance.
+The v2 additions are additive and depend on the earlier tables. The remote D1 migration history has **not** been inspected, and no migration has been applied during this audit. A read-only GitHub Actions workflow has been added to inspect the remote migration list. It has not yet been dispatched. Before applying, inspect the remote pending-migration list and confirm the database is the intended `zero-agent-memory` instance.
 
 The migration workflow checks out the selected dispatch branch and runs only when dispatching from `experiment/phase-1-usability` with the exact input `YES`. A separate read-only inspection workflow lists remote migrations without applying them. Neither workflow has been dispatched yet.
 
@@ -69,8 +70,8 @@ The migration workflow checks out the selected dispatch branch and runs only whe
 
 | Gate | Status | Required evidence |
 |---|---|---|
-| Exact-HEAD automated CI | PASS | Run `46154348479` succeeded on `cff740f6793d7cac8cd774056837da6361c6f60c`, including `node --check public/app.js` and `npm test` |
-| Browser JS syntax check | PASS | `node --check public/app.js` passed in exact-HEAD run `46154348479` |
+| Exact-HEAD automated CI | PASS | Run `46154527396` succeeded on `a97831f1f1b6c9b76f9f4bec49916805ce1d5435`, including `node --check public/app.js` and `npm test` |
+| Browser JS syntax check | PASS | `node --check public/app.js` passed in exact-HEAD run `46154527396` |
 | Migration SQL review | Reviewed | Remote migration history and pending list still need inspection |
 | Live D1 CRUD and job lifecycle | NOT VERIFIED | Controlled test against the intended D1 database |
 | Live Cron scheduling and lease recovery | NOT VERIFIED | Observe a queued job execute and recover after an interrupted lease |
