@@ -124,7 +124,7 @@ export default {
       } catch { return json({ ok: false, error: "Request protection is unavailable." }, 503); }
       if (!env.AGENT_DB || typeof env.AGENT_DB.prepare !== "function") return json({ ok: false, error: "Durable jobs require the AGENT_DB binding and migrations." }, 503);
       const store = createMemoryStore(env.AGENT_DB);
-      const match = url.pathname.match(/^\\/api\\/jobs\\/([A-Za-z0-9-]+)$/);
+      const match = url.pathname.match(/^\/api\/jobs\/([A-Za-z0-9-]+)$/);
       try {
         if (request.method === "POST" && url.pathname === "/api/jobs") {
           const input = JSON.parse(await readBodyLimited(request, 8 * 1024));
