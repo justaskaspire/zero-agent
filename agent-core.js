@@ -1,13 +1,21 @@
 /**
- * ZERO AGENT v0.4 — bounded plan validation and registry-backed execution.
+ * ZERO AGENT v0.8 — bounded, failure-aware plan execution.
  */
 export const MAX_PLAN_TASKS = 6;
 export const MAX_TASK_RETRIES = 1;
+export const DEFAULT_TASK_TIMEOUT_MS = 12_000;
+export const DEFAULT_PLAN_TIMEOUT_MS = 45_000;
 
-export async function executePlan(plan, registry) {
+export async function executePlan(plan, registry, {
+  taskTimeoutMs = DEFAULT_TASK_TIMEOUT_MS,
+  planTimeoutMs = DEFAULT_PLAN_TIMEOUT_MS
+} = {}) {
   if (!plan || !Array.isArray(plan.tasks) || plan.tasks.length < 1 || plan.tasks.length > MAX_PLAN_TASKS) {
     throw new Error("Plan must contain between 1 and 6 tasks.");
   }
+  if (!Number.isFinite(taskTimeoutMs) || taskTimeoutMs < 100 || taskTimeoutMs > 60_000) throw new Error("Invalid task timeout.");
+  if (!Number.isFinite(planTimeoutMs) || planTimeoutMs < 100 || planTimeoutMs > 120_000) throw new Error("Invalid plan timeout.");
+
   const tasks = new Map();
   for (const task of plan.tasks) {
     if (!task || typeof task.id !== "string" || !/^[a-zA-Z0-9_-]{1,32}$/.test(task.id)) throw new Error("Invalid task identifier.");
@@ -15,7 +23,11 @@ export async function executePlan(plan, registry) {
     if (!registry.has(task.tool)) throw new Error("Unsupported tool in plan.");
     if (typeof task.input !== "string" || task.input.length > 2000) throw new Error("Invalid task input.");
     const dependencies = task.depends_on === undefined ? [] : task.depends_on;
-    if (!Array.isArray(dependencies) || dependencies.some(id => typeof id !== "string" || id === task.id)) throw new Error("Invalid task dependencies.");
+    if (!Array.isArray(dependencies) || dependencies.length > MAX_PLAN_TASKS ||
+        dependencies.some(id => typeof id !== "string" || id === task.id) ||
+        new Set(dependencies).size !== dependencies.length) {
+      throw new Error("Invalid task dependencies.");
+    }
     tasks.set(task.id, { ...task, depends_on: dependencies, status: "pending" });
   }
   for (const task of tasks.values()) {
@@ -25,25 +37,44 @@ export async function executePlan(plan, registry) {
   const results = {};
   let completed = 0;
   let executionRounds = 0;
+  const deadline = Date.now() + planTimeoutMs;
   while (completed < tasks.size) {
     executionRounds += 1;
     if (executionRounds > MAX_PLAN_TASKS) throw new Error("Plan contains a dependency cycle.");
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return failedResult(tasks, results, completed, executionRounds, "Plan execution time limit exceeded.");
     const ready = [...tasks.values()].filter(task => task.status === "pending" && task.depends_on.every(id => tasks.get(id).status === "completed"));
     if (!ready.length) throw new Error("Plan cannot make progress.");
+
     const waveResults = await Promise.all(ready.map(async task => {
       task.status = "running";
       const context = Object.fromEntries(task.depends_on.map(id => [id, results[id]]));
       let lastError;
       for (let attempt = 0; attempt <= MAX_TASK_RETRIES; attempt += 1) {
+        const remainingTime = deadline - Date.now();
+        if (remainingTime <= 0) {
+          lastError = new Error("Plan execution time limit exceeded.");
+          break;
+        }
         try {
-          return { id: task.id, ok: true, value: await registry.execute(task.tool, task.input, context), attempts: attempt + 1 };
+          const value = await withTimeout(
+            registry.execute(task.tool, task.input, context),
+            Math.min(taskTimeoutMs, remainingTime)
+          );
+          return { id: task.id, ok: true, value, attempts: attempt + 1 };
         } catch (error) {
           lastError = error;
-          if (error?.code === "APPROVAL_REQUIRED" || error?.message === "Tool is blocked by policy.") break;
+          if (error?.code === "APPROVAL_REQUIRED" || error?.message === "Tool is blocked by policy." ||
+              error?.code === "TASK_TIMEOUT") break;
         }
       }
-      return { id: task.id, ok: false, error: safeError(lastError), attempts: lastError?.code === "APPROVAL_REQUIRED" ? 0 : MAX_TASK_RETRIES + 1, code: lastError?.code };
+      return {
+        id: task.id, ok: false, error: safeError(lastError),
+        attempts: lastError?.code === "APPROVAL_REQUIRED" ? 0 : MAX_TASK_RETRIES + 1,
+        code: lastError?.code
+      };
     }));
+
     for (const outcome of waveResults) {
       const task = tasks.get(outcome.id);
       if (!outcome.ok) {
@@ -52,25 +83,53 @@ export async function executePlan(plan, registry) {
           return {
             action: "approval_required",
             approval: { tool: task.tool, task_id: task.id, message: "This tool needs explicit user approval. No action was performed." },
-            plan: [...tasks.values()].map(({ id, tool, depends_on, status }) => ({ id, tool, depends_on, status })),
-            task_results: results,
+            plan: planSummary(tasks), task_results: results,
             execution: { completed, total: tasks.size, rounds: executionRounds }
           };
         }
-        throw new Error("A planned task failed: " + outcome.id + " (" + outcome.error + ")");
+        return failedResult(tasks, results, completed, executionRounds, outcome.error, task.id);
       }
       task.status = "completed";
       results[outcome.id] = outcome.value;
       completed += 1;
     }
   }
+
   const lastTask = [...tasks.values()].at(-1);
   return {
     action: "autonomous",
     result: results[lastTask.id],
-    plan: [...tasks.values()].map(({ id, tool, depends_on, status }) => ({ id, tool, depends_on, status })),
+    plan: planSummary(tasks),
     task_results: results,
     execution: { completed: tasks.size, total: tasks.size, rounds: executionRounds }
+  };
+}
+
+function withTimeout(promise, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      const error = new Error("Task execution time limit exceeded.");
+      error.code = "TASK_TIMEOUT";
+      reject(error);
+    }, timeoutMs);
+    Promise.resolve(promise).then(
+      value => { clearTimeout(timer); resolve(value); },
+      error => { clearTimeout(timer); reject(error); }
+    );
+  });
+}
+
+function planSummary(tasks) {
+  return [...tasks.values()].map(({ id, tool, depends_on, status }) => ({ id, tool, depends_on, status }));
+}
+function failedResult(tasks, results, completed, rounds, error, failedTaskId = null) {
+  return {
+    action: "failed",
+    error: String(error || "Task failed.").slice(0, 160),
+    failed_task_id: failedTaskId,
+    plan: planSummary(tasks),
+    task_results: results,
+    execution: { completed, total: tasks.size, rounds }
   };
 }
 function safeError(error) {
