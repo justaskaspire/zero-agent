@@ -69,10 +69,11 @@ test("reasoning tasks receive the run evidence ledger in addition to direct depe
   };
   const result = await executePlan({ tasks: [
     { id: "research", tool: "wikipedia_search", input: "photosynthesis", depends_on: [] },
-    { id: "synthesis", tool: "think", input: "Summarize the research.", depends_on: ["research"] }
+    { id: "synthesis", tool: "think", input: "Summarize the research.", depends_on: [] }
   ] }, registry);
   assert.equal(result.action, "autonomous");
   assert.equal(captured.__zero_agent_evidence_ledger__.length, 1);
   assert.equal(captured.__zero_agent_evidence_ledger__[0].title, "Photosynthesis");
   assert.equal(result.evidence_ledger.length, 1);
+  assert.deepEqual(result.plan[1].depends_on, ["research"]);
 });
