@@ -658,6 +658,62 @@ test("v1.0 approvals API is authenticated and requires D1 persistence", async ()
   assert.equal(authenticated.status, 503);
 });
 
+test("approval API lists pending approvals and safely rejects one only once", async () => {
+  const approval = {
+    id: "approval-route-1", task_id: "save_user_note", tool: "save_note",
+    goal: "Save a note", plan_json: JSON.stringify([{ id: "save_user_note", tool: "save_note", input: JSON.stringify({ content: "test" }), depends_on: [] }]),
+    task_results_json: JSON.stringify({}), completed_task_ids_json: JSON.stringify([]),
+    status: "pending", created_at: 1, updated_at: 1, job_id: null
+  };
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            first: async () => sql.includes("FROM agent_approvals") && approval.id === values[0] ? { ...approval } : null,
+            all: async () => sql.includes("FROM agent_approvals") ? { results: [{
+              id: approval.id, task_id: approval.task_id, tool: approval.tool, goal: approval.goal,
+              status: approval.status, created_at: approval.created_at, updated_at: approval.updated_at, job_id: approval.job_id
+            }] } : { results: [] },
+            run: async () => {
+              if (sql.includes("SET status = 'processing'") && approval.id === values[1] &&
+                  (approval.status === "pending" || approval.status === "processing")) {
+                approval.status = "processing";
+                approval.updated_at = values[0];
+                return { meta: { changes: 1 } };
+              }
+              if (sql.includes("SET status = ?") && approval.id === values[2] && approval.status === "processing") {
+                approval.status = values[0];
+                approval.updated_at = values[1];
+                return { meta: { changes: 1 } };
+              }
+              return { meta: { changes: 0 } };
+            }
+          };
+        }
+      };
+    }
+  };
+  const env = makeEnv({ AGENT_DB: db });
+  const headers = { Authorization: `Bearer ${API_KEY}` };
+
+  const listed = await worker.fetch(makeRequest("/api/approvals", { headers }), env);
+  assert.equal(listed.status, 200);
+  assert.equal((await listed.json()).approvals[0].id, approval.id);
+
+  const rejected = await worker.fetch(makeRequest(`/api/approvals/${approval.id}/reject`, {
+    method: "POST", headers
+  }), env);
+  assert.equal(rejected.status, 200);
+  assert.equal((await rejected.json()).status, "rejected");
+  assert.equal(approval.status, "rejected");
+
+  const repeated = await worker.fetch(makeRequest(`/api/approvals/${approval.id}/reject`, {
+    method: "POST", headers
+  }), env);
+  assert.equal(repeated.status, 409);
+});
+
 test("v1.0 history endpoint is authenticated and requires D1 persistence", async () => {
   const unauthenticated = await worker.fetch(makeRequest("/api/history"), makeEnv());
   assert.equal(unauthenticated.status, 401);
