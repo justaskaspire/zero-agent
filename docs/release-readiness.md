@@ -1,0 +1,92 @@
+# ZERO AGENT v2.0 release readiness
+
+Status: **release preparation only — not approved for production release**.
+
+## Audited source baseline
+
+- Repository: `justaskaspire/zero-agent`
+- Branch: `experiment/phase-1-usability`
+- Audited branch HEAD: `6c953cb672b25912b5073c6710fa4acd9ae556b0`
+- Exact-HEAD GitHub Actions test run: [46152230113](https://github.com/justaskaspire/zero-agent/actions/runs/46152230113) — **success**.
+- The paired production-deployment workflow run [46152230140](https://github.com/justaskaspire/zero-agent/actions/runs/46152230140) was **skipped**, as expected because the commit did not carry the deployment trigger.
+- `main` and the deployed Worker were not changed by this audit.
+
+## Audit results
+
+### Code and security review
+
+- API routes inspected for Bearer-key checks, rate-limiter checks, request validation, and D1 binding checks.
+- Tool execution remains behind a fixed trusted registry; model output cannot register handlers.
+- Job claim and checkpoint writes are fenced with a claim token.
+- Checkpoint recovery skips tasks already marked completed.
+- The implementation explicitly does **not** promise exactly-once execution across the side-effect/checkpoint crash window.
+- CORS currently allows all origins, while API routes require a Bearer key. Reassess this if the application becomes multi-user or embeds credentials in browser cookies.
+- Rate-limit keys are fixed per endpoint rather than per authenticated user. This is consistent with the current single-shared-key model, but should be revisited before multi-user support.
+- There is no per-user ownership model for jobs, goals, memories, or approvals. Treat the current deployment as a single-operator service.
+
+### Database migration review
+
+Reviewed in order:
+1. `0001_initial.sql` — creates `agent_runs` and `agent_memories`.
+2. `0002_approvals.sql` — creates `agent_approvals`.
+3. `0003_agent_jobs.sql` — creates `agent_jobs` and its indexes.
+4. `0004_agent_job_checkpoints.sql` — adds retry/checkpoint columns to `agent_jobs` and `job_id` to `agent_approvals`.
+
+The v2 additions are additive and depend on the earlier tables. The remote D1 migration history has **not** been inspected, and no migration has been applied during this audit. Before applying, inspect the remote pending-migration list and confirm the database is the intended `zero-agent-memory` instance.
+
+The migration workflow was corrected to check out the selected dispatch branch and to run only when dispatching from `experiment/phase-1-usability` with the exact input `YES`. This change does not execute the workflow or apply migrations.
+
+### Background jobs and recovery
+
+- Reviewed the queue, claim, lease, retry-exhaustion, checkpoint, resume, and finish SQL paths.
+- The scheduler is configured for once-per-minute polling and processes at most one job per invocation.
+- Interrupted jobs can be reclaimed up to the configured attempt limit (default 3).
+- Checkpoints are saved before execution and after completed waves.
+- Ordinary failed task/plan results are persisted as failed; whole-job retries are for interrupted/expired leases.
+- Running-job cancellation and automatic retention/cleanup are not implemented.
+- CI uses mocked D1. Live concurrency, lease timing, cron delivery, and remote SQL behavior remain unverified.
+
+### Approval workflow
+
+- Reviewed approval creation, single-claim processing, rejection, resume, and background-job status synchronization.
+- Migration `0004` is required because approval inserts now include `job_id`.
+- **Release limitation:** the current default tool registry registers only automatic tools. No default tool currently exercises the `approval_required` path. The approval infrastructure is present, but an end-to-end protected action cannot currently be triggered through the default registry.
+
+### User interface
+
+- Inspected chat, history, approvals, goals, jobs, and source-card rendering paths.
+- Added `node --check public/app.js` to CI so the browser application receives a syntax check.
+- A real browser/device smoke test has not been performed. Visual layout, mobile behavior, accessibility, and live API interactions remain unverified.
+
+## Remaining release gates
+
+| Gate | Status | Required evidence |
+|---|---|---|
+| Exact-HEAD automated CI | PASS | Successful run above; rerun after any later code change |
+| Browser JS syntax check | Added | Successful CI run after this workflow change |
+| Migration SQL review | Reviewed | Remote migration history and pending list still need inspection |
+| Live D1 CRUD and job lifecycle | NOT VERIFIED | Controlled test against the intended D1 database |
+| Live Cron scheduling and lease recovery | NOT VERIFIED | Observe a queued job execute and recover after an interrupted lease |
+| Live Workers AI execution | NOT VERIFIED | Controlled request using the configured model |
+| Approval end-to-end path | BLOCKED / NOT EXERCISED | Add a trusted protected tool and test approve/reject/resume |
+| Browser/mobile smoke test | NOT VERIFIED | Test the actual deployed candidate in a browser |
+| Retention and operational monitoring | OPEN | Decide retention policy and operational alerting |
+| Version metadata / release tag | DEFERRED | Set consistent v2.0.0 version metadata at release-candidate cut |
+| Production D1 migrations | NOT APPROVED | Requires explicit user approval |
+| Production deployment | NOT APPROVED | Requires explicit user approval |
+
+## Safe release sequence
+
+1. Complete the remaining release gates above.
+2. Confirm the exact release commit and rerun CI on that commit.
+3. Inspect the remote D1 migration history; apply migrations in order only after explicit approval.
+4. Verify live D1, Cron, Workers AI, and browser behavior in a controlled environment.
+5. Cut consistent v2.0.0 release metadata/tag only after the candidate passes.
+6. Obtain separate explicit approval before production deployment.
+
+## Explicitly not done
+
+- No production deployment.
+- No remote D1 migration.
+- No change to `main`.
+- No claim of live Cloudflare verification.
