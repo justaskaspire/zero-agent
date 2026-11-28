@@ -1,0 +1,91 @@
+/**
+ * ZERO AGENT v0.4 — runtime tool registry.
+ * Only trusted code can register handlers. Model output selects names; it never supplies code.
+ */
+
+const PERMISSIONS = new Set(["automatic", "approval_required", "blocked"]);
+const TOOL_NAME = /^[a-z][a-z0-9_-]{1,31}$/;
+
+export function createToolRegistry() {
+  const tools = new Map();
+
+  function register(definition) {
+    if (!definition || typeof definition !== "object") throw new Error("Tool definition must be an object.");
+    const { name, description, permission, inputSchema, handler } = definition;
+    if (typeof name !== "string" || !TOOL_NAME.test(name)) throw new Error("Invalid tool name.");
+    if (tools.has(name)) throw new Error("Tool is already registered.");
+    if (typeof description !== "string" || !description.trim() || description.length > 240) throw new Error("Invalid tool description.");
+    if (!PERMISSIONS.has(permission)) throw new Error("Invalid tool permission.");
+    if (!inputSchema || typeof inputSchema.validate !== "function") throw new Error("Tool requires an input validator.");
+    if (typeof handler !== "function") throw new Error("Tool requires a trusted handler.");
+    tools.set(name, Object.freeze({ name, description: description.trim(), permission, inputSchema, handler }));
+    return name;
+  }
+
+  function describe({ automaticOnly = false } = {}) {
+    return [...tools.values()]
+      .filter(tool => !automaticOnly || tool.permission === "automatic")
+      .map(({ name, description, permission }) => ({ name, description, permission }));
+  }
+
+  async function execute(name, input, context = {}) {
+    const tool = tools.get(name);
+    if (!tool) throw new Error("Unsupported tool: " + String(name));
+    if (tool.permission === "blocked") throw new Error("Tool is blocked by policy.");
+    if (tool.permission === "approval_required") {
+      const error = new Error("Tool requires user approval before execution.");
+      error.code = "APPROVAL_REQUIRED";
+      error.tool = name;
+      throw error;
+    }
+    if (typeof input !== "string" || input.length > 2000 || !tool.inputSchema.validate(input)) {
+      throw new Error("Tool input failed validation.");
+    }
+    return tool.handler(input, context);
+  }
+
+  return Object.freeze({ register, describe, execute, has: name => tools.has(name) });
+}
+
+export function createDefaultToolRegistry({ env, model, calculate }) {
+  const registry = createToolRegistry();
+  registry.register({
+    name: "calculator",
+    description: "Evaluate a basic arithmetic expression.",
+    permission: "automatic",
+    inputSchema: { validate: value => value.trim().length > 0 && value.length <= 100 },
+    handler: input => calculate(input)
+  });
+  registry.register({
+    name: "datetime",
+    description: "Return the current date and time in UTC.",
+    permission: "automatic",
+    inputSchema: { validate: value => value.trim().length === 0 },
+    handler: () => {
+      const now = new Date();
+      return { iso: now.toISOString(), utc: now.toUTCString(), note: "Time is reported in UTC." };
+    }
+  });
+  registry.register({
+    name: "think",
+    description: "Reason, summarize, or write using general knowledge and prerequisite results.",
+    permission: "automatic",
+    inputSchema: { validate: value => value.trim().length > 0 },
+    handler: async (input, context) => {
+      const prior = Object.keys(context).length ? JSON.stringify(context) : "No prior task results.";
+      const response = await env.AI.run(model, {
+        messages: [
+          { role: "system", content: "You are ZERO AGENT. Complete the assigned subtask using only the supplied context and your general knowledge. Be clear about uncertainty. Do not claim external access." },
+          { role: "user", content: "Goal/subtask: " + input + "\nAvailable prerequisite results: " + prior }
+        ],
+        temperature: 0.2,
+        max_tokens: 700,
+        chat_template_kwargs: { enable_thinking: false }
+      });
+      const result = typeof response === "string" ? response : (response?.response ?? response?.result ?? "");
+      if (typeof result !== "string" || !result.trim()) throw new Error("AI returned an empty subtask result.");
+      return result.trim();
+    }
+  });
+  return registry;
+}
