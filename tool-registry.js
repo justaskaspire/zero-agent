@@ -119,7 +119,7 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = f
   });
   registry.register({
     name: "scholarly_search",
-    description: "Search Crossref and Europe PMC for scholarly article metadata and abstracts.",
+    description: "Search Crossref and Europe PMC for scholarly article metadata and abstracts; optional from:YYYY and to:YYYY filters limit publication years.",
     permission: "automatic",
     inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 160 },
     handler: createScholarlyResearchTool({ fetchImpl })
