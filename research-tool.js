@@ -31,23 +31,21 @@ export function createWikipediaResearchTool({ fetchImpl = fetch } = {}) {
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-    let response;
+    let raw;
     try {
-      response = await fetchImpl(url.toString(), {
+      const response = await fetchImpl(url.toString(), {
         method: "GET",
         headers: { "Accept": "application/json", "User-Agent": "ZERO-AGENT/0.5 (public research prototype)" },
         redirect: "error",
         signal: controller.signal
       });
+      if (!response || !response.ok) throw new Error("Public research source is unavailable.");
+      const declaredLength = Number(response.headers?.get?.("content-length") || 0);
+      if (declaredLength > MAX_RESPONSE_CHARS) throw new Error("Research response exceeded the size limit.");
+      raw = await readResponseLimited(response, MAX_RESPONSE_CHARS);
     } finally {
       clearTimeout(timeout);
     }
-
-    if (!response || !response.ok) throw new Error("Public research source is unavailable.");
-    const declaredLength = Number(response.headers?.get?.("content-length") || 0);
-    if (declaredLength > MAX_RESPONSE_CHARS) throw new Error("Research response exceeded the size limit.");
-    const raw = await response.text();
-    if (raw.length > MAX_RESPONSE_CHARS) throw new Error("Research response exceeded the size limit.");
 
     let payload;
     try { payload = JSON.parse(raw); }
@@ -65,4 +63,32 @@ export function createWikipediaResearchTool({ fetchImpl = fetch } = {}) {
       })).filter(page => page.title && page.url)
     };
   };
+}
+
+
+async function readResponseLimited(response, maxChars) {
+  if (!response.body || typeof response.body.getReader !== "function") {
+    const text = await response.text();
+    if (text.length > maxChars) throw new Error("Research response exceeded the size limit.");
+    return text;
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+      if (text.length > maxChars) {
+        await reader.cancel();
+        throw new Error("Research response exceeded the size limit.");
+      }
+    }
+    text += decoder.decode();
+    if (text.length > maxChars) throw new Error("Research response exceeded the size limit.");
+    return text;
+  } finally {
+    reader.releaseLock();
+  }
 }
