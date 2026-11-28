@@ -94,7 +94,7 @@ export function createMemoryStore(db) {
         "UPDATE agent_jobs SET status = 'running', updated_at = ?, lease_until = ? WHERE id = ? AND (status = 'pending' OR (status = 'running' AND lease_until < ?))"
       ).bind(now, leaseUntil, candidate.id, now).run();
       if (Number(claimed.meta?.changes || 0) !== 1) return null;
-      return this.getJob(candidate.id);
+      return createMemoryStore(db).getJob(candidate.id);
     },
     async finishJob(id, status, result, updatedAt = Date.now()) {
       if (!["completed", "failed", "awaiting_approval"].includes(status)) throw new Error("Invalid job status.");
