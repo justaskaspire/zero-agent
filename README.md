@@ -1,4 +1,4 @@
-# ZERO AGENT v0.5 — Controlled Research Agent
+# ZERO AGENT v0.6 — Persistent Memory Agent
 
 A Cloudflare Worker with a bounded AI task planner, dependency-aware execution waves, limited retries, and a small built-in tool registry.
 
@@ -136,3 +136,26 @@ The Worker now registers `wikipedia_search` as an automatic tool.
 ### v0.5 scope and limitations
 
 This is deliberately a narrow first research connector, not general web search or arbitrary URL browsing. It does not crawl websites, follow page links, access authenticated pages, or guarantee that Wikipedia is the best source for a topic. The agent should present Wikipedia as the source and distinguish sourced extracts from its own synthesis. Broader web search can be added later through a vetted provider interface.
+
+
+## Persistent Memory v0.6
+
+The feature branch now includes optional Cloudflare D1 persistence.
+
+- `migrations/0001_initial.sql` creates task-history and user-managed memory tables.
+- `GET /api/history` returns up to 50 recent task runs.
+- `GET /api/memory` lists up to 50 saved memories.
+- `POST /api/memory` saves a user-provided memory: `{ "category": "preference", "content": "..." }`.
+- `DELETE /api/memory` clears saved memories. It does not delete task history.
+- Memory/history endpoints require the existing Bearer API key and rate limiter.
+- The agent reads up to 10 explicitly saved memories as context. It does not automatically save personal facts.
+- Task history is saved when a request completes successfully. D1 errors do not prevent the agent from returning its result.
+
+### Enable D1 (required for persistence)
+
+1. Create a D1 database named `zero-agent-memory` in your Cloudflare account.
+2. Copy its real database ID into the optional `[[d1_databases]]` block in `wrangler.toml`, keeping the binding name `AGENT_DB`.
+3. Apply the migration with `npx wrangler d1 migrations apply zero-agent-memory --remote`.
+4. Deploy only after reviewing the binding and migration settings.
+
+Without the D1 binding, the existing agent API remains usable, but persistent history and memory endpoints return a configuration error. No database has been created and no deployment has been performed by this change.
