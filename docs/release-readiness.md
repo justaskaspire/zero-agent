@@ -1,6 +1,6 @@
 # ZERO AGENT v2.0 release readiness
 
-Status: **release preparation only — not approved for production release**.
+Status: **v2.0.0 release candidate — user has authorized proceeding toward production deployment; production D1 migration and live validation remain outstanding.**
 
 ## Audited source baseline
 
@@ -33,9 +33,9 @@ Reviewed in order:
 3. `0003_agent_jobs.sql` — creates `agent_jobs` and its indexes.
 4. `0004_agent_job_checkpoints.sql` — adds retry/checkpoint columns to `agent_jobs` and `job_id` to `agent_approvals`.
 
-The v2 additions are additive and depend on the earlier tables. The remote D1 migration history has **not** been inspected, and no migration has been applied during this audit. Before applying, inspect the remote pending-migration list and confirm the database is the intended `zero-agent-memory` instance.
+The v2 additions are additive and depend on the earlier tables. The remote D1 migration history has **not** been inspected, and no migration has been applied during this audit. A read-only GitHub Actions workflow has been added to inspect the remote migration list. Before applying, inspect the remote pending-migration list and confirm the database is the intended `zero-agent-memory` instance.
 
-The migration workflow was corrected to check out the selected dispatch branch and to run only when dispatching from `experiment/phase-1-usability` with the exact input `YES`. This change does not execute the workflow or apply migrations.
+The migration workflow checks out the selected dispatch branch and runs only when dispatching from `experiment/phase-1-usability` with the exact input `YES`. A separate read-only inspection workflow lists remote migrations without applying them. Neither workflow has been dispatched yet.
 
 ### Background jobs and recovery
 
@@ -80,21 +80,21 @@ The migration workflow was corrected to check out the selected dispatch branch a
 | Browser/mobile smoke test | NOT VERIFIED | Test the actual deployed candidate in a browser |
 | Retention and operational monitoring | OPEN | Decide retention policy and operational alerting |
 | Version metadata / release tag | DEFERRED | Set consistent v2.0.0 version metadata at release-candidate cut |
-| Production D1 migrations | NOT APPROVED | Requires explicit user approval |
-| Production deployment | NOT APPROVED | Requires explicit user approval |
+| Production D1 migrations | BLOCKED | Remote migration list not yet inspected; requires separate explicit approval before applying |
+| Production deployment | AUTHORIZED, NOT RUN | User has authorized proceeding toward deployment; release gates and D1 migration remain outstanding |
 
 ## Safe release sequence
 
-1. Complete the remaining release gates above.
-2. Confirm the exact release commit and rerun CI on that commit.
-3. Inspect the remote D1 migration history; apply migrations in order only after explicit approval.
-4. Verify live D1, Cron, Workers AI, and browser behavior in a controlled environment.
-5. Cut consistent v2.0.0 release metadata/tag only after the candidate passes.
-6. Obtain separate explicit approval before production deployment.
+1. Run the read-only remote D1 migration inspection workflow and confirm the target database and pending migration list.
+2. Obtain explicit approval before applying any remote D1 migrations; apply pending migrations in order only after that approval.
+3. Verify live D1 CRUD, approval resume, Cron scheduling, Workers AI execution, and browser behavior.
+4. Confirm the exact release commit and rerun CI on that commit.
+5. Cut the v2.0.0 release tag only after all live gates pass.
+6. Deploy from `experiment/phase-1-usability` using the manual production workflow, which requires the exact confirmation input `YES` and reruns syntax checks and tests.
 
 ## Explicitly not done
 
-- No production deployment.
-- No remote D1 migration.
+- No production deployment has been run.
+- No remote D1 migration has been applied.
 - No change to `main`.
 - No claim of live Cloudflare verification.
