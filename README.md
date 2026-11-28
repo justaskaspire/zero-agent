@@ -1,4 +1,4 @@
-# ZERO AGENT v0.3 — Autonomous Core
+# ZERO AGENT v0.4 — Controlled Autonomous Agent
 
 A Cloudflare Worker with a bounded AI task planner, dependency-aware execution waves, limited retries, and a small built-in tool registry.
 
@@ -100,3 +100,23 @@ npm test
 ```
 
 New tests cover parallel task waves, dependency-based synthesis, cycle rejection, and the maximum task count. Tests use mocked AI responses and do not call Cloudflare AI.
+
+
+## Controlled Dynamic Tool Registry v0.4
+
+The `feature/autonomous-core` branch adds a runtime registry for trusted tool implementations.
+
+- Tools register through `createToolRegistry()` with a unique name, description, input validator, trusted handler, and permission.
+- Permission levels are `automatic`, `approval_required`, and `blocked`.
+- The planner receives descriptions for automatic and approval-required tools; blocked tools are not advertised.
+- Every invocation checks registration, permission, and input validation before calling the handler.
+- Approval-required tools pause the plan and return an `approval_required` response. The handler is not executed.
+- Tool implementations are trusted code shipped with the Worker. The model cannot register tools, supply handlers, or execute generated code.
+- The default registry currently contains only `think`, `calculator`, and `datetime`, all automatic.
+
+### v0.4 limitations
+
+- There is not yet a persistent approval inbox or an endpoint to approve/resume paused tasks.
+- There is no public tool-registration API. New handlers must be added by a trusted code change and deployment.
+- No new external-action tools are enabled. Web research, messaging, file access, and social publishing remain unavailable.
+- No deployment has been performed as part of this branch update.
