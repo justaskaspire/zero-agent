@@ -213,7 +213,7 @@ test("autonomous planner normalizes invalid and numeric task identifiers and rem
       if (input.messages[0].content.includes("task planner")) {
         return { response: JSON.stringify({ tasks: [
           { id: "First task / invalid", tool: "calculator", input: "6 * 7", depends_on: [] },
-          { id: 42, tool: "think", input: "Explain the calculation result.", depends_on: [42] }
+          { id: 42, tool: "think", input: "Explain the calculation result.", depends_on: ["First task / invalid"] }
         ] }) };
       }
       return { response: "The answer is 42." };
@@ -226,7 +226,7 @@ test("autonomous planner normalizes invalid and numeric task identifiers and rem
   assert.equal(payload.task_results.task_1, 42);
   assert.equal(payload.plan[0].id, "task_1");
   assert.equal(payload.plan[1].id, "task_2");
-  assert.deepEqual(payload.plan[1].depends_on, ["task_2"]);
+  assert.deepEqual(payload.plan[1].depends_on, ["task_1"]);
 });
 
 test("autonomous planner supplies stable identifiers when model omits them", async () => {
