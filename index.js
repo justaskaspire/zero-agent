@@ -1,4 +1,4 @@
-/**
+import { executePlan } from "./agent-core.js";\n\n/**
  * ZERO AGENT v0.2
  * Cloudflare Worker: AI reasoning with a small set of deterministic tools.
  * Required bindings/secrets: AI, AGENT_API_KEY, AGENT_RATE_LIMITER.
@@ -18,11 +18,11 @@ export default {
     }
 
     if (request.method === "GET" && url.pathname === "/") {
-      return json({ ok: true, name: "ZERO AGENT", version: "0.2.0", status: "online", endpoint: "POST /api/agent" });
+      return json({ ok: true, name: "ZERO AGENT", version: "0.3.0", status: "online", endpoint: "POST /api/agent" });
     }
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ ok: true, status: "alive", version: "0.2.0" });
+      return json({ ok: true, status: "alive", version: "0.3.0" });
     }
 
     if (request.method === "GET" && url.pathname === "/ready") {
@@ -32,7 +32,7 @@ export default {
       if (!env.AGENT_RATE_LIMITER || typeof env.AGENT_RATE_LIMITER.limit !== "function") missing.push("AGENT_RATE_LIMITER binding");
       return missing.length
         ? json({ ok: false, status: "not_ready", missing }, 503)
-        : json({ ok: true, status: "ready", version: "0.2.0" });
+        : json({ ok: true, status: "ready", version: "0.3.0" });
     }
 
     if (url.pathname !== "/api/agent") {
@@ -101,7 +101,7 @@ export default {
 
     try {
       const result = await runAgent(message, env);
-      return json({ ok: true, agent: "ZERO AGENT", version: "0.2.0", ...result });
+      return json({ ok: true, agent: "ZERO AGENT", version: "0.3.0", ...result });
     } catch (error) {
       console.error("ZERO AGENT error:", error);
       return json({ ok: false, error: "The agent could not complete the request." }, 500);
@@ -153,16 +153,16 @@ async function readBodyLimited(request, maxBytes) {
 async function runAgent(message, env) {
   const model = env.AI_MODEL || DEFAULT_MODEL;
   const systemPrompt = [
-    "You are ZERO AGENT, a small hybrid AI agent.",
-    "Choose exactly one action for the user's request.",
-    'Return ONLY valid JSON, with no markdown or extra text.',
-    'For arithmetic requests return: {"action":"calculator","expression":"arithmetic expression"}',
-    'For requests asking for the current date or time return: {"action":"datetime"}',
-    'For all other requests return: {"action":"answer","message":"your helpful answer"}',
-    "Only send basic arithmetic using numbers, +, -, *, /, parentheses, and decimal points to the calculator.",
-    "Do not claim to have accessed the internet, files, accounts, or external systems.",
-    "If a request needs unavailable external information, say so in the answer."
-  ].join("\n");
+    "You are the ZERO AGENT task planner.",
+    "Convert the user's goal into a small executable task graph.",
+    "Return ONLY valid JSON: {\\"tasks\\":[{\\"id\\":\\"task1\\",\\"tool\\":\\"think|calculator|datetime\\",\\"input\\":\\"...\\",\\"depends_on\\":[]}]}",
+    "Use 1 to 6 tasks. Each id must be unique. Use depends_on only for tasks that need earlier results.",
+    "Available tools: calculator (basic arithmetic expression only), datetime (input can be empty), think (reasoning or writing using general knowledge and prerequisite results).",
+    "Put the user-facing final answer in the last task, normally using think.",
+    "For arithmetic, use calculator. For current date/time, use datetime.",
+    "Do not plan web browsing, file access, messaging, publishing, or other unavailable external actions.",
+    "Never claim that external research or actions occurred."
+  ].join("\\n");
 
   const aiResult = await env.AI.run(model, {
     messages: [
@@ -170,7 +170,7 @@ async function runAgent(message, env) {
       { role: "user", content: message }
     ],
     temperature: 0.1,
-    max_tokens: 500,
+    max_tokens: 900,
     chat_template_kwargs: { enable_thinking: false }
   });
 
@@ -184,26 +184,25 @@ async function runAgent(message, env) {
 
   const decision = parseModelJson(raw);
   if (!decision || typeof decision !== "object" || Array.isArray(decision)) {
-    throw new Error("The AI model returned an invalid action object.");
+    throw new Error("The AI model returned an invalid plan.");
   }
 
-  if (decision.action === "calculator") {
-    if (typeof decision.expression !== "string") {
-      throw new Error("The model selected calculator without an expression.");
-    }
+  if (Array.isArray(decision.tasks)) {
+    return executePlan(decision, env, model, calculate);
+  }
+
+  // Backward-compatible handling for the v0.2 single-action response shape.
+  if (decision.action === "calculator" && typeof decision.expression === "string") {
     return { action: "calculator", input: decision.expression, result: calculate(decision.expression) };
   }
-
   if (decision.action === "datetime") {
     const now = new Date();
     return { action: "datetime", result: { iso: now.toISOString(), utc: now.toUTCString(), note: "Time is reported in UTC." } };
   }
-
   if (decision.action === "answer" && typeof decision.message === "string") {
     return { action: "answer", result: decision.message };
   }
-
-  throw new Error("The AI model returned an unsupported action.");
+  throw new Error("The AI model returned an unsupported plan or action.");
 }
 
 function parseModelJson(text) {
