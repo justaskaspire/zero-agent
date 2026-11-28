@@ -77,9 +77,11 @@ export default {
       catch { return json({ ok: false, error: "Could not load approval." }, 500); }
       if (!approval) return json({ ok: false, error: "Approval not found." }, 404);
       if (decision === "reject") {
-        const claimed = await store.claimApproval(approvalId);
+        const claimAt = Date.now();
+        const claimed = await store.claimApproval(approvalId, claimAt);
         if (!claimed) return json({ ok: false, error: "Approval is no longer pending." }, 409);
-        await store.finishApproval(approvalId, "rejected");
+        const finished = await store.finishApproval(approvalId, "rejected", claimAt);
+        if (!finished) return json({ ok: false, error: "Approval claim expired; retry the decision." }, 409);
         if (approval.job_id) {
           await store.resolveAwaitingJob(approval.job_id, "failed", {
             action: "failed", error: "The required action was rejected by the user."
@@ -90,11 +92,13 @@ export default {
       if (!approval.plan || !approval.task_results || !Array.isArray(approval.completed_task_ids)) {
         return json({ ok: false, error: "Stored approval data is invalid." }, 500);
       }
-      const claimed = await store.claimApproval(approvalId);
+      const claimAt = Date.now();
+      const claimed = await store.claimApproval(approvalId, claimAt);
       if (!claimed) return json({ ok: false, error: "Approval is no longer pending." }, 409);
       try {
         const result = await resumeAgent(approval, env);
-        await store.finishApproval(approvalId, result.action === "failed" ? "failed" : "approved");
+        const finished = await store.finishApproval(approvalId, result.action === "failed" ? "failed" : "approved", claimAt);
+        if (!finished) return json({ ok: false, error: "Approval claim expired while processing; retry the decision." }, 409);
         if (result.action === "approval_required" && result.pending_execution) {
           const nextId = crypto.randomUUID();
           await store.createApproval({
@@ -127,7 +131,7 @@ export default {
         } catch (historyError) { console.error("ZERO AGENT approval history persistence failed:", historyError); }
         return json({ ok: true, ...result });
       } catch (error) {
-        await store.finishApproval(approvalId, "failed");
+        await store.finishApproval(approvalId, "failed", claimAt);
         if (approval.job_id) {
           await store.resolveAwaitingJob(approval.job_id, "failed", {
             action: "failed", error: "The approved background job could not be resumed."
