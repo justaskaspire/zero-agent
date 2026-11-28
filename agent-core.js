@@ -59,7 +59,7 @@ export async function executePlan(plan, registry, {
       task.status = "running";
       const context = Object.fromEntries(task.depends_on.map(id => [id, results[id]]));
       let lastError;
-      const toolInfo = registry.describe().find(item => item.name === task.tool);
+      const toolInfo = typeof registry.describe === "function" ? registry.describe().find(item => item.name === task.tool) : null;
       const maxAttempts = toolInfo?.permission === "approval_required" ? 0 : MAX_TASK_RETRIES;
       for (let attempt = 0; attempt <= maxAttempts; attempt += 1) {
         const remainingTime = deadline - Date.now();
