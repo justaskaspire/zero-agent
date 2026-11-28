@@ -1,3 +1,4 @@
+import { buildEvidenceLedger } from "./evidence-ledger.js";
 /**
  * ZERO AGENT v1.0 — bounded, failure-aware, resumable plan execution.
  */
@@ -77,6 +78,8 @@ export async function executePlan(plan, registry, {
     const waveResults = await Promise.all(ready.map(async task => {
       task.status = "running";
       const context = Object.fromEntries(task.depends_on.map(id => [id, results[id]]));
+      const evidenceLedger = buildEvidenceLedger([...tasks.values()], results);
+      if (evidenceLedger.length) context.__evidence_ledger__ = evidenceLedger;
       let lastError;
       const toolInfo = typeof registry.describe === "function" ? registry.describe().find(item => item.name === task.tool) : null;
       const maxAttempts = toolInfo?.permission === "approval_required" ? 0 : MAX_TASK_RETRIES;
@@ -129,6 +132,7 @@ export async function executePlan(plan, registry, {
         action: "approval_required",
         approval: { tool: task.tool, task_id: task.id, message: "This tool needs explicit user approval. No action was performed." },
         plan: planSummary(tasks), task_results: results,
+        evidence_ledger: buildEvidenceLedger([...tasks.values()], results),
         pending_execution: {
           plan: [...tasks.values()].map(item => ({ id: item.id, tool: item.tool, input: item.input, depends_on: item.depends_on || [] })),
           task_results: results,
@@ -146,6 +150,7 @@ export async function executePlan(plan, registry, {
     result: results[lastTask.id],
     plan: planSummary(tasks),
     task_results: results,
+    evidence_ledger: buildEvidenceLedger([...tasks.values()], results),
     execution: { completed: tasks.size, total: tasks.size, rounds: executionRounds }
   };
 }
@@ -174,6 +179,7 @@ function failedResult(tasks, results, completed, rounds, error, failedTaskId = n
     failed_task_id: failedTaskId,
     plan: planSummary(tasks),
     task_results: results,
+    evidence_ledger: buildEvidenceLedger([...tasks.values()], results),
     execution: { completed, total: tasks.size, rounds }
   };
 }
