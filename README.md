@@ -1,4 +1,4 @@
-# ZERO AGENT v0.6 — Persistent Memory Agent
+# ZERO AGENT v0.7 — Research and Memory Agent
 
 A Cloudflare Worker with a bounded AI task planner, dependency-aware execution waves, limited retries, and a small built-in tool registry.
 
@@ -159,3 +159,15 @@ The feature branch now includes optional Cloudflare D1 persistence.
 4. Deploy only after reviewing the binding and migration settings.
 
 Without the D1 binding, the existing agent API remains usable, but persistent history and memory endpoints return a configuration error. No database has been created and no deployment has been performed by this change.
+
+
+## Multi-source Scholarly Research v0.7
+
+Added the scholarly_search tool, which queries two fixed public scholarly APIs in parallel:
+
+- Crossref REST API for publication metadata and DOI links.
+- Europe PMC REST API for biomedical and life-science publication records, including abstracts when available.
+- Each provider is limited to five records; query length is 3–160 characters.
+- Requests reject redirects, have an 8-second timeout, and cap response bodies at 400,000 characters.
+- If one provider is unavailable, results from the other can still be returned.
+- This is scholarly research, not general web search or unrestricted browsing. The planner must state that scope accurately.
