@@ -573,11 +573,13 @@ test("D1 approval store writes, reads, and atomically claims pending approvals",
   const store = createMemoryStore(db);
   await store.createApproval({
     id: "approval-1", taskId: "guarded", tool: "protected", goal: "do work",
-    pendingExecution: { plan: [{ id: "guarded", tool: "protected", input: "run", depends_on: [] }], task_results: {}, completed_task_ids: [] }
+    pendingExecution: { plan: [{ id: "guarded", tool: "protected", input: "run", depends_on: [] }], task_results: {}, completed_task_ids: [] },
+    jobId: "job-1"
   });
   const saved = await store.getApproval("approval-1");
   assert.equal(saved.status, "pending");
-  assert.equal(saved.plan[0].id, "guarded");\n  assert.equal(saved.job_id, "job-1");
+  assert.equal(saved.plan[0].id, "guarded");
+  assert.equal(saved.job_id, "job-1");
   assert.equal(await store.claimApproval("approval-1"), true);
   await store.finishApproval("approval-1", "approved");
   assert.match(statements[0].sql, /INSERT INTO agent_approvals/);
