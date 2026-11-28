@@ -243,7 +243,18 @@ export default {
       }
       return json({ ok: true, agent: "ZERO AGENT", version: "1.0.0", ...result });
     } catch (error) {
-      console.error("ZERO AGENT error:", error);
+      const errorName = error instanceof Error ? error.name : "UnknownError";
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      const redact = value => env.AGENT_API_KEY
+        ? value.split(env.AGENT_API_KEY).join("[REDACTED]")
+        : value;
+      console.error("ZERO AGENT error:", {
+        name: errorName,
+        message: redact(errorMessage).slice(0, 500),
+        stack: error instanceof Error && error.stack
+          ? redact(error.stack).slice(0, 2000)
+          : undefined
+      });
       return json({ ok: false, error: "The agent could not complete the request." }, 500);
     }
   }
