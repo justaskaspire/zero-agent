@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm_remote_database:
-        description: "Type YES to apply pending migrations to the remote zero-agent-memory database"
+        description: "Type YES to apply pending migrations to the remote zero-agent-memory database (dispatch only from experiment/phase-1-usability)"
         required: true
         type: string
 
@@ -13,13 +13,13 @@ permissions:
 
 jobs:
   migrate:
-    if: ${{ inputs.confirm_remote_database == 'YES' }}
+    if: ${{ inputs.confirm_remote_database == 'YES' && github.ref == 'refs/heads/experiment/phase-1-usability' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Check out feature branch
+      - name: Check out the selected v2.0 release branch
         uses: actions/checkout@v4
         with:
-          ref: feature/autonomous-core
+          ref: ${{ github.ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
