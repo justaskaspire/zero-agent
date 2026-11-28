@@ -419,7 +419,9 @@ async function processNextJob(env) {
       execution: result.execution ?? null,
       evidence_ledger: result.evidence_ledger ?? [],
       citation_audit: result.citation_audit ?? null,
-      quality_report: result.quality_report ?? null
+      quality_report: result.quality_report ?? null,
+      approval: result.approval ?? null,
+      approval_id: result.approval_id ?? null
     });
     if (!saved) console.error("ZERO AGENT job lease was lost before completion:", job.id);
   } catch (error) {
