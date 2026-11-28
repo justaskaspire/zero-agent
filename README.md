@@ -1,4 +1,4 @@
-# ZERO AGENT v0.9 — Telegram-Ready Autonomous Agent
+# ZERO AGENT v1.0.0 — Autonomous Agent Foundation
 
 A Cloudflare Worker with a bounded AI task planner, dependency-aware execution waves, limited retries, and a small built-in tool registry.
 
@@ -195,3 +195,25 @@ An optional Telegram webhook endpoint is available at /api/telegram/webhook.
 - Replies through the fixed api.telegram.org Bot API host; redirects are rejected and the outbound request times out after 8 seconds.
 - Configure the Telegram webhook to this Worker route and set the same secret token on Telegram's setWebhook request.
 - Telegram credentials and chat IDs are not included in source control. No bot has been created or connected by this code change.
+
+## v1.0 Approval and Resume Workflow
+
+The v1.0 branch adds a persistent, explicit approval lifecycle for tools registered with the approval_required permission.
+
+- Plans pause before a protected handler is called.
+- The full bounded plan, completed task IDs, and prior task results are stored in D1.
+- GET /api/approvals lists approval records.
+- POST /api/approvals/{id}/approve claims a pending approval once, resumes the plan, and does not rerun completed prerequisite tasks.
+- POST /api/approvals/{id}/reject rejects a pending approval without running its handler.
+- Approval records move through pending, processing, approved, rejected, or failed states.
+- Protected actions are not automatically retried after approval, reducing duplicate-side-effect risk.
+- All approval endpoints require the existing Bearer API key, rate limiter, D1 binding, and migrations.
+
+### v1.0 setup requirements and current boundaries
+
+- Apply both migrations in order: 0001_initial.sql and 0002_approvals.sql.
+- D1 is optional for basic agent requests, but persistent history, memory, and resumable approvals require the AGENT_DB binding.
+- Telegram requires a bot token, webhook secret, and explicit allowed chat IDs; it is implemented but not connected.
+- The default toolset still contains safe reasoning, calculation, time, Wikipedia, and scholarly research tools. No real-world external-action handler is enabled by default.
+- This is v1.0 of the bounded agent foundation, not a claim of unrestricted autonomy. It cannot execute arbitrary code, browse arbitrary URLs, or act on external accounts.
+- No D1 database was created, no secrets were configured, no deployment was performed, and main was not modified as part of this work.
