@@ -719,3 +719,75 @@ test("scholarly research applies validated publication-year filters to both prov
   await assert.rejects(() => tool("AI evaluation from:2025 to:2020"), /cannot be after/);
   await assert.rejects(() => tool("AI evaluation from:1800"), /between 1900 and 2100/);
 });
+
+
+test("background jobs API creates, lists, reads, and cancels pending jobs", async () => {
+  const rows = new Map();
+  const db = {
+    prepare(sql) {
+      let values = [];
+      const statement = {
+        bind(...args) { values = args; return statement; },
+        async run() {
+          if (sql.includes("INSERT INTO agent_jobs")) {
+            const [id, goal, createdAt, updatedAt] = values;
+            rows.set(id, { id, goal, status: "pending", result_json: null, created_at: createdAt, updated_at: updatedAt, lease_until: 0 });
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes("UPDATE agent_jobs SET status = 'cancelled'")) {
+            const row = rows.get(values[1]);
+            if (!row || row.status !== "pending") return { meta: { changes: 0 } };
+            row.status = "cancelled"; row.updated_at = values[0]; return { meta: { changes: 1 } };
+          }
+          return { meta: { changes: 1 } };
+        },
+        async first() {
+          if (sql.includes("FROM agent_jobs WHERE id = ?")) {
+            const row = rows.get(values[0]);
+            return row ? { ...row } : null;
+          }
+          return null;
+        },
+        async all() {
+          return { results: [...rows.values()].sort((a,b) => b.created_at-a.created_at).slice(0, values[0]) };
+        }
+      };
+      return statement;
+    }
+  };
+  const env = makeEnv({ AGENT_DB: db });
+  const headers = { Authorization: `Bearer ${API_KEY}` };
+  const createdResponse = await worker.fetch(makeRequest("/api/jobs", {
+    method: "POST", headers, body: JSON.stringify({ message: "Research durable AI agents" })
+  }), env);
+  assert.equal(createdResponse.status, 202);
+  const created = (await createdResponse.json()).job;
+  assert.equal(created.status, "pending");
+  assert.equal(created.goal, "Research durable AI agents");
+
+  const getResponse = await worker.fetch(makeRequest("/api/jobs/" + created.id, { headers }), env);
+  assert.equal(getResponse.status, 200);
+  assert.equal((await getResponse.json()).job.id, created.id);
+
+  const listResponse = await worker.fetch(makeRequest("/api/jobs", { headers }), env);
+  assert.equal((await listResponse.json()).jobs.length, 1);
+
+  const cancelled = await worker.fetch(makeRequest("/api/jobs/" + created.id, { method: "DELETE", headers }), env);
+  assert.equal(cancelled.status, 200);
+  assert.equal((await worker.fetch(makeRequest("/api/jobs/" + created.id, { headers }), env)).status, 200);
+  const finalJob = (await worker.fetch(makeRequest("/api/jobs/" + created.id, { headers }), env)).json;
+  assert.ok(finalJob);
+});
+
+test("background jobs API requires authentication, D1, and valid input", async () => {
+  const unauthenticated = await worker.fetch(makeRequest("/api/jobs", { method: "POST", body: JSON.stringify({ message: "hello" }) }), makeEnv());
+  assert.equal(unauthenticated.status, 401);
+  const missingDb = await worker.fetch(makeRequest("/api/jobs", {
+    method: "POST", headers: { Authorization: `Bearer ${API_KEY}` }, body: JSON.stringify({ message: "hello" })
+  }), makeEnv());
+  assert.equal(missingDb.status, 503);
+  const invalid = await worker.fetch(makeRequest("/api/jobs", {
+    method: "POST", headers: { Authorization: `Bearer ${API_KEY}` }, body: JSON.stringify({ message: " " })
+  }), makeEnv({ AGENT_DB: { prepare: () => ({ bind: () => ({ run: async () => ({ meta: { changes: 1 } }) }) }) } }));
+  assert.equal(invalid.status, 400);
+});
