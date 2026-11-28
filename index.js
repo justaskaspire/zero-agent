@@ -393,7 +393,7 @@ async function processNextJob(env) {
   }
   if (!job) return;
   try {
-    const result = await runAgent(job.goal, env);
+    const onCheckpoint = async checkpoint => {\n      const persisted = await store.saveJobCheckpoint(job.id, job.claim_token, checkpoint);\n      if (!persisted) throw new Error("Job checkpoint lease was lost.");\n    };\n    const result = await runAgent(job.goal, env, { checkpoint: job.checkpoint, onCheckpoint });
     const status = result.action === "failed" ? "failed"
       : result.action === "approval_required" ? "awaiting_approval" : "completed";
     const saved = await store.finishJob(job.id, job.claim_token, status, {
@@ -409,6 +409,10 @@ async function processNextJob(env) {
     if (!saved) console.error("ZERO AGENT job lease was lost before completion:", job.id);
   } catch (error) {
     console.error("ZERO AGENT background job failed:", error);
+    if (error?.code === "CHECKPOINT_PERSIST_FAILED") {
+      // Leave the lease to expire. The next attempt resumes from the last durable checkpoint.
+      return;
+    }
     try {
       await store.finishJob(job.id, job.claim_token, "failed", { action: "failed", error: "Background execution failed." });
     } catch (saveError) {
