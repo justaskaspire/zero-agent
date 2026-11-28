@@ -35,14 +35,14 @@ export function createToolRegistry() {
     const tool = tools.get(name);
     if (!tool) throw new Error("Unsupported tool: " + String(name));
     if (tool.permission === "blocked") throw new Error("Tool is blocked by policy.");
+    if (typeof input !== "string" || input.length > 2000 || !tool.inputSchema.validate(input)) {
+      throw new Error("Tool input failed validation.");
+    }
     if (tool.permission === "approval_required" && !approved) {
       const error = new Error("Tool requires user approval before execution.");
       error.code = "APPROVAL_REQUIRED";
       error.tool = name;
       throw error;
-    }
-    if (typeof input !== "string" || input.length > 2000 || !tool.inputSchema.validate(input)) {
-      throw new Error("Tool input failed validation.");
     }
     return tool.handler(input, context);
   }
