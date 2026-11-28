@@ -8,7 +8,10 @@ export const DEFAULT_PLAN_TIMEOUT_MS = 45_000;
 
 export async function executePlan(plan, registry, {
   taskTimeoutMs = DEFAULT_TASK_TIMEOUT_MS,
-  planTimeoutMs = DEFAULT_PLAN_TIMEOUT_MS
+  planTimeoutMs = DEFAULT_PLAN_TIMEOUT_MS,
+  initialResults = {},
+  completedTaskIds = [],
+  approvedTaskIds = []
 } = {}) {
   if (!plan || !Array.isArray(plan.tasks) || plan.tasks.length < 1 || plan.tasks.length > MAX_PLAN_TASKS) {
     throw new Error("Plan must contain between 1 and 6 tasks.");
@@ -34,8 +37,14 @@ export async function executePlan(plan, registry, {
     for (const dependency of task.depends_on) if (!tasks.has(dependency)) throw new Error("Plan references an unknown dependency.");
   }
 
-  const results = {};
-  let completed = 0;
+  if (!initialResults || typeof initialResults !== "object" || Array.isArray(initialResults) ||
+      !Array.isArray(completedTaskIds) || !Array.isArray(approvedTaskIds)) throw new Error("Invalid resume state.");
+  const completedSet = new Set(completedTaskIds);
+  const approvedSet = new Set(approvedTaskIds);
+  if ([...completedSet, ...approvedSet].some(id => typeof id !== "string" || !tasks.has(id))) throw new Error("Resume state references an unknown task.");
+  for (const id of completedSet) tasks.get(id).status = "completed";
+  const results = { ...initialResults };
+  let completed = completedSet.size;
   let executionRounds = 0;
   const deadline = Date.now() + planTimeoutMs;
   while (completed < tasks.size) {
@@ -58,7 +67,7 @@ export async function executePlan(plan, registry, {
         }
         try {
           const value = await withTimeout(
-            registry.execute(task.tool, task.input, context),
+            registry.execute(task.tool, task.input, context, { approved: approvedSet.has(task.id) }),
             Math.min(taskTimeoutMs, remainingTime)
           );
           return { id: task.id, ok: true, value, attempts: attempt + 1 };
@@ -84,6 +93,12 @@ export async function executePlan(plan, registry, {
             action: "approval_required",
             approval: { tool: task.tool, task_id: task.id, message: "This tool needs explicit user approval. No action was performed." },
             plan: planSummary(tasks), task_results: results,
+            pending_execution: {
+              plan: plan.tasks.map(item => ({ id: item.id, tool: item.tool, input: item.input, depends_on: item.depends_on || [] })),
+              task_results: results,
+              completed_task_ids: [...completedSet],
+              task_id: task.id
+            },
             execution: { completed, total: tasks.size, rounds: executionRounds }
           };
         }
