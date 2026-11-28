@@ -1,10 +1,12 @@
-name: ZERO AGENT production deployment
+name: ZERO AGENT v2.0 production deployment
 
 on:
-  push:
-    branches:
-      - feature/autonomous-core
-      - experiment/phase-1-usability
+  workflow_dispatch:
+    inputs:
+      confirm_production_deploy:
+        description: "Type YES to deploy the v2.0 candidate from experiment/phase-1-usability to the production Worker"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -15,11 +17,11 @@ concurrency:
 
 jobs:
   deploy:
-    if: ${{ contains(github.event.head_commit.message, '[deploy-v1.0]') }}
+    if: ${{ inputs.confirm_production_deploy == 'YES' && github.ref == 'refs/heads/experiment/phase-1-usability' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - name: Check out approved deployment branch
+      - name: Check out the selected v2.0 release candidate
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref }}
@@ -32,10 +34,13 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Check browser application JavaScript syntax
+        run: node --check public/app.js
+
       - name: Run tests before deployment
         run: npm test
 
-      - name: Deploy existing Worker
+      - name: Deploy ZERO AGENT Worker
         run: npx wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
