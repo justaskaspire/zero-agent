@@ -66,7 +66,7 @@ export function createMemoryStore(db) {
     },
     async getJob(id) {
       const row = await db.prepare(
-        "SELECT id, goal, status, result_json, created_at, updated_at, lease_until, attempt_count, max_attempts, last_error, completed_at FROM agent_jobs WHERE id = ? LIMIT 1"
+        "SELECT id, goal, status, result_json, created_at, updated_at, lease_until, attempt_count, max_attempts, last_error, completed_at, checkpoint_json FROM agent_jobs WHERE id = ? LIMIT 1"
       ).bind(id).first();
       return row ? {
         id: row.id, goal: row.goal, status: row.status,
@@ -87,6 +87,13 @@ export function createMemoryStore(db) {
         attempt_count: Number(row.attempt_count || 0), max_attempts: Number(row.max_attempts || 3),
         last_error: row.last_error || null, completed_at: row.completed_at || null
       }));
+    },
+    async saveJobCheckpoint(id, claimToken, checkpoint, updatedAt = Date.now()) {
+      const encoded = requiredJson(checkpoint, 50000);
+      const saved = await db.prepare(
+        "UPDATE agent_jobs SET checkpoint_json = ?, updated_at = ? WHERE id = ? AND status = 'running' AND claim_token = ?"
+      ).bind(encoded, updatedAt, id, claimToken).run();
+      return Number(saved.meta?.changes || 0) === 1;
     },
     async failExhaustedJobs(now = Date.now()) {
       const message = "Job stopped after reaching its maximum retry count.";
