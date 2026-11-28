@@ -12,7 +12,8 @@ export async function executePlan(plan, registry, {
   planTimeoutMs = DEFAULT_PLAN_TIMEOUT_MS,
   initialResults = {},
   completedTaskIds = [],
-  approvedTaskIds = []
+  approvedTaskIds = [],
+  onCheckpoint = null
 } = {}) {
   if (!plan || !Array.isArray(plan.tasks) || plan.tasks.length < 1 || plan.tasks.length > MAX_PLAN_TASKS) {
     throw new Error("Plan must contain between 1 and 6 tasks.");
@@ -80,6 +81,12 @@ export async function executePlan(plan, registry, {
   let completed = completedSet.size;
   let executionRounds = 0;
   const deadline = Date.now() + planTimeoutMs;
+  const checkpointState = () => ({
+    plan: [...tasks.values()].map(({ id, tool, input, depends_on }) => ({ id, tool, input, depends_on })),
+    task_results: { ...results },
+    completed_task_ids: [...tasks.values()].filter(task => task.status === "completed").map(task => task.id)
+  });
+  if (typeof onCheckpoint === "function") await onCheckpoint(checkpointState());
   while (completed < tasks.size) {
     executionRounds += 1;
     if (executionRounds > MAX_PLAN_TASKS) throw new Error("Plan contains a dependency cycle.");
@@ -134,6 +141,9 @@ export async function executePlan(plan, registry, {
       task.status = "completed";
       results[outcome.id] = outcome.value;
       completed += 1;
+    }
+    if (typeof onCheckpoint === "function" && waveResults.some(outcome => outcome.ok)) {
+      await onCheckpoint(checkpointState());
     }
     if (failureOutcome) {
       return failedResult(tasks, results, completed, executionRounds, failureOutcome.error, failureOutcome.id);
