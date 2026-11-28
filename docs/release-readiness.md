@@ -34,9 +34,9 @@ Reviewed in order:
 3. `0003_agent_jobs.sql` — creates `agent_jobs` and its indexes.
 4. `0004_agent_job_checkpoints.sql` — adds retry/checkpoint columns to `agent_jobs` and `job_id` to `agent_approvals`.
 
-The v2 additions are additive and depend on the earlier tables. The remote D1 migration history has **not** been inspected, and no migration has been applied during this audit. A read-only GitHub Actions workflow has been added to inspect the remote migration list. It has not yet been dispatched. Before applying, inspect the remote pending-migration list and confirm the database is the intended `zero-agent-memory` instance.
+The v2 additions are additive and depend on the earlier tables. The remote D1 migration history has **not** been inspected, and no migration has been applied during this audit. The read-only inspection trigger is prepared; the production migration trigger remains disabled until explicit user approval. A read-only GitHub Actions workflow is triggered only by a commit containing `[inspect-d1]` on this release branch; it lists remote migration status without applying changes. The migration workflow is separately gated by `[migrate-d1-approved]`, and the deployment workflow by `[deploy-v2.0]`. The migration marker must not be used until the user explicitly approves remote D1 schema changes. Before applying, inspect the remote pending-migration list and confirm the database is the intended `zero-agent-memory` instance.
 
-The migration workflow checks out the selected dispatch branch and runs only when dispatching from `experiment/phase-1-usability` with the exact input `YES`. A separate read-only inspection workflow lists remote migrations without applying them. Neither workflow has been dispatched yet.
+The migration workflow runs only on this release branch when a commit contains the exact approval marker `[migrate-d1-approved]`. A separate read-only inspection workflow runs on `[inspect-d1]` and does not apply migrations. The deployment workflow runs only on `[deploy-v2.0]` and reruns syntax checks and tests before deployment.
 
 ### Background jobs and recovery
 
@@ -91,7 +91,7 @@ The migration workflow checks out the selected dispatch branch and runs only whe
 3. Verify live D1 CRUD, approval resume, Cron scheduling, Workers AI execution, and browser behavior.
 4. Confirm the exact release commit and rerun CI on that commit.
 5. Cut the v2.0.0 release tag only after all live gates pass.
-6. Deploy from `experiment/phase-1-usability` using the manual production workflow, which requires the exact confirmation input `YES` and reruns syntax checks and tests.
+6. Deploy from `experiment/phase-1-usability` using the production workflow, which requires the explicit `[deploy-v2.0]` commit marker on the release branch and reruns syntax checks and tests.
 
 ## Explicitly not done
 
