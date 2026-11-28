@@ -2,7 +2,7 @@ import { executePlan } from "./agent-core.js";
 import { createDefaultToolRegistry } from "./tool-registry.js";
 
 /**
- * ZERO AGENT v0.3
+ * ZERO AGENT v0.4
  * Cloudflare Worker: AI reasoning with a small set of deterministic tools.
  * Required bindings/secrets: AI, AGENT_API_KEY, AGENT_RATE_LIMITER.
  * Optional variable: AI_MODEL.
