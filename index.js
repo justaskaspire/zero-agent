@@ -1,3 +1,4 @@
+import { buildQualityReport } from "./quality-report.js";
 import { auditAndAppendSources } from "./source-attribution.js";
 import { executePlan } from "./agent-core.js";
 import { createDefaultToolRegistry } from "./tool-registry.js";
@@ -485,10 +486,10 @@ async function runAgent(message, env) {
       if (recovery.finalTask) finalTask = recovery.finalTask;
     }
 
-    if (execution.action !== "autonomous") return execution;
+    if (execution.action !== "autonomous") return { ...execution, quality_report: buildQualityReport(execution) };
     if (finalTask?.tool === "think") {
       const attributed = auditAndAppendSources(execution.result, execution.evidence_ledger);
-      return { ...execution, result: attributed.result, citation_audit: attributed.citation_audit };
+      return { ...execution, result: attributed.result, citation_audit: attributed.citation_audit, quality_report: buildQualityReport(execution, attributed.citation_audit) };
     }
     const synthesized = await generateDirectAnswer(
       model, env, message,
@@ -496,7 +497,7 @@ async function runAgent(message, env) {
         JSON.stringify({ task_results: execution.task_results, evidence_ledger: execution.evidence_ledger || [] }).slice(0, 16000)
     );
     const attributed = auditAndAppendSources(synthesized, execution.evidence_ledger);
-    return { ...execution, result: attributed.result, citation_audit: attributed.citation_audit, answer_synthesized: true };
+    return { ...execution, result: attributed.result, citation_audit: attributed.citation_audit, quality_report: buildQualityReport(execution, attributed.citation_audit), answer_synthesized: true };
   }
 
   // Backward-compatible handling for the v0.2 single-action response shape.
