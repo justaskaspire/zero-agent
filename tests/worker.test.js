@@ -43,7 +43,7 @@ test("agent execution timeout defaults allow longer AI tool calls", () => {
 test("root returns service information", async () => {
   const response = await worker.fetch(makeRequest("/"), makeEnv());
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).version, "1.0.0");
+  assert.equal((await response.json()).version, "2.0.0");
 });
 
 test("health is a liveness check", async () => {
@@ -216,7 +216,7 @@ test("autonomous planner executes independent tasks in parallel waves and synthe
   const response = await post("Calculate two expressions and summarize them.", env);
   assert.equal(response.status, 200);
   const payload = await response.json();
-  assert.equal(payload.version, "1.0.0");
+  assert.equal(payload.version, "2.0.0");
   assert.equal(payload.action, "autonomous");
   assert.equal(payload.result, "The results are 5 and 20.");
   assert.equal(payload.task_results.sum, 5);
