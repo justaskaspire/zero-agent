@@ -1,0 +1,41 @@
+name: ZERO AGENT production deployment
+
+on:
+  push:
+    branches:
+      - feature/autonomous-core
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zero-agent-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ contains(github.event.head_commit.message, '[deploy-v1.0]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out approved feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/autonomous-core
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Run tests before deployment
+        run: npm test
+
+      - name: Deploy Worker
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
