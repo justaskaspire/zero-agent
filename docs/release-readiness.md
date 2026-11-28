@@ -6,7 +6,7 @@ Status: **release preparation only — not approved for production release**.
 
 - Repository: `justaskaspire/zero-agent`
 - Branch: `experiment/phase-1-usability`
-- Audited branch HEAD: `6a6fa4207ab320c64109372bef888a314516e75b`
+- Audited branch HEAD: `2173e1bc637342c3e90c3438e6c498ed1e6e201a`
 - Exact-HEAD GitHub Actions test run: [46152827965](https://github.com/justaskaspire/zero-agent/actions/runs/46152827965) — **success**.
 - The paired production-deployment workflow run [46152827999](https://github.com/justaskaspire/zero-agent/actions/runs/46152827999) was **skipped**, as expected because the commit did not carry the deployment trigger.
 - `main` and the deployed Worker were not changed by this audit.
@@ -52,6 +52,7 @@ The migration workflow was corrected to check out the selected dispatch branch a
 - Migration `0004` is required because approval inserts now include `job_id`.
 - Added a default `save_note` tool with `approval_required` permission. It accepts only a JSON object containing a note body, validates the body length, and writes to D1 only when the execution resumes with the user's approval.
 - Added automated tests verifying the tool pauses without writing, then persists only when invoked with explicit approval, and that `executePlan` returns an approval-required pause before resuming the protected task only when its task ID is explicitly approved. These tests use mocked D1.
+- Added an authenticated API-route test for listing approvals, rejecting a pending approval, and returning `409` when the same approval is rejected again. This is a mocked-D1 route test; the HTTP approve/resume route remains untested against a live database.
 - **Still unverified:** full API/browser approve, reject, and resume flow against live D1; CI mocks the database and AI.
 
 ### User interface
@@ -64,13 +65,13 @@ The migration workflow was corrected to check out the selected dispatch branch a
 
 | Gate | Status | Required evidence |
 |---|---|---|
-| Exact-HEAD automated CI | PASS | Run `46152827965` succeeded on `6a6fa4207ab320c64109372bef888a314516e75b`; includes `node --check public/app.js` and `npm test` |
+| Exact-HEAD automated CI | PASS | Run `46153297166` succeeded on `2173e1bc637342c3e90c3438e6c498ed1e6e201a`; includes `node --check public/app.js` and `npm test` |
 | Browser JS syntax check | PASS | `node --check public/app.js` passed in run `46152827965` |
 | Migration SQL review | Reviewed | Remote migration history and pending list still need inspection |
 | Live D1 CRUD and job lifecycle | NOT VERIFIED | Controlled test against the intended D1 database |
 | Live Cron scheduling and lease recovery | NOT VERIFIED | Observe a queued job execute and recover after an interrupted lease |
 | Live Workers AI execution | NOT VERIFIED | Controlled request using the configured model |
-| Approval-gated tool | PARTIAL PASS | Mocked tool-level and executor-level tests confirm pause/no-write and approved resume/write; live API/browser flow remains unverified |
+| Approval-gated tool | PARTIAL PASS | Mocked tool-level and executor-level tests confirm pause/no-write and approved resume/write; mocked API route covers list/reject and duplicate rejection; approve/resume API route and live API/browser flow remain unverified |
 | Live approval API/browser flow | NOT VERIFIED | Exercise approve, reject, and resume against a test D1 database |
 | Browser/mobile smoke test | NOT VERIFIED | Test the actual deployed candidate in a browser |
 | Retention and operational monitoring | OPEN | Decide retention policy and operational alerting |
