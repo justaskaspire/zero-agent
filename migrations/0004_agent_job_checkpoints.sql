@@ -5,3 +5,4 @@ ALTER TABLE agent_jobs ADD COLUMN claim_token TEXT;
 ALTER TABLE agent_jobs ADD COLUMN last_error TEXT;
 ALTER TABLE agent_jobs ADD COLUMN completed_at INTEGER;
 ALTER TABLE agent_jobs ADD COLUMN checkpoint_json TEXT;
+ALTER TABLE agent_approvals ADD COLUMN job_id TEXT;
