@@ -68,6 +68,7 @@ function resultText(data) {
   if (data.error) pieces.push(data.error);
   if (data.approval) pieces.push(`Approval needed: ${data.approval.message || "This action needs your permission."}\nTool: ${data.approval.tool || "unknown"}`);
   if (data.execution) pieces.push(`Tasks completed: ${data.execution.completed}/${data.execution.total}`);
+  if (data.quality_report) pieces.push(`Quality checks: ${data.quality_report.evidence_records} evidence records · ${data.quality_report.valid_source_citations} valid citations · ${data.quality_report.invalid_source_citations} invalid citations`);
   if (Array.isArray(data.plan) && data.plan.length) pieces.push("Plan:\n" + data.plan.map(t => `• ${t.id}: ${t.tool} — ${t.status}`).join("\n"));
   return pieces.join("\n\n") || "The agent returned a response without a displayable result.";
 }
