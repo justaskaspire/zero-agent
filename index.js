@@ -2,7 +2,7 @@ import { executePlan } from "./agent-core.js";
 import { createDefaultToolRegistry } from "./tool-registry.js";
 
 /**
- * ZERO AGENT v0.4
+ * ZERO AGENT v0.5
  * Cloudflare Worker: AI reasoning with a small set of deterministic tools.
  * Required bindings/secrets: AI, AGENT_API_KEY, AGENT_RATE_LIMITER.
  * Optional variable: AI_MODEL.
@@ -21,11 +21,11 @@ export default {
     }
 
     if (request.method === "GET" && url.pathname === "/") {
-      return json({ ok: true, name: "ZERO AGENT", version: "0.4.0", status: "online", endpoint: "POST /api/agent" });
+      return json({ ok: true, name: "ZERO AGENT", version: "0.5.0", status: "online", endpoint: "POST /api/agent" });
     }
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ ok: true, status: "alive", version: "0.4.0" });
+      return json({ ok: true, status: "alive", version: "0.5.0" });
     }
 
     if (request.method === "GET" && url.pathname === "/ready") {
@@ -35,7 +35,7 @@ export default {
       if (!env.AGENT_RATE_LIMITER || typeof env.AGENT_RATE_LIMITER.limit !== "function") missing.push("AGENT_RATE_LIMITER binding");
       return missing.length
         ? json({ ok: false, status: "not_ready", missing }, 503)
-        : json({ ok: true, status: "ready", version: "0.4.0" });
+        : json({ ok: true, status: "ready", version: "0.5.0" });
     }
 
     if (url.pathname !== "/api/agent") {
@@ -104,7 +104,7 @@ export default {
 
     try {
       const result = await runAgent(message, env);
-      return json({ ok: true, agent: "ZERO AGENT", version: "0.4.0", ...result });
+      return json({ ok: true, agent: "ZERO AGENT", version: "0.5.0", ...result });
     } catch (error) {
       console.error("ZERO AGENT error:", error);
       return json({ ok: false, error: "The agent could not complete the request." }, 500);
@@ -166,7 +166,9 @@ async function runAgent(message, env) {
     "Available tools (name and description): " + JSON.stringify(availableTools) + ".",
     "Put the user-facing final answer in the last task, normally using think.",
     "For arithmetic, use calculator. For current date/time, use datetime.",
-    "Do not plan web browsing, file access, messaging, publishing, or other unavailable external actions.",
+    "For requests needing sourced introductory background, use wikipedia_search with a concise search query, then use think to summarize only the returned source material.",
+    "Wikipedia search is the only connected research source. Do not describe it as general web search or claim broader coverage.",
+    "Do not plan arbitrary URL fetching, general web browsing, file access, messaging, publishing, or other unavailable external actions.",
     "Never claim that external research or actions occurred."
   ].join("\n");
 
