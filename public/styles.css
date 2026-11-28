@@ -13,7 +13,7 @@
 .evidence-item a:hover{text-decoration:underline}
 
 .goal-form{display:grid;grid-template-columns:1fr;gap:9px;max-width:720px;margin:22px 0 24px;padding:15px;border:1px solid var(--line);border-radius:12px;background:#10131b}
-.goal-form input,.goal-form textarea{width:100%;resize:vertical;background:#0b0e15;border:1px solid var(--line);border-radius:8px;padding:11px 12px;color:var(--text);font:12px inherit;outline:none}
+.goal-form input,.goal-form textarea{width:100%;resize:vertical;background:#0b0e15;border:1px solid var(--line);border-radius:8px;padding:11px 12px;color:var(--text);font:inherit;font-size:12px;outline:none}
 .goal-form input:focus,.goal-form textarea:focus{border-color:#8b70dc}
 .goal-form button{justify-self:start}
 .goal-card .goal-description{color:var(--muted);font-size:12px;line-height:1.6;white-space:pre-wrap}
