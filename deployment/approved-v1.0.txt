@@ -2,3 +2,4 @@ Approved production deployment trigger for ZERO AGENT v1.0 from feature/autonomo
 Production deployment trigger authorized on 2026-11-28.
 Web app deployment authorized on 2026-11-28.
 Production deployment trigger authorized for AI response-format fix on 2026-11-28.
+Production deployment trigger authorized on 2026-11-28 for task-ID normalization fix.
