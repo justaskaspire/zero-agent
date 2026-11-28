@@ -1,4 +1,4 @@
-# ZERO AGENT v0.4 — Controlled Autonomous Agent
+# ZERO AGENT v0.5 — Controlled Research Agent
 
 A Cloudflare Worker with a bounded AI task planner, dependency-aware execution waves, limited retries, and a small built-in tool registry.
 
@@ -120,3 +120,19 @@ The `feature/autonomous-core` branch adds a runtime registry for trusted tool im
 - There is no public tool-registration API. New handlers must be added by a trusted code change and deployment.
 - No new external-action tools are enabled. Web research, messaging, file access, and social publishing remain unavailable.
 - No deployment has been performed as part of this branch update.
+
+
+## Bounded Public Research v0.5
+
+The Worker now registers `wikipedia_search` as an automatic tool.
+
+- Uses the English Wikipedia MediaWiki API at the fixed host `en.wikipedia.org`.
+- Returns up to five introductory extracts with source page URLs.
+- Query length is limited to 3–180 characters.
+- Request timeout is 8 seconds; response body is limited to 500,000 characters.
+- Redirects are rejected; returned source links are accepted only when they point to `https://en.wikipedia.org/`.
+- The planner is instructed to use this tool for introductory sourced background and to describe the coverage accurately.
+
+### v0.5 scope and limitations
+
+This is deliberately a narrow first research connector, not general web search or arbitrary URL browsing. It does not crawl websites, follow page links, access authenticated pages, or guarantee that Wikipedia is the best source for a topic. The agent should present Wikipedia as the source and distinguish sourced extracts from its own synthesis. Broader web search can be added later through a vetted provider interface.
