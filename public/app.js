@@ -4,6 +4,7 @@ let apiKey = sessionStorage.getItem(API_KEY_SLOT) || "";
 let busy = false;
 let activePanel = "chat";
 let toastTimer;
+let jobsRefreshTimer;
 
 function authHeaders(json = true) {
   return { ...(json ? { "Content-Type": "application/json" } : {}), Authorization: `Bearer ${apiKey}` };
@@ -134,6 +135,8 @@ async function sendMessage(text) {
 }
 function switchPanel(panel) {
   activePanel = panel;
+  clearInterval(jobsRefreshTimer);
+  jobsRefreshTimer = null;
   for (const id of ["chat", "history", "approvals", "goals", "jobs"]) {
     $(id + "View").classList.toggle("hidden", id !== panel);
     document.querySelector(`[data-panel="${id}"]`).classList.toggle("active", id === panel);
@@ -143,7 +146,10 @@ function switchPanel(panel) {
   if (panel === "history") loadHistory();
   if (panel === "approvals") loadApprovals();
   if (panel === "goals") loadGoals();
-  if (panel === "jobs") loadJobs();
+  if (panel === "jobs") {
+    loadJobs();
+    jobsRefreshTimer = setInterval(() => { if (activePanel === "jobs" && !document.hidden) loadJobs(); }, 15000);
+  }
 }
 function makeEmpty(target, message) {
   const p = document.createElement("p"); p.className = "empty-state"; p.textContent = message; target.append(p);
