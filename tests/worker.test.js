@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../index.js";
 import { createToolRegistry } from "../tool-registry.js";
+import { executePlan } from "../agent-core.js";
 import { createWikipediaResearchTool } from "../research-tool.js";
 import { createMemoryStore } from "../memory-store.js";
 import { createScholarlyResearchTool } from "../scholarly-research-tool.js";
@@ -36,7 +37,7 @@ async function post(message, env = makeEnv()) {
 test("root returns service information", async () => {
   const response = await worker.fetch(makeRequest("/"), makeEnv());
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).version, "0.7.0");
+  assert.equal((await response.json()).version, "0.8.0");
 });
 
 test("health is a liveness check", async () => {
@@ -178,7 +179,7 @@ test("autonomous planner executes independent tasks in parallel waves and synthe
   const response = await post("Calculate two expressions and summarize them.", env);
   assert.equal(response.status, 200);
   const payload = await response.json();
-  assert.equal(payload.version, "0.7.0");
+  assert.equal(payload.version, "0.8.0");
   assert.equal(payload.action, "autonomous");
   assert.equal(payload.result, "The results are 5 and 20.");
   assert.equal(payload.task_results.sum, 5);
@@ -365,4 +366,26 @@ test("scholarly research rejects oversized queries and fails if all sources are 
   await assert.rejects(() => tool("AI"), /between 3 and 160/);
   await assert.rejects(() => tool("x".repeat(161)), /between 3 and 160/);
   await assert.rejects(() => tool("climate change"), /All scholarly research sources/);
+});
+
+test("v0.8 execution returns a bounded failure result with partial completed work", async () => {
+  const registry = {
+    has: name => name === "ok" || name === "fail",
+    execute: async name => { if (name === "ok") return "completed"; throw new Error("controlled failure"); }
+  };
+  const result = await executePlan({ tasks: [
+    { id: "first", tool: "ok", input: "", depends_on: [] },
+    { id: "second", tool: "fail", input: "", depends_on: ["first"] }
+  ] }, registry);
+  assert.equal(result.action, "failed");
+  assert.equal(result.task_results.first, "completed");
+  assert.equal(result.failed_task_id, "second");
+  assert.equal(result.plan[1].status, "failed");
+});
+
+test("v0.8 execution enforces a per-task timeout", async () => {
+  const registry = { has: name => name === "slow", execute: async () => new Promise(() => {}) };
+  const result = await executePlan({ tasks: [{ id: "slow", tool: "slow", input: "", depends_on: [] }] }, registry, { taskTimeoutMs: 100, planTimeoutMs: 1000 });
+  assert.equal(result.action, "failed");
+  assert.match(result.error, /time limit exceeded/);
 });
