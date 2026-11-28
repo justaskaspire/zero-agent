@@ -42,3 +42,23 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Verify all migrations are recorded
+        run: npx wrangler d1 migrations list zero-agent-memory --remote
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Verify v2.0 job table and checkpoint columns
+        run: npx wrangler d1 execute zero-agent-memory --remote --command "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name IN ('agent_jobs', 'agent_approvals') ORDER BY name;"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Verify job and approval columns
+        run: |
+          npx wrangler d1 execute zero-agent-memory --remote --command "PRAGMA table_info(agent_jobs);"
+          npx wrangler d1 execute zero-agent-memory --remote --command "PRAGMA table_info(agent_approvals);"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
