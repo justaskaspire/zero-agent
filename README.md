@@ -1,4 +1,4 @@
-# ZERO AGENT
+# ZERO AGENT v0.3 — Autonomous Core
 
 A small Cloudflare Worker that combines model-based intent selection with deterministic arithmetic and date/time tools.
 
@@ -65,3 +65,38 @@ After Cloudflare reports a successful deployment:
 3. Send an authenticated `POST /api/agent` request and verify a response.
 
 The Worker is not considered live until these checks pass.
+
+
+## Autonomous Core v0.3
+
+The `feature/autonomous-core` branch adds a bounded task planner and execution engine.
+
+- The model returns a task graph containing 1–6 tasks.
+- Supported tools are `think`, `calculator`, and `datetime`.
+- Tasks whose dependencies are complete execute in the same parallel wave.
+- Dependent tasks wait for prerequisite results.
+- Each tool task gets at most one retry.
+- Invalid tools, unknown dependencies, duplicate IDs, cycles, and oversized plans are rejected.
+- Existing API authentication, rate limiting, request-size checks, and routes are preserved.
+- The Worker accepts the previous v0.2 single-action JSON response shape for compatibility.
+
+### Current limitations
+
+This is the first autonomous execution core, not yet a full general-purpose agent.
+
+- Plans and task results are in-memory for the duration of one request; persistent task history and long-term memory are not implemented.
+- `think` uses the configured Cloudflare Workers AI binding; local-model fallback and additional cloud providers are not connected.
+- No web browsing, filesystem, GitHub, Telegram, or dashboard tools are registered yet.
+- The planner cannot perform external actions. It must not claim to have researched websites or changed external systems.
+- Parallelism is limited to independent tasks within a single request; there is no background or long-running job runner.
+
+### Testing v0.3
+
+Run:
+
+```bash
+npm install
+npm test
+```
+
+New tests cover parallel task waves, dependency-based synthesis, cycle rejection, and the maximum task count. Tests use mocked AI responses and do not call Cloudflare AI.
