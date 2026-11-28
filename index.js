@@ -22,11 +22,11 @@ export default {
     }
 
     if (request.method === "GET" && url.pathname === "/") {
-      return json({ ok: true, name: "ZERO AGENT", version: "0.7.0", status: "online", endpoint: "POST /api/agent" });
+      return json({ ok: true, name: "ZERO AGENT", version: "0.8.0", status: "online", endpoint: "POST /api/agent" });
     }
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ ok: true, status: "alive", version: "0.7.0" });
+      return json({ ok: true, status: "alive", version: "0.8.0" });
     }
 
     if (request.method === "GET" && url.pathname === "/ready") {
@@ -36,7 +36,7 @@ export default {
       if (!env.AGENT_RATE_LIMITER || typeof env.AGENT_RATE_LIMITER.limit !== "function") missing.push("AGENT_RATE_LIMITER binding");
       return missing.length
         ? json({ ok: false, status: "not_ready", missing }, 503)
-        : json({ ok: true, status: "ready", version: "0.7.0" });
+        : json({ ok: true, status: "ready", version: "0.8.0" });
     }
 
     if (url.pathname === "/api/memory") {
@@ -160,14 +160,14 @@ export default {
       if (env.AGENT_DB && typeof env.AGENT_DB.prepare === "function") {
         try {
           await createMemoryStore(env.AGENT_DB).saveRun({
-            id: crypto.randomUUID(), goal: message, status: "completed",
+            id: crypto.randomUUID(), goal: message, status: result.action === "failed" ? "failed" : result.action,
             result: result.result, plan: result.plan
           });
         } catch (memoryError) {
           console.error("ZERO AGENT history persistence failed:", memoryError);
         }
       }
-      return json({ ok: true, agent: "ZERO AGENT", version: "0.7.0", ...result });
+      return json({ ok: true, agent: "ZERO AGENT", version: "0.8.0", ...result });
     } catch (error) {
       console.error("ZERO AGENT error:", error);
       return json({ ok: false, error: "The agent could not complete the request." }, 500);
