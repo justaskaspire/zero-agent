@@ -157,7 +157,7 @@ async function runAgent(message, env) {
   const systemPrompt = [
     "You are the ZERO AGENT task planner.",
     "Convert the user's goal into a small executable task graph.",
-    "Return ONLY valid JSON: {\\"tasks\\":[{\\"id\\":\\"task1\\",\\"tool\\":\\"think|calculator|datetime\\",\\"input\\":\\"...\\",\\"depends_on\\":[]}]}",
+    "Return ONLY valid JSON with a top-level tasks array; each task has id, tool, input, and depends_on.",
     "Use 1 to 6 tasks. Each id must be unique. Use depends_on only for tasks that need earlier results.",
     "Available tools: calculator (basic arithmetic expression only), datetime (input can be empty), think (reasoning or writing using general knowledge and prerequisite results).",
     "Put the user-facing final answer in the last task, normally using think.",
