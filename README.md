@@ -217,3 +217,28 @@ The v1.0 branch adds a persistent, explicit approval lifecycle for tools registe
 - The default toolset still contains safe reasoning, calculation, time, Wikipedia, and scholarly research tools. No real-world external-action handler is enabled by default.
 - This is v1.0 of the bounded agent foundation, not a claim of unrestricted autonomy. It cannot execute arbitrary code, browse arbitrary URLs, or act on external accounts.
 - No D1 database was created, no secrets were configured, no deployment was performed, and main was not modified as part of this work.
+
+
+## ZERO AGENT v2.0 development track
+
+Development continues on `experiment/phase-1-usability`; the deployed Worker remains unchanged until explicitly approved.
+
+Implemented on the experiment branch:
+- Run-scoped Evidence Ledger with deterministic source IDs, deduplication, and strict record limits.
+- Source citation auditing that rejects unknown source IDs and exposes the retrieved source records.
+- Deterministic execution-quality metadata; this is not a factuality guarantee.
+- Publication-year filters for Crossref and Europe PMC using `from:YYYY` and `to:YYYY` in the query.
+- One bounded recovery/replanning attempt after partial execution failure, reusing completed task results.
+- User-managed goal creation, listing, status updates, and deletion through the existing D1 memory table.
+- Web UI source cards, run-history evidence, and a Goals workspace.
+- Automatic dependency edges from final reasoning to all research tasks.
+
+See [docs/ROADMAP-v2.0.md](docs/ROADMAP-v2.0.md) for the implementation status, limitations, and release gates.
+
+### Current boundaries
+- Research providers remain English Wikipedia, Crossref, and Europe PMC; there is no unrestricted web search.
+- Citation-ID validation does not independently prove factual claims.
+- Recovery is limited to one replan attempt.
+- Goal records are user-managed; the agent does not silently update them.
+- Durable background execution and restart-safe checkpoints are not yet implemented.
+- Automated tests use mocked AI responses; live-model quality still requires manual evaluation.
