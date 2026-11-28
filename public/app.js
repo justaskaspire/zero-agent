@@ -1,0 +1,180 @@
+const $ = (id) => document.getElementById(id);
+const API_KEY_SLOT = "zero_agent_session_key";
+let apiKey = sessionStorage.getItem(API_KEY_SLOT) || "";
+let busy = false;
+let activePanel = "chat";
+let toastTimer;
+
+function authHeaders(json = true) {
+  return { ...(json ? { "Content-Type": "application/json" } : {}), Authorization: `Bearer ${apiKey}` };
+}
+async function api(path, options = {}) {
+  const response = await fetch(path, { ...options, headers: { ...authHeaders(options.body !== undefined), ...(options.headers || {}) } });
+  let data;
+  try { data = await response.json(); } catch { throw new Error(`Server returned HTTP ${response.status}.`); }
+  if (!response.ok) throw new Error(data.error || `Request failed (HTTP ${response.status}).`);
+  return data;
+}
+function showToast(message) {
+  $("toast").textContent = message;
+  $("toast").classList.add("visible");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").classList.remove("visible"), 3200);
+}
+function setConnected(connected) {
+  $("statusDot").classList.toggle("online", connected);
+  $("connectionText").textContent = connected ? "Connected" : "Not connected";
+  $("accountState").textContent = connected ? "Secure session active" : "Connect API key";
+  $("logoutButton").disabled = !connected;
+}
+function showAuth(message = "") {
+  $("authModal").classList.remove("hidden");
+  $("authError").textContent = message;
+  $("apiKeyInput").value = "";
+  $("apiKeyInput").focus();
+}
+function hideAuth() { $("authModal").classList.add("hidden"); }
+function addMessage(role, text, meta = "") {
+  $("welcome").classList.add("hidden");
+  const article = document.createElement("article");
+  article.className = `message ${role}`;
+  const avatar = document.createElement("div");
+  avatar.className = "message-avatar";
+  avatar.textContent = role === "user" ? "Y" : "Z";
+  const content = document.createElement("div");
+  content.className = "message-content";
+  const label = document.createElement("div");
+  label.className = "message-label";
+  label.textContent = role === "user" ? "YOU" : "ZERO AGENT";
+  const body = document.createElement("div");
+  body.className = "message-body";
+  body.textContent = text;
+  content.append(label, body);
+  if (meta) {
+    const detail = document.createElement("div");
+    detail.className = "message-meta";
+    detail.textContent = meta;
+    content.append(detail);
+  }
+  article.append(avatar, content);
+  $("messages").append(article);
+  article.scrollIntoView({ behavior: "smooth", block: "end" });
+  return article;
+}
+function resultText(data) {
+  const pieces = [];
+  if (data.action) pieces.push(`Status: ${data.action.replaceAll("_", " ")}`);
+  if (data.result !== undefined) pieces.push(typeof data.result === "string" ? data.result : JSON.stringify(data.result, null, 2));
+  if (data.error) pieces.push(data.error);
+  if (data.approval) pieces.push(`Approval needed: ${data.approval.message || "This action needs your permission."}\nTool: ${data.approval.tool || "unknown"}`);
+  if (data.execution) pieces.push(`Tasks completed: ${data.execution.completed}/${data.execution.total}`);
+  if (Array.isArray(data.plan) && data.plan.length) pieces.push("Plan:\n" + data.plan.map(t => `• ${t.id}: ${t.tool} — ${t.status}`).join("\n"));
+  return pieces.join("\n\n") || "The agent returned a response without a displayable result.";
+}
+async function sendMessage(text) {
+  if (!text.trim() || busy) return;
+  if (!apiKey) return showAuth();
+  addMessage("user", text.trim());
+  $("messageInput").value = "";
+  const pending = addMessage("assistant", "Thinking through your request…", "AGENT WORKING");
+  busy = true; $("sendButton").disabled = true;
+  try {
+    const data = await api("/api/agent", { method: "POST", body: JSON.stringify({ message: text.trim() }) });
+    pending.querySelector(".message-body").textContent = resultText(data);
+    pending.querySelector(".message-meta").textContent = data.approval_id ? `Approval ID: ${data.approval_id}` : data.execution ? `Completed ${data.execution.completed} of ${data.execution.total} tasks` : "Task finished";
+    if (data.action === "approval_required") showToast("This task is waiting for your approval.");
+  } catch (error) {
+    pending.querySelector(".message-body").textContent = error.message;
+    pending.querySelector(".message-meta").textContent = error.message === "Unauthorized" ? "Authentication failed — reconnect with the current API key." : "Request failed";
+    if (error.message === "Unauthorized") { sessionStorage.removeItem(API_KEY_SLOT); apiKey = ""; setConnected(false); }
+  } finally { busy = false; $("sendButton").disabled = false; $("messageInput").focus(); }
+}
+function switchPanel(panel) {
+  activePanel = panel;
+  for (const id of ["chat", "history", "approvals"]) {
+    $(id + "View").classList.toggle("hidden", id !== panel);
+    document.querySelector(`[data-panel="${id}"]`).classList.toggle("active", id === panel);
+  }
+  $("topTitle").firstChild.textContent = panel[0].toUpperCase() + panel.slice(1) + " ";
+  $("sidebar").classList.remove("open");
+  if (panel === "history") loadHistory();
+  if (panel === "approvals") loadApprovals();
+}
+function makeEmpty(target, message) {
+  const p = document.createElement("p"); p.className = "empty-state"; p.textContent = message; target.append(p);
+}
+async function loadHistory() {
+  const list = $("historyList"); list.replaceChildren();
+  try {
+    const data = await api("/api/history");
+    if (!data.runs?.length) return makeEmpty(list, "No saved runs yet. Your completed tasks will appear here.");
+    for (const run of data.runs) {
+      const card = document.createElement("article"); card.className = "data-card";
+      const title = document.createElement("h3"); title.textContent = run.goal;
+      const meta = document.createElement("p"); meta.textContent = `${run.status} · ${run.created_at ? new Date(run.created_at).toLocaleString() : "Date unavailable"}`;
+      const detail = document.createElement("pre"); detail.textContent = typeof run.result === "string" ? run.result : JSON.stringify(run.result, null, 2);
+      card.append(title, meta, detail); list.append(card);
+    }
+  } catch (error) { makeEmpty(list, error.message); }
+}
+async function loadApprovals() {
+  const list = $("approvalsList"); list.replaceChildren();
+  try {
+    const data = await api("/api/approvals");
+    const pending = (data.approvals || []).filter(a => a.status === "pending");
+    $("approvalCount").textContent = pending.length || "";
+    if (!data.approvals?.length) return makeEmpty(list, "No approval requests yet.");
+    for (const item of data.approvals) {
+      const card = document.createElement("article"); card.className = "data-card";
+      const title = document.createElement("h3"); title.textContent = item.goal;
+      const meta = document.createElement("p"); meta.textContent = `Tool: ${item.tool} · Status: ${item.status}`;
+      card.append(title, meta);
+      if (item.status === "pending") {
+        const actions = document.createElement("div"); actions.className = "approval-actions";
+        for (const decision of ["approve", "reject"]) {
+          const button = document.createElement("button"); button.className = decision === "approve" ? "primary-button compact" : "subtle-button";
+          button.textContent = decision === "approve" ? "Approve" : "Reject";
+          button.addEventListener("click", async () => {
+            button.disabled = true;
+            try { const result = await api(`/api/approvals/${encodeURIComponent(item.id)}/${decision}`, { method: "POST", body: "{}" }); showToast(result.status || "Approval updated"); loadApprovals(); }
+            catch (error) { showToast(error.message); button.disabled = false; }
+          });
+          actions.append(button);
+        }
+        card.append(actions);
+      }
+      list.append(card);
+    }
+  } catch (error) { makeEmpty(list, error.message); }
+}
+async function connect(key) {
+  apiKey = key.trim();
+  try {
+    const response = await fetch("/api/history", { headers: { Authorization: `Bearer ${apiKey}` } });
+    const data = await response.json();
+    if (response.status === 401) throw new Error("That API key was not accepted. Check the Cloudflare AGENT_API_KEY secret.");
+    if (!response.ok && response.status !== 503) throw new Error(data.error || "Could not connect.");
+    sessionStorage.setItem(API_KEY_SLOT, apiKey);
+    hideAuth(); setConnected(true); showToast("Connected to ZERO AGENT.");
+    if (activePanel === "history") loadHistory();
+    if (activePanel === "approvals") loadApprovals();
+  } catch (error) { apiKey = ""; $("authError").textContent = error.message; }
+}
+$("authForm").addEventListener("submit", event => { event.preventDefault(); connect($("apiKeyInput").value); });
+$("composer").addEventListener("submit", event => { event.preventDefault(); sendMessage($("messageInput").value); });
+$("messageInput").addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("composer").requestSubmit(); } });
+$("newChat").addEventListener("click", () => { $("messages").replaceChildren(); $("welcome").classList.remove("hidden"); switchPanel("chat"); $("messageInput").focus(); });
+document.querySelectorAll("[data-panel]").forEach(button => button.addEventListener("click", () => switchPanel(button.dataset.panel)));
+document.querySelectorAll("[data-prompt]").forEach(button => button.addEventListener("click", () => sendMessage(button.dataset.prompt)));
+$("refreshHistory").addEventListener("click", loadHistory);
+$("refreshApprovals").addEventListener("click", loadApprovals);
+$("logoutButton").addEventListener("click", () => { sessionStorage.removeItem(API_KEY_SLOT); apiKey = ""; setConnected(false); showAuth(); });
+$("accountButton").addEventListener("click", () => apiKey ? showToast("Your API key is stored only for this browser tab.") : showAuth());
+$("mobileMenu").addEventListener("click", () => $("sidebar").classList.toggle("open"));
+
+setConnected(Boolean(apiKey));
+if (apiKey) {
+  fetch("/api/history", { headers: { Authorization: `Bearer ${apiKey}` } })
+    .then(r => { if (r.status === 401) throw new Error("Unauthorized"); setConnected(true); })
+    .catch(() => { sessionStorage.removeItem(API_KEY_SLOT); apiKey = ""; setConnected(false); showAuth("Please reconnect with your current API key."); });
+} else showAuth();
