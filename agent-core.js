@@ -40,6 +40,18 @@ export async function executePlan(plan, registry, {
       : task.depends_on
   }));
 
+  // The final reasoning step must wait for every research task so it sees
+  // the complete evidence ledger, even if the model omitted a dependency.
+  const finalTask = normalizedTasks[normalizedTasks.length - 1];
+  if (finalTask?.tool === "think") {
+    const researchIds = normalizedTasks
+      .filter(task => task.tool === "wikipedia_search" || task.tool === "scholarly_search")
+      .map(task => task.id)
+      .filter(id => id !== finalTask.id);
+    const dependencies = Array.isArray(finalTask.depends_on) ? finalTask.depends_on : [];
+    finalTask.depends_on = [...new Set([...dependencies, ...researchIds])];
+  }
+
   const tasks = new Map();
   for (const task of normalizedTasks) {
     if (task.id === "__zero_agent_evidence_ledger__") throw new Error("Task identifier is reserved.");
