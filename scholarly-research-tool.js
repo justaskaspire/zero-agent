@@ -53,7 +53,7 @@ async function fetchJson(url, fetchImpl, sourceName) {
     const response = await fetchImpl(url, {
       method: "GET",
       headers: { Accept: "application/json", "User-Agent": "ZERO-AGENT/0.7 (public scholarly research prototype)" },
-      redirect: "error",
+      redirect: "manual",
       signal: controller.signal
     });
     if (!response?.ok) return { ok: false, results: [] };
