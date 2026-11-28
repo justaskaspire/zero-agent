@@ -5,6 +5,7 @@
 
 import { createWikipediaResearchTool } from "./research-tool.js";
 import { createScholarlyResearchTool } from "./scholarly-research-tool.js";
+import { createMemoryStore } from "./memory-store.js";
 
 const PERMISSIONS = new Set(["automatic", "approval_required", "blocked"]);
 const TOOL_NAME = /^[a-z][a-z0-9_-]{1,31}$/;
@@ -146,6 +147,29 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = f
       );
       if (typeof result !== "string" || !result.trim()) throw new Error("AI returned an empty subtask result.");
       return result.trim();
+    }
+  });
+  registry.register({
+    name: "save_note",
+    description: "Save a note explicitly requested by the user to persistent memory; always requires explicit user approval.",
+    permission: "approval_required",
+    inputSchema: { validate: value => {
+      if (typeof value !== "string" || value.length > 1300) return false;
+      try {
+        const parsed = JSON.parse(value);
+        return parsed && typeof parsed === "object" && !Array.isArray(parsed) &&
+          Object.keys(parsed).length === 1 && typeof parsed.content === "string" &&
+          parsed.content.trim().length > 0 && parsed.content.length <= 1200;
+      } catch { return false; }
+    } },
+    handler: async input => {
+      if (!env.AGENT_DB || typeof env.AGENT_DB.prepare !== "function") {
+        throw new Error("Persistent notes require the AGENT_DB D1 binding.");
+      }
+      const { content } = JSON.parse(input);
+      const id = crypto.randomUUID();
+      await createMemoryStore(env.AGENT_DB).remember({ id, category: "note", content });
+      return { saved: true, id, category: "note" };
     }
   });
   return registry;
