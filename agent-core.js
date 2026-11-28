@@ -1,5 +1,5 @@
 /**
- * ZERO AGENT v0.8 — bounded, failure-aware plan execution.
+ * ZERO AGENT v1.0 — bounded, failure-aware, resumable plan execution.
  */
 export const MAX_PLAN_TASKS = 6;
 export const MAX_TASK_RETRIES = 1;
