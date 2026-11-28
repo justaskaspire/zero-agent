@@ -87,13 +87,13 @@ async function fetchJson(url, fetchImpl, sourceName) {
 function parseQueryFilters(input) {
   let fromYear = null;
   let toYear = null;
-  const query = input.replace(/\\b(from|to):(\\d{4})\\b/gi, (_match, key, yearText) => {
+  const query = input.replace(/\b(from|to):(\d{4})\b/gi, (_match, key, yearText) => {
     const year = Number(yearText);
     if (!Number.isInteger(year) || year < 1900 || year > 2100) throw new Error("Research year filters must be between 1900 and 2100.");
     if (key.toLowerCase() === "from") fromYear = year;
     else toYear = year;
     return " ";
-  }).replace(/\\s+/g, " ").trim();
+  }).replace(/\s+/g, " ").trim();
   if (fromYear && toYear && fromYear > toYear) throw new Error("Research start year cannot be after the end year.");
   return {
     query,
