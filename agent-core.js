@@ -42,6 +42,7 @@ export async function executePlan(plan, registry, {
 
   const tasks = new Map();
   for (const task of normalizedTasks) {
+    if (task.id === "__zero_agent_evidence_ledger__") throw new Error("Task identifier is reserved.");
     if (tasks.has(task.id)) throw new Error("Duplicate task identifier.");
     if (!registry.has(task.tool)) throw new Error("Unsupported tool in plan.");
     if (typeof task.input !== "string" || task.input.length > 2000) throw new Error("Invalid task input.");
@@ -79,7 +80,7 @@ export async function executePlan(plan, registry, {
       task.status = "running";
       const context = Object.fromEntries(task.depends_on.map(id => [id, results[id]]));
       const evidenceLedger = buildEvidenceLedger([...tasks.values()], results);
-      if (evidenceLedger.length) context.__evidence_ledger__ = evidenceLedger;
+      if (evidenceLedger.length) context.__zero_agent_evidence_ledger__ = evidenceLedger;
       let lastError;
       const toolInfo = typeof registry.describe === "function" ? registry.describe().find(item => item.name === task.tool) : null;
       const maxAttempts = toolInfo?.permission === "approval_required" ? 0 : MAX_TASK_RETRIES;
