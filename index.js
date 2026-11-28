@@ -25,11 +25,11 @@ export default {
     if (url.pathname === "/api/telegram/webhook") return handleTelegramWebhook(request, env, { runAgent });
 
     if (request.method === "GET" && url.pathname === "/") {
-      return json({ ok: true, name: "ZERO AGENT", version: "0.9.0", status: "online", endpoint: "POST /api/agent" });
+      return json({ ok: true, name: "ZERO AGENT", version: "1.0.0", status: "online", endpoint: "POST /api/agent" });
     }
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ ok: true, status: "alive", version: "0.9.0" });
+      return json({ ok: true, status: "alive", version: "1.0.0" });
     }
 
     if (request.method === "GET" && url.pathname === "/ready") {
@@ -39,7 +39,65 @@ export default {
       if (!env.AGENT_RATE_LIMITER || typeof env.AGENT_RATE_LIMITER.limit !== "function") missing.push("AGENT_RATE_LIMITER binding");
       return missing.length
         ? json({ ok: false, status: "not_ready", missing }, 503)
-        : json({ ok: true, status: "ready", version: "0.9.0" });
+        : json({ ok: true, status: "ready", version: "1.0.0" });
+    }
+
+    if (url.pathname === "/api/approvals" || url.pathname.startsWith("/api/approvals/")) {
+      if (!env.AGENT_API_KEY || (request.headers.get("Authorization") || "") !== `Bearer ${env.AGENT_API_KEY}`) {
+        return json({ ok: false, error: "Unauthorized" }, 401);
+      }
+      if (!env.AGENT_RATE_LIMITER || typeof env.AGENT_RATE_LIMITER.limit !== "function") return json({ ok: false, error: "Rate limiter is not configured." }, 503);
+      try {
+        const limited = await env.AGENT_RATE_LIMITER.limit({ key: "zero-agent-approvals" });
+        if (!limited.success) return json({ ok: false, error: "Rate limit exceeded." }, 429);
+      } catch { return json({ ok: false, error: "Request protection is unavailable." }, 503); }
+      if (!env.AGENT_DB || typeof env.AGENT_DB.prepare !== "function") return json({ ok: false, error: "Persistent approvals require the AGENT_DB D1 binding and migrations." }, 503);
+      const store = createMemoryStore(env.AGENT_DB);
+      if (request.method === "GET" && url.pathname === "/api/approvals") {
+        try { return json({ ok: true, approvals: await store.listApprovals(50) }); }
+        catch { return json({ ok: false, error: "Could not list approvals." }, 500); }
+      }
+      const match = url.pathname.match(/^\/api\/approvals\/([A-Za-z0-9-]+)\/(approve|reject)$/);
+      if (request.method !== "POST" || !match) return json({ ok: false, error: "Use GET /api/approvals or POST /api/approvals/{id}/approve|reject." }, 405);
+      const [, approvalId, decision] = match;
+      let approval;
+      try { approval = await store.getApproval(approvalId); }
+      catch { return json({ ok: false, error: "Could not load approval." }, 500); }
+      if (!approval) return json({ ok: false, error: "Approval not found." }, 404);
+      if (decision === "reject") {
+        const claimed = await store.claimApproval(approvalId);
+        if (!claimed) return json({ ok: false, error: "Approval is no longer pending." }, 409);
+        await store.finishApproval(approvalId, "rejected");
+        return json({ ok: true, status: "rejected" });
+      }
+      if (!approval.plan || !approval.task_results || !Array.isArray(approval.completed_task_ids)) {
+        return json({ ok: false, error: "Stored approval data is invalid." }, 500);
+      }
+      const claimed = await store.claimApproval(approvalId);
+      if (!claimed) return json({ ok: false, error: "Approval is no longer pending." }, 409);
+      try {
+        const result = await resumeAgent(approval, env);
+        await store.finishApproval(approvalId, "approved");
+        if (result.action === "approval_required" && result.pending_execution) {
+          const nextId = crypto.randomUUID();
+          await store.createApproval({
+            id: nextId, taskId: result.approval.task_id, tool: result.approval.tool,
+            goal: approval.goal, pendingExecution: result.pending_execution
+          });
+          result.approval_id = nextId;
+        }
+        try {
+          await store.saveRun({
+            id: crypto.randomUUID(), goal: approval.goal,
+            status: result.action || "completed", result: result.result ?? result.error ?? null, plan: result.plan
+          });
+        } catch (historyError) { console.error("ZERO AGENT approval history persistence failed:", historyError); }
+        return json({ ok: true, ...result });
+      } catch (error) {
+        await store.finishApproval(approvalId, "failed");
+        console.error("ZERO AGENT approval resume failed:", error);
+        return json({ ok: false, error: "Could not resume the approved task." }, 500);
+      }
     }
 
     if (url.pathname === "/api/memory") {
@@ -160,6 +218,19 @@ export default {
 
     try {
       const result = await runAgent(message, env);
+      if (result.action === "approval_required" && result.pending_execution && env.AGENT_DB && typeof env.AGENT_DB.prepare === "function") {
+        try {
+          const approvalId = crypto.randomUUID();
+          await createMemoryStore(env.AGENT_DB).createApproval({
+            id: approvalId, taskId: result.approval.task_id, tool: result.approval.tool,
+            goal: message, pendingExecution: result.pending_execution
+          });
+          result.approval_id = approvalId;
+        } catch (approvalError) {
+          console.error("ZERO AGENT approval persistence failed:", approvalError);
+          result.approval_persistence = "unavailable";
+        }
+      }
       if (env.AGENT_DB && typeof env.AGENT_DB.prepare === "function") {
         try {
           await createMemoryStore(env.AGENT_DB).saveRun({
@@ -170,7 +241,7 @@ export default {
           console.error("ZERO AGENT history persistence failed:", memoryError);
         }
       }
-      return json({ ok: true, agent: "ZERO AGENT", version: "0.9.0", ...result });
+      return json({ ok: true, agent: "ZERO AGENT", version: "1.0.0", ...result });
     } catch (error) {
       console.error("ZERO AGENT error:", error);
       return json({ ok: false, error: "The agent could not complete the request." }, 500);
@@ -284,6 +355,18 @@ async function runAgent(message, env) {
     return { action: "answer", result: decision.message };
   }
   throw new Error("The AI model returned an unsupported plan or action.");
+}
+
+async function resumeAgent(approval, env) {
+  const model = env.AI_MODEL || DEFAULT_MODEL;
+  const registry = createDefaultToolRegistry({ env, model, calculate });
+  return executePlan({
+    tasks: approval.plan
+  }, registry, {
+    initialResults: approval.task_results,
+    completedTaskIds: approval.completed_task_ids,
+    approvedTaskIds: [approval.task_id]
+  });
 }
 
 function parseModelJson(text) {
