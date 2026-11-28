@@ -53,7 +53,7 @@ test("evaluation: dependency results reach the reasoning tool", async () => {
       ] }) };
     }
     const prompt = input.messages[1].content;
-    sawDependencyResult = prompt.includes('"sum":17');
+    sawDependencyResult = prompt.includes('Task sum:') && prompt.includes('17');
     return { response: "8 + 9 equals 17." };
   });
 
