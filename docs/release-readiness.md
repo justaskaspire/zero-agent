@@ -6,10 +6,9 @@ Status: **release preparation only — not approved for production release**.
 
 - Repository: `justaskaspire/zero-agent`
 - Branch: `experiment/phase-1-usability`
-- Audited code HEAD: `f429e814879b90f557bad8d857f48afc640f7afb`
-- Exact-code-HEAD GitHub Actions test run: [46153798932](https://github.com/justaskaspire/zero-agent/actions/runs/46153798932) — **success**. All steps passed, including browser JavaScript syntax validation and the full test suite.
-- This document is being updated to record the latest approval API coverage.
-- The paired production-deployment workflow run [46152827999](https://github.com/justaskaspire/zero-agent/actions/runs/46152827999) was **skipped**, as expected because the commit did not carry the deployment trigger.
+- Audited code HEAD: `cff740f6793d7cac8cd774056837da6361c6f60c`
+- Exact-code-HEAD GitHub Actions test run: [46154348479](https://github.com/justaskaspire/zero-agent/actions/runs/46154348479) — **success**. All steps passed, including browser JavaScript syntax validation and the full test suite.
+- The paired production-deployment workflow run [46154348450](https://github.com/justaskaspire/zero-agent/actions/runs/46154348450) was **skipped**, as expected because the commit did not carry the deployment trigger.
 - `main` and the deployed Worker were not changed by this audit.
 
 ## Audit results
@@ -19,6 +18,7 @@ Status: **release preparation only — not approved for production release**.
 - API routes inspected for Bearer-key checks, rate-limiter checks, request validation, and D1 binding checks.
 - Tool execution remains behind a fixed trusted registry; model output cannot register handlers.
 - Job claim and checkpoint writes are fenced with a claim token.
+- Approval completion is fenced against the claim timestamp; a stale approval worker cannot finalize an approval reclaimed by a newer worker. The failure path also avoids marking the associated background job failed when that worker no longer owns the approval.
 - Checkpoint recovery skips tasks already marked completed.
 - The implementation explicitly does **not** promise exactly-once execution across the side-effect/checkpoint crash window.
 - CORS currently allows all origins, while API routes require a Bearer key. Reassess this if the application becomes multi-user or embeds credentials in browser cookies.
@@ -50,9 +50,12 @@ The migration workflow was corrected to check out the selected dispatch branch a
 ### Approval workflow
 
 - Reviewed approval creation, single-claim processing, rejection, resume, and background-job status synchronization.
+- Added regression coverage for approval claim fencing: after a stale claim is reclaimed, the older worker cannot finish the approval.
+- Background jobs entering `awaiting_approval` now keep `completed_at` null; completion time is reserved for terminal outcomes.
 - Migration `0004` is required because approval inserts now include `job_id`.
 - Added a default `save_note` tool with `approval_required` permission. It accepts only a JSON object containing a note body, validates the body length, and writes to D1 only when the execution resumes with the user's approval.
 - Added automated tests verifying the tool pauses without writing, then persists only when invoked with explicit approval, and that `executePlan` returns an approval-required pause before resuming the protected task only when its task ID is explicitly approved. These tests use mocked D1.
+- Added a mocked-D1 test that verifies an `awaiting_approval` job has no `completed_at` timestamp.
 - Added authenticated API-route tests for listing approvals, rejecting a pending approval, and returning `409` for repeated rejection. Added a mocked-D1 HTTP approve/resume test confirming the protected note is persisted after approval and repeated approval returns `409` without a second write. These are mocked-D1 tests, not live database verification.
 - **Still unverified:** full API/browser approve, reject, and resume flow against live D1; CI mocks the database and AI.
 
@@ -66,8 +69,8 @@ The migration workflow was corrected to check out the selected dispatch branch a
 
 | Gate | Status | Required evidence |
 |---|---|---|
-| Exact-HEAD automated CI | PASS | Run `46153297166` succeeded on `f429e814879b90f557bad8d857f48afc640f7afb`; run `46153798932` passed, including `node --check public/app.js` and `npm test` |
-| Browser JS syntax check | PASS | `node --check public/app.js` passed in run `46153297166` |
+| Exact-HEAD automated CI | PASS | Run `46154348479` succeeded on `cff740f6793d7cac8cd774056837da6361c6f60c`, including `node --check public/app.js` and `npm test` |
+| Browser JS syntax check | PASS | `node --check public/app.js` passed in exact-HEAD run `46154348479` |
 | Migration SQL review | Reviewed | Remote migration history and pending list still need inspection |
 | Live D1 CRUD and job lifecycle | NOT VERIFIED | Controlled test against the intended D1 database |
 | Live Cron scheduling and lease recovery | NOT VERIFIED | Observe a queued job execute and recover after an interrupted lease |
