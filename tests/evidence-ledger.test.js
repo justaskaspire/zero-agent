@@ -1,0 +1,78 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildEvidenceLedger } from "../evidence-ledger.js";
+import { executePlan } from "../agent-core.js";
+
+test("evidence ledger creates stable source IDs without inventing absent metadata", () => {
+  const tasks = [{ id: "wiki", tool: "wikipedia_search" }];
+  const results = {
+    wiki: { query: "photosynthesis", results: [{
+      title: "Photosynthesis", extract: "Plants convert light energy into chemical energy.",
+      url: "https://en.wikipedia.org/wiki/Photosynthesis"
+    }] }
+  };
+  const first = buildEvidenceLedger(tasks, results);
+  const second = buildEvidenceLedger(tasks, results);
+  assert.equal(first.length, 1);
+  assert.match(first[0].source_id, /^ev_[a-z0-9]+$/);
+  assert.equal(first[0].source_id, second[0].source_id);
+  assert.equal(first[0].title, "Photosynthesis");
+  assert.equal(first[0].excerpt, "Plants convert light energy into chemical energy.");
+  assert.equal("year" in first[0], false);
+  assert.equal("authors" in first[0], false);
+});
+
+test("evidence ledger merges duplicate DOI records and retains provider provenance", () => {
+  const tasks = [{ id: "papers", tool: "scholarly_search" }];
+  const results = {
+    papers: {
+      query: "AI evaluation",
+      sources: [
+        { name: "Crossref", results: [{ title: "Evaluating AI", doi: "10.1234/ai.1", year: 2024, url: "https://doi.org/10.1234/ai.1" }] },
+        { name: "Europe PMC", results: [{ title: "Evaluating AI", doi: "10.1234/ai.1", abstract: "An abstract." }] }
+      ]
+    }
+  };
+  const ledger = buildEvidenceLedger(tasks, results);
+  assert.equal(ledger.length, 1);
+  assert.deepEqual(ledger[0].providers, ["Crossref", "Europe PMC"]);
+  assert.equal(ledger[0].doi, "10.1234/ai.1");
+  assert.equal(ledger[0].year, 2024);
+  assert.equal(ledger[0].excerpt, "An abstract.");
+});
+
+test("evidence ledger rejects unsafe URLs and caps records and excerpts", () => {
+  const tasks = [{ id: "wiki", tool: "wikipedia_search" }];
+  const results = { wiki: { results: Array.from({ length: 40 }, (_, index) => ({
+    title: "Source " + index,
+    extract: "x".repeat(2500),
+    url: index === 0 ? "javascript:alert(1)" : "https://en.wikipedia.org/wiki/Source_" + index
+  })) } };
+  const ledger = buildEvidenceLedger(tasks, results);
+  assert.equal(ledger.length, 30);
+  assert.equal("url" in ledger[0], false);
+  assert.equal(ledger[1].excerpt.length, 1800);
+});
+
+test("reasoning tasks receive the run evidence ledger in addition to direct dependencies", async () => {
+  let captured;
+  const registry = {
+    has: () => true,
+    execute: async (name, _input, context) => {
+      if (name === "wikipedia_search") return {
+        query: "photosynthesis",
+        results: [{ title: "Photosynthesis", extract: "Light energy is converted.", url: "https://en.wikipedia.org/wiki/Photosynthesis" }]
+      };
+      captured = context;
+      return "synthesis complete";
+    }
+  };
+  const result = await executePlan({ tasks: [
+    { id: "research", tool: "wikipedia_search", input: "photosynthesis", depends_on: [] },
+    { id: "synthesis", tool: "think", input: "Summarize the research.", depends_on: ["research"] }
+  ] }, registry);
+  assert.equal(result.action, "autonomous");
+  assert.equal(captured.__evidence_ledger__.length, 1);
+  assert.equal(captured.__evidence_ledger__[0].title, "Photosynthesis");
+  assert.equal(result.evidence_ledger.length, 1);
+});
