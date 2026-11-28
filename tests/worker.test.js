@@ -387,6 +387,39 @@ test("default save_note tool pauses for approval and persists only after approva
   assert.equal(calls[0].values[2], "Remember this release decision.");
 });
 
+test("executePlan pauses a protected note action and resumes only after approval", async () => {
+  const writes = [];
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return { run: async () => { writes.push({ sql, values }); return { meta: { changes: 1 } }; } };
+        }
+      };
+    }
+  };
+  const registry = createDefaultToolRegistry({ env: { AGENT_DB: db }, model: "test-model", calculate: value => value });
+  const plan = { tasks: [{
+    id: "save_user_note", tool: "save_note",
+    input: JSON.stringify({ content: "Only save this after approval." }),
+    depends_on: []
+  }] };
+  const paused = await executePlan(plan, registry);
+  assert.equal(paused.action, "approval_required");
+  assert.equal(paused.approval.tool, "save_note");
+  assert.equal(writes.length, 0);
+
+  const resumed = await executePlan({ tasks: paused.pending_execution.plan }, registry, {
+    initialResults: paused.pending_execution.task_results,
+    completedTaskIds: paused.pending_execution.completed_task_ids,
+    approvedTaskIds: [paused.pending_execution.task_id]
+  });
+  assert.equal(resumed.action, "autonomous");
+  assert.equal(resumed.result.saved, true);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].values[2], "Only save this after approval.");
+});
+
 test("Wikipedia research tool returns bounded source summaries from the fixed official API", async () => {
   let requested;
   const tool = createWikipediaResearchTool({
