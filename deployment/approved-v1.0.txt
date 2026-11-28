@@ -4,3 +4,4 @@ Web app deployment authorized on 2026-11-28.
 Production deployment trigger authorized for AI response-format fix on 2026-11-28.
 Production deployment trigger authorized on 2026-11-28 for task-ID normalization fix.
 Phase 1 usability deployment to the existing zero-agent Worker explicitly authorized on 2026-11-28.
+Workers redirect compatibility hotfix explicitly authorized on 2026-11-28.
