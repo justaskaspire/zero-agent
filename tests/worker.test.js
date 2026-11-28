@@ -32,7 +32,7 @@ async function post(message, env = makeEnv()) {
 test("root returns service information", async () => {
   const response = await worker.fetch(makeRequest("/"), makeEnv());
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).version, "0.2.0");
+  assert.equal((await response.json()).version, "0.3.0");
 });
 
 test("health is a liveness check", async () => {
@@ -151,4 +151,56 @@ test("rate limiter errors fail closed", async () => {
   const response = await post("hello", env);
   assert.equal(response.status, 503);
   assert.equal("detail" in await response.json(), false);
+});
+
+
+test("autonomous planner executes independent tasks in parallel waves and synthesizes their results", async () => {
+  let calls = 0;
+  const env = makeEnv({
+    AI: {
+      run: async (_model, input) => {
+        calls += 1;
+        if (input.messages[0].content.includes("task planner")) {
+          return { response: JSON.stringify({ tasks: [
+            { id: "sum", tool: "calculator", input: "2 + 3", depends_on: [] },
+            { id: "product", tool: "calculator", input: "4 * 5", depends_on: [] },
+            { id: "final", tool: "think", input: "Summarize the two calculation results.", depends_on: ["sum", "product"] }
+          ] }) };
+        }
+        return { response: "The results are 5 and 20." };
+      }
+    }
+  });
+  const response = await post("Calculate two expressions and summarize them.", env);
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.version, "0.3.0");
+  assert.equal(payload.action, "autonomous");
+  assert.equal(payload.result, "The results are 5 and 20.");
+  assert.equal(payload.task_results.sum, 5);
+  assert.equal(payload.task_results.product, 20);
+  assert.equal(payload.execution.completed, 3);
+  assert.equal(payload.execution.rounds, 2);
+  assert.equal(calls, 2);
+});
+
+test("autonomous planner rejects cyclic task dependencies", async () => {
+  const env = makeEnv({
+    AI: { run: async () => ({ response: JSON.stringify({ tasks: [
+      { id: "first", tool: "think", input: "Do first", depends_on: ["second"] },
+      { id: "second", tool: "think", input: "Do second", depends_on: ["first"] }
+    ] }) }) }
+  });
+  const response = await post("Run a cyclic plan.", env);
+  assert.equal(response.status, 500);
+  assert.equal((await response.json()).error, "The agent could not complete the request.");
+});
+
+test("autonomous planner rejects plans exceeding the task limit", async () => {
+  const tasks = Array.from({ length: 7 }, (_, index) => ({
+    id: "task" + index, tool: "think", input: "Task " + index, depends_on: []
+  }));
+  const env = makeEnv({ AI: { run: async () => ({ response: JSON.stringify({ tasks }) }) } });
+  const response = await post("Create an oversized plan.", env);
+  assert.equal(response.status, 500);
 });
