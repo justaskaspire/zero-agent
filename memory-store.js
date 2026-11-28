@@ -34,6 +34,16 @@ export function createMemoryStore(db) {
         "INSERT INTO agent_memories (id, category, content, created_at) VALUES (?, ?, ?, ?)"
       ).bind(id, safeCategory, content.trim(), createdAt).run();
     },
+    async updateMemory({ id, category = "note", content }) {
+      if (typeof content !== "string" || !content.trim() || content.length > MAX_MEMORY_CHARS) {
+        throw new Error("Memory content must be between 1 and 1200 characters.");
+      }
+      const safeCategory = typeof category === "string" && /^[a-z0-9_-]{1,24}$/i.test(category) ? category : "note";
+      const result = await db.prepare(
+        "UPDATE agent_memories SET category = ?, content = ? WHERE id = ?"
+      ).bind(safeCategory, content.trim(), id).run();
+      return Number(result.meta?.changes || 0) > 0;
+    },
     async listMemories(limit = 30) {
       const bounded = Math.max(1, Math.min(50, Number(limit) || 30));
       const result = await db.prepare(
