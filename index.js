@@ -1,5 +1,7 @@
-import { executePlan } from "./agent-core.js";\n\n/**
- * ZERO AGENT v0.2
+import { executePlan } from "./agent-core.js";
+
+/**
+ * ZERO AGENT v0.3
  * Cloudflare Worker: AI reasoning with a small set of deterministic tools.
  * Required bindings/secrets: AI, AGENT_API_KEY, AGENT_RATE_LIMITER.
  * Optional variable: AI_MODEL.
@@ -162,7 +164,7 @@ async function runAgent(message, env) {
     "For arithmetic, use calculator. For current date/time, use datetime.",
     "Do not plan web browsing, file access, messaging, publishing, or other unavailable external actions.",
     "Never claim that external research or actions occurred."
-  ].join("\\n");
+  ].join("\n");
 
   const aiResult = await env.AI.run(model, {
     messages: [
