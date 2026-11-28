@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import worker from "../index.js";
 import { createToolRegistry } from "../tool-registry.js";
 import { createWikipediaResearchTool } from "../research-tool.js";
+import { createMemoryStore } from "../memory-store.js";
 
 const API_KEY = "test-secret";
 
@@ -34,7 +35,7 @@ async function post(message, env = makeEnv()) {
 test("root returns service information", async () => {
   const response = await worker.fetch(makeRequest("/"), makeEnv());
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).version, "0.5.0");
+  assert.equal((await response.json()).version, "0.6.0");
 });
 
 test("health is a liveness check", async () => {
@@ -176,7 +177,7 @@ test("autonomous planner executes independent tasks in parallel waves and synthe
   const response = await post("Calculate two expressions and summarize them.", env);
   assert.equal(response.status, 200);
   const payload = await response.json();
-  assert.equal(payload.version, "0.5.0");
+  assert.equal(payload.version, "0.6.0");
   assert.equal(payload.action, "autonomous");
   assert.equal(payload.result, "The results are 5 and 20.");
   assert.equal(payload.task_results.sum, 5);
@@ -281,4 +282,53 @@ test("Wikipedia research tool validates query length and handles upstream failur
   await assert.rejects(() => tool("AI"), /between 3 and 180/);
   await assert.rejects(() => tool("x".repeat(181)), /between 3 and 180/);
   await assert.rejects(() => tool("climate change"), /unavailable/);
+});
+
+
+test("D1 memory store saves and lists explicitly supplied memories", async () => {
+  const calls = [];
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            run: async () => { calls.push({ sql, values }); return { meta: { changes: 1 } }; },
+            all: async () => ({ results: [{ id: "m1", category: "preference", content: "Concise answers", created_at: 1 }] })
+          };
+        },
+        run: async () => { calls.push({ sql, values: [] }); return { meta: { changes: 1 } }; }
+      };
+    }
+  };
+  const store = createMemoryStore(db);
+  await store.remember({ id: "m1", category: "preference", content: "  Concise answers  " });
+  const memories = await store.listMemories(10);
+  assert.equal(memories[0].content, "Concise answers");
+  assert.match(calls[0].sql, /INSERT INTO agent_memories/);
+  assert.deepEqual(calls[0].values.slice(0, 3), ["m1", "preference", "Concise answers"]);
+});
+
+test("D1 memory store rejects oversized or empty memory content", async () => {
+  const db = { prepare: () => ({ bind: () => ({ run: async () => ({}) }) }) };
+  const store = createMemoryStore(db);
+  await assert.rejects(() => store.remember({ id: "x", content: "" }), /between 1 and 1200/);
+  await assert.rejects(() => store.remember({ id: "x", content: "x".repeat(1201) }), /between 1 and 1200/);
+});
+
+test("D1 memory store bounds list limits and exposes history", async () => {
+  const seen = [];
+  const db = {
+    prepare(sql) {
+      return {
+        bind(limit) {
+          seen.push({ sql, limit });
+          return { all: async () => ({ results: [] }) };
+        }
+      };
+    }
+  };
+  const store = createMemoryStore(db);
+  await store.listRuns(999);
+  assert.equal(seen[0].limit, 50);
+  assert.match(seen[0].sql, /FROM agent_runs/);
 });
