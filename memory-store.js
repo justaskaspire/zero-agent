@@ -79,14 +79,19 @@ export function createMemoryStore(db) {
     async listJobs(limit = 20) {
       const bounded = Math.max(1, Math.min(50, Number(limit) || 20));
       const result = await db.prepare(
-        "SELECT id, goal, status, result_json, created_at, updated_at, attempt_count, max_attempts, last_error, completed_at FROM agent_jobs ORDER BY created_at DESC LIMIT ?"
+        "SELECT id, goal, status, result_json, created_at, updated_at, attempt_count, max_attempts, last_error, completed_at, checkpoint_json FROM agent_jobs ORDER BY created_at DESC LIMIT ?"
       ).bind(bounded).all();
-      return (result.results || []).map(row => ({
-        id: row.id, goal: row.goal, status: row.status,
-        result: parseJson(row.result_json), created_at: row.created_at, updated_at: row.updated_at,
-        attempt_count: Number(row.attempt_count || 0), max_attempts: Number(row.max_attempts || 3),
-        last_error: row.last_error || null, completed_at: row.completed_at || null
-      }));
+      return (result.results || []).map(row => {
+        const checkpoint = parseJson(row.checkpoint_json);
+        return {
+          id: row.id, goal: row.goal, status: row.status,
+          result: parseJson(row.result_json), created_at: row.created_at, updated_at: row.updated_at,
+          attempt_count: Number(row.attempt_count || 0), max_attempts: Number(row.max_attempts || 3),
+          last_error: row.last_error || null, completed_at: row.completed_at || null,
+          progress: checkpoint ? { completed: Array.isArray(checkpoint.completed_task_ids) ? checkpoint.completed_task_ids.length : 0,
+            total: Array.isArray(checkpoint.plan) ? checkpoint.plan.length : 0 } : null
+        };
+      });
     },
     async saveJobCheckpoint(id, claimToken, checkpoint, updatedAt = Date.now()) {
       const encoded = requiredJson(checkpoint, 50000);
