@@ -155,7 +155,7 @@ The feature branch now includes optional Cloudflare D1 persistence.
 
 1. Create a D1 database named `zero-agent-memory` in your Cloudflare account (for example, run `npx wrangler d1 create zero-agent-memory`).
 2. Copy its real database ID into the optional `[[d1_databases]]` block in `wrangler.toml`, keeping the binding name `AGENT_DB`.
-3. Apply the migration with `npx wrangler d1 migrations apply zero-agent-memory --remote`.
+3. Apply all pending migrations (including 0001 and 0002) with `npx wrangler d1 migrations apply zero-agent-memory --remote`.
 4. Deploy only after reviewing the binding and migration settings.
 
 Without the D1 binding, the existing agent API remains usable, but persistent history and memory endpoints return a configuration error. No database has been created and no deployment has been performed by this change.
@@ -205,7 +205,7 @@ The v1.0 branch adds a persistent, explicit approval lifecycle for tools registe
 - GET /api/approvals lists approval records.
 - POST /api/approvals/{id}/approve claims a pending approval once, resumes the plan, and does not rerun completed prerequisite tasks.
 - POST /api/approvals/{id}/reject rejects a pending approval without running its handler.
-- Approval records move through pending, processing, approved, rejected, or failed states.
+- Approval records move through pending, processing, approved, rejected, or failed states; abandoned processing claims can be reclaimed after a five-minute lease.
 - Protected actions are not automatically retried after approval, reducing duplicate-side-effect risk.
 - All approval endpoints require the existing Bearer API key, rate limiter, D1 binding, and migrations.
 
