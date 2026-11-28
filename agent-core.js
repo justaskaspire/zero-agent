@@ -3,8 +3,8 @@
  */
 export const MAX_PLAN_TASKS = 6;
 export const MAX_TASK_RETRIES = 1;
-export const DEFAULT_TASK_TIMEOUT_MS = 25_000;
-export const DEFAULT_PLAN_TIMEOUT_MS = 60_000;
+export const DEFAULT_TASK_TIMEOUT_MS = 45_000;
+export const DEFAULT_PLAN_TIMEOUT_MS = 110_000;
 
 export async function executePlan(plan, registry, {
   taskTimeoutMs = DEFAULT_TASK_TIMEOUT_MS,
