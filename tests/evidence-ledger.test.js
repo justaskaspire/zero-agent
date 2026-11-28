@@ -72,7 +72,7 @@ test("reasoning tasks receive the run evidence ledger in addition to direct depe
     { id: "synthesis", tool: "think", input: "Summarize the research.", depends_on: ["research"] }
   ] }, registry);
   assert.equal(result.action, "autonomous");
-  assert.equal(captured.__evidence_ledger__.length, 1);
-  assert.equal(captured.__evidence_ledger__[0].title, "Photosynthesis");
+  assert.equal(captured.__zero_agent_evidence_ledger__.length, 1);
+  assert.equal(captured.__zero_agent_evidence_ledger__[0].title, "Photosynthesis");
   assert.equal(result.evidence_ledger.length, 1);
 });
