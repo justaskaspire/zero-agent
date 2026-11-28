@@ -731,8 +731,14 @@ test("background jobs API creates, lists, reads, and cancels pending jobs", asyn
         async run() {
           if (sql.includes("INSERT INTO agent_jobs")) {
             const [id, goal, createdAt, updatedAt] = values;
-            rows.set(id, { id, goal, status: "pending", result_json: null, created_at: createdAt, updated_at: updatedAt, lease_until: 0 });
+            rows.set(id, { id, goal, status: "pending", result_json: null, created_at: createdAt, updated_at: updatedAt, lease_until: 0, attempt_count: 0, max_attempts: 3, checkpoint_json: null });
             return { meta: { changes: 1 } };
+          }
+          if (sql.includes("SET checkpoint_json = ?")) {
+            const [checkpoint_json, updated_at, id, token] = values;
+            const row = rows.get(id);
+            if (!row || row.status !== "running" || row.claim_token !== token) return { meta: { changes: 0 } };
+            row.checkpoint_json = checkpoint_json; row.updated_at = updated_at; return { meta: { changes: 1 } };
           }
           if (sql.includes("UPDATE agent_jobs SET status = 'cancelled'")) {
             const row = rows.get(values[1]);
@@ -855,3 +861,41 @@ test("job claims are fenced, retry-limited, and stale workers cannot finish recl
   assert.equal((await store.getJob("job-1")).status, "completed");
 });
 
+
+
+test("plan execution resumes from durable checkpoints without repeating completed tasks", async () => {
+  const registry = createToolRegistry();
+  const calls = { first: 0, second: 0 };
+  registry.register({
+    name: "checkpoint_echo", description: "Test checkpoint tool.", permission: "automatic",
+    inputSchema: { validate: value => typeof value === "string" },
+    handler: async input => { calls[input] += 1; return input + "_done"; }
+  });
+  const plan = { tasks: [
+    { id: "first", tool: "checkpoint_echo", input: "first", depends_on: [] },
+    { id: "second", tool: "checkpoint_echo", input: "second", depends_on: ["first"] }
+  ] };
+  let durable = null;
+  await assert.rejects(() => executePlan(plan, registry, {
+    onCheckpoint: async state => {
+      durable = state;
+      if (state.completed_task_ids.includes("first")) {
+        const error = new Error("simulated checkpoint boundary interruption");
+        error.code = "CHECKPOINT_PERSIST_FAILED";
+        throw error;
+      }
+    }
+  }), error => error.code === "CHECKPOINT_PERSIST_FAILED");
+  assert.deepEqual(durable.completed_task_ids, ["first"]);
+  assert.equal(calls.first, 1);
+  assert.equal(calls.second, 0);
+
+  const resumed = await executePlan({ tasks: durable.plan }, registry, {
+    initialResults: durable.task_results,
+    completedTaskIds: durable.completed_task_ids
+  });
+  assert.equal(resumed.action, "autonomous");
+  assert.equal(resumed.result, "second_done");
+  assert.equal(calls.first, 1);
+  assert.equal(calls.second, 1);
+});
