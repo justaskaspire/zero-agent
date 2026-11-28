@@ -774,9 +774,9 @@ test("background jobs API creates, lists, reads, and cancels pending jobs", asyn
 
   const cancelled = await worker.fetch(makeRequest("/api/jobs/" + created.id, { method: "DELETE", headers }), env);
   assert.equal(cancelled.status, 200);
-  assert.equal((await worker.fetch(makeRequest("/api/jobs/" + created.id, { headers }), env)).status, 200);
-  const finalJob = (await worker.fetch(makeRequest("/api/jobs/" + created.id, { headers }), env)).json;
-  assert.ok(finalJob);
+  const finalResponse = await worker.fetch(makeRequest("/api/jobs/" + created.id, { headers }), env);
+  assert.equal(finalResponse.status, 200);
+  assert.equal((await finalResponse.json()).job.status, "cancelled");
 });
 
 test("background jobs API requires authentication, D1, and valid input", async () => {
