@@ -38,7 +38,7 @@ async function post(message, env = makeEnv()) {
 test("root returns service information", async () => {
   const response = await worker.fetch(makeRequest("/"), makeEnv());
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).version, "0.9.0");
+  assert.equal((await response.json()).version, "1.0.0");
 });
 
 test("health is a liveness check", async () => {
@@ -180,7 +180,7 @@ test("autonomous planner executes independent tasks in parallel waves and synthe
   const response = await post("Calculate two expressions and summarize them.", env);
   assert.equal(response.status, 200);
   const payload = await response.json();
-  assert.equal(payload.version, "0.9.0");
+  assert.equal(payload.version, "1.0.0");
   assert.equal(payload.action, "autonomous");
   assert.equal(payload.result, "The results are 5 and 20.");
   assert.equal(payload.task_results.sum, 5);
@@ -257,6 +257,8 @@ test("runtime registry enforces approval-required and blocked permissions", asyn
   );
   await assert.rejects(() => registry.execute("forbidden", "go"), /blocked by policy/);
   assert.equal(executions, 0);
+  assert.equal(await registry.execute("protected", "go", {}, { approved: true }), "done");
+  assert.equal(executions, 1);
 });
 
 
@@ -417,4 +419,72 @@ test("Telegram webhook rejects non-allowlisted chat IDs", async () => {
   const request = new Request("https://zero-agent.test/api/telegram/webhook", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": "hook-secret" }, body: JSON.stringify({ message: { chat: { id: 12345 }, text: "hello" } }) });
   const response = await handleTelegramWebhook(request, env, { runAgent: async () => ({ result: "should not run" }) });
   assert.equal(response.status, 403);
+});
+
+
+test("v1.0 approval pause can resume without rerunning completed tasks", async () => {
+  const registry = createToolRegistry();
+  let automaticRuns = 0;
+  let protectedRuns = 0;
+  registry.register({
+    name: "automatic", description: "Safe prerequisite.", permission: "automatic",
+    inputSchema: { validate: value => value === "run" },
+    handler: async () => { automaticRuns += 1; return "prerequisite"; }
+  });
+  registry.register({
+    name: "protected", description: "Protected action.", permission: "approval_required",
+    inputSchema: { validate: value => value === "run" },
+    handler: async () => { protectedRuns += 1; return "approved result"; }
+  });
+  const plan = { tasks: [
+    { id: "safe", tool: "automatic", input: "run", depends_on: [] },
+    { id: "guarded", tool: "protected", input: "run", depends_on: ["safe"] }
+  ] };
+  const paused = await executePlan(plan, registry);
+  assert.equal(paused.action, "approval_required");
+  assert.deepEqual(paused.pending_execution.completed_task_ids, ["safe"]);
+  const resumed = await executePlan({ tasks: paused.pending_execution.plan }, registry, {
+    initialResults: paused.pending_execution.task_results,
+    completedTaskIds: paused.pending_execution.completed_task_ids,
+    approvedTaskIds: [paused.pending_execution.task_id]
+  });
+  assert.equal(resumed.action, "autonomous");
+  assert.equal(resumed.result, "approved result");
+  assert.equal(automaticRuns, 1);
+  assert.equal(protectedRuns, 1);
+});
+
+test("D1 approval store writes, reads, and atomically claims pending approvals", async () => {
+  const statements = [];
+  const row = {
+    id: "approval-1", task_id: "guarded", tool: "protected", goal: "do work",
+    plan_json: JSON.stringify([{ id: "guarded", tool: "protected", input: "run", depends_on: [] }]),
+    task_results_json: JSON.stringify({}), completed_task_ids_json: JSON.stringify([]),
+    status: "pending", created_at: 1, updated_at: 1
+  };
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            run: async () => { statements.push({ sql, values }); return { meta: { changes: 1 } }; },
+            first: async () => row,
+            all: async () => ({ results: [] })
+          };
+        }
+      };
+    }
+  };
+  const store = createMemoryStore(db);
+  await store.createApproval({
+    id: "approval-1", taskId: "guarded", tool: "protected", goal: "do work",
+    pendingExecution: { plan: [{ id: "guarded", tool: "protected", input: "run", depends_on: [] }], task_results: {}, completed_task_ids: [] }
+  });
+  const saved = await store.getApproval("approval-1");
+  assert.equal(saved.status, "pending");
+  assert.equal(saved.plan[0].id, "guarded");
+  assert.equal(await store.claimApproval("approval-1"), true);
+  await store.finishApproval("approval-1", "approved");
+  assert.match(statements[0].sql, /INSERT INTO agent_approvals/);
+  assert.match(statements[1].sql, /status = 'processing'/);
 });
