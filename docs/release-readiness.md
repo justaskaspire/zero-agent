@@ -1,14 +1,14 @@
 # ZERO AGENT v2.0 release readiness
 
-Status: **v2.0.0 release candidate — user has authorized proceeding toward production deployment; production D1 migration and live validation remain outstanding.**
+Status: **v2.0.0 release candidate — user explicitly approved applying all four pending production D1 migrations. Migration execution and live validation are now in progress; deployment remains gated on successful verification.**
 
 ## Audited source baseline
 
 - Repository: `justaskaspire/zero-agent`
 - Branch: `experiment/phase-1-usability`
 - Release candidate version: `2.0.0` (package metadata).
-- Audited code HEAD: `754808dd3d307f55a2d9e86d1dc8e09f74d1c8bb`
-- Exact-code-HEAD GitHub Actions test run: [46154702122](https://github.com/justaskaspire/zero-agent/actions/runs/46154702122) — **success**. All steps passed, including browser JavaScript syntax validation and the full test suite.
+- Audited release candidate base: `754808dd3d307f55a2d9e86d1dc8e09f74d1c8bb`.
+- Latest documentation HEAD before migration execution: `ab1aef946a9791106b8bcfc1cd2f39d500769375`; CI run [46154769971](https://github.com/justaskaspire/zero-agent/actions/runs/46154769971) — **success**.
 - The production deployment workflow is now manual-only, restricted to this branch, and requires the exact confirmation input `YES`; it reruns syntax checks and tests before deploying. It has not been dispatched.
 - `main` and the deployed Worker were not changed by this audit.
 
@@ -34,9 +34,9 @@ Reviewed in order:
 3. `0003_agent_jobs.sql` — creates `agent_jobs` and its indexes.
 4. `0004_agent_job_checkpoints.sql` — adds retry/checkpoint columns to `agent_jobs` and `job_id` to `agent_approvals`.
 
-The v2 additions are additive and depend on the earlier tables. The remote D1 database was inspected read-only in [run 46154702167](https://github.com/justaskaspire/zero-agent/actions/runs/46154702167). Wrangler reported **all four migrations pending**: `0001_initial.sql`, `0002_approvals.sql`, `0003_agent_jobs.sql`, and `0004_agent_job_checkpoints.sql`. A read-only `sqlite_master` query confirmed that `agent_runs`, `agent_memories`, and `agent_approvals` already exist; `agent_jobs` does not yet exist, and the existing `agent_approvals` definition does not yet contain `job_id`. The schema inspection wrote zero rows and reported `changed_db: false`. No migration was applied. The four migrations are needed to register the existing base schema and add the v2.0 jobs/checkpoint schema. Applying them requires separate explicit user approval. A read-only GitHub Actions workflow is triggered only by a commit containing `[inspect-d1]` on this release branch; it lists remote migration status without applying changes. The migration workflow is separately gated by `[migrate-d1-approved]`, and the deployment workflow by `[deploy-v2.0]`. The migration marker must not be used until the user explicitly approves remote D1 schema changes. Before applying, inspect the remote pending-migration list and confirm the database is the intended `zero-agent-memory` instance.
+The v2 additions are additive and depend on the earlier tables. The remote D1 database was inspected read-only in [run 46154702167](https://github.com/justaskaspire/zero-agent/actions/runs/46154702167). Wrangler reported **all four migrations pending**: `0001_initial.sql`, `0002_approvals.sql`, `0003_agent_jobs.sql`, and `0004_agent_job_checkpoints.sql`. A read-only `sqlite_master` query confirmed that `agent_runs`, `agent_memories`, and `agent_approvals` already exist; `agent_jobs` does not yet exist, and the existing `agent_approvals` definition does not yet contain `job_id`. The schema inspection wrote zero rows and reported `changed_db: false`. No migration was applied. The four migrations are needed to register the existing base schema and add the v2.0 jobs/checkpoint schema. The user explicitly approved applying all four migrations to the verified `zero-agent-memory` database. The migration workflow is triggered by `[migrate-d1-approved]` on this release branch. It applies migrations in order, then re-lists migrations and inspects the resulting table/column schema. The deployment workflow remains separately gated by `[deploy-v2.0]`.
 
-The migration workflow runs only on this release branch when a commit contains the exact approval marker `[migrate-d1-approved]`. A separate read-only inspection workflow runs on `[inspect-d1]` and does not apply migrations. The deployment workflow runs only on `[deploy-v2.0]` and reruns syntax checks and tests before deployment.
+The migration workflow runs only on this release branch when a commit contains the exact approval marker `[migrate-d1-approved]`. A separate read-only inspection workflow runs on `[inspect-d1]`. The deployment workflow runs only on `[deploy-v2.0]` and reruns syntax checks and tests before deployment.
 
 ### Background jobs and recovery
 
@@ -70,8 +70,8 @@ The migration workflow runs only on this release branch when a commit contains t
 
 | Gate | Status | Required evidence |
 |---|---|---|
-| Exact-HEAD automated CI | PASS | Run `46154527396` succeeded on `a97831f1f1b6c9b76f9f4bec49916805ce1d5435`, including `node --check public/app.js` and `npm test` |
-| Browser JS syntax check | PASS | `node --check public/app.js` passed in exact-HEAD run `46154527396` |
+| Automated CI | PASS | Run `46154769971` succeeded on `ab1aef946a9791106b8bcfc1cd2f39d500769375`, including `node --check public/app.js` and `npm test` |
+| Browser JS syntax check | PASS | `node --check public/app.js` passed in CI run `46154769971` |
 | Migration SQL review | PASS | Reviewed all four migrations; read-only remote inspection confirms all four pending and the existing base tables match the pre-v2 schema |
 | Live D1 CRUD and job lifecycle | NOT VERIFIED | Controlled test against the intended D1 database |
 | Live Cron scheduling and lease recovery | NOT VERIFIED | Observe a queued job execute and recover after an interrupted lease |
@@ -81,13 +81,13 @@ The migration workflow runs only on this release branch when a commit contains t
 | Browser/mobile smoke test | NOT VERIFIED | Test the actual deployed candidate in a browser |
 | Retention and operational monitoring | OPEN | Decide retention policy and operational alerting |
 | Version metadata / release tag | DEFERRED | Set consistent v2.0.0 version metadata at release-candidate cut |
-| Production D1 migrations | BLOCKED | All four migrations are pending on remote D1; applying them requires separate explicit user approval |
+| Production D1 migrations | APPROVED / IN PROGRESS | User explicitly approved all four migrations; waiting for workflow execution and schema verification |
 | Production deployment | AUTHORIZED, NOT RUN | User has authorized proceeding toward deployment; release gates and D1 migration remain outstanding |
 
 ## Safe release sequence
 
-1. Remote read-only inspection confirms all four migrations are pending. The base tables exist, but the v2.0 `agent_jobs` table and `agent_approvals.job_id` column do not.
-2. Obtain explicit approval before applying the four migrations in order. The existing base tables are retained by the `IF NOT EXISTS` statements; the later migrations add the missing jobs schema.
+1. User approved applying all four pending migrations to `zero-agent-memory`.
+2. Apply in order and verify migration history, `agent_jobs`, and the checkpoint/approval columns. The base tables are preserved by `IF NOT EXISTS` statements; `0004` adds missing columns.
 3. Verify live D1 CRUD, approval resume, Cron scheduling, Workers AI execution, and browser behavior.
 4. Confirm the exact release commit and rerun CI on that commit.
 5. Cut the v2.0.0 release tag only after all live gates pass.
