@@ -134,7 +134,7 @@ async function sendMessage(text) {
 }
 function switchPanel(panel) {
   activePanel = panel;
-  for (const id of ["chat", "history", "approvals", "goals"]) {
+  for (const id of ["chat", "history", "approvals", "goals", "jobs"]) {
     $(id + "View").classList.toggle("hidden", id !== panel);
     document.querySelector(`[data-panel="${id}"]`).classList.toggle("active", id === panel);
   }
@@ -143,6 +143,7 @@ function switchPanel(panel) {
   if (panel === "history") loadHistory();
   if (panel === "approvals") loadApprovals();
   if (panel === "goals") loadGoals();
+  if (panel === "jobs") loadJobs();
 }
 function makeEmpty(target, message) {
   const p = document.createElement("p"); p.className = "empty-state"; p.textContent = message; target.append(p);
@@ -239,6 +240,38 @@ async function loadGoals() {
   } catch (error) { makeEmpty(list, error.message); }
 }
 
+async function loadJobs() {
+  const list = $("jobsList"); list.replaceChildren();
+  try {
+    const data = await api("/api/jobs");
+    if (!data.jobs?.length) return makeEmpty(list, "No background jobs yet. Queue a task above.");
+    for (const job of data.jobs) {
+      const card = document.createElement("article"); card.className = "data-card job-card";
+      const title = document.createElement("h3"); title.textContent = job.goal;
+      const meta = document.createElement("p"); meta.textContent = `${job.status} · ${job.created_at ? new Date(job.created_at).toLocaleString() : "Date unavailable"} · ID ${job.id}`;
+      card.append(title, meta);
+      if (job.result) {
+        const detail = document.createElement("pre");
+        const saved = job.result;
+        detail.textContent = saved.result || saved.error || JSON.stringify(saved, null, 2);
+        card.append(detail);
+      }
+      if (job.status === "pending") {
+        const actions = document.createElement("div"); actions.className = "approval-actions";
+        const cancel = document.createElement("button"); cancel.className = "subtle-button"; cancel.textContent = "Cancel";
+        cancel.addEventListener("click", async () => {
+          cancel.disabled = true;
+          try { await api(`/api/jobs/${encodeURIComponent(job.id)}`, { method: "DELETE" }); showToast("Job cancelled."); loadJobs(); }
+          catch (error) { showToast(error.message); cancel.disabled = false; }
+        });
+        actions.append(cancel); card.append(actions);
+      }
+      if (job.result?.evidence_ledger) renderEvidence(card, job.result.evidence_ledger);
+      list.append(card);
+    }
+  } catch (error) { makeEmpty(list, error.message); }
+}
+
 async function connect(key) {
   apiKey = key.trim();
   try {
@@ -251,6 +284,7 @@ async function connect(key) {
     if (activePanel === "history") loadHistory();
     if (activePanel === "approvals") loadApprovals();
     if (activePanel === "goals") loadGoals();
+    if (activePanel === "jobs") loadJobs();
   } catch (error) { apiKey = ""; $("authError").textContent = error.message; }
 }
 $("authForm").addEventListener("submit", event => { event.preventDefault(); connect($("apiKeyInput").value); });
@@ -262,6 +296,16 @@ document.querySelectorAll("[data-prompt]").forEach(button => button.addEventList
 $("refreshHistory").addEventListener("click", loadHistory);
 $("refreshApprovals").addEventListener("click", loadApprovals);
 $("refreshGoals").addEventListener("click", loadGoals);
+$("refreshJobs").addEventListener("click", loadJobs);
+$("jobForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = $("jobForm").querySelector("button[type=submit]"); button.disabled = true;
+  try {
+    const created = await api("/api/jobs", { method: "POST", body: JSON.stringify({ message: $("jobMessage").value }) });
+    $("jobForm").reset(); showToast(`Queued job ${created.job.id.slice(0, 8)}.`); loadJobs();
+  } catch (error) { showToast(error.message); }
+  finally { button.disabled = false; }
+});
 $("goalForm").addEventListener("submit", async event => {
   event.preventDefault();
   const button = $("goalForm").querySelector("button[type=submit]"); button.disabled = true;
