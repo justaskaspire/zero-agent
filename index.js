@@ -80,6 +80,11 @@ export default {
         const claimed = await store.claimApproval(approvalId);
         if (!claimed) return json({ ok: false, error: "Approval is no longer pending." }, 409);
         await store.finishApproval(approvalId, "rejected");
+        if (approval.job_id) {
+          await store.resolveAwaitingJob(approval.job_id, "failed", {
+            action: "failed", error: "The required action was rejected by the user."
+          });
+        }
         return json({ ok: true, status: "rejected" });
       }
       if (!approval.plan || !approval.task_results || !Array.isArray(approval.completed_task_ids)) {
@@ -94,9 +99,25 @@ export default {
           const nextId = crypto.randomUUID();
           await store.createApproval({
             id: nextId, taskId: result.approval.task_id, tool: result.approval.tool,
-            goal: approval.goal, pendingExecution: result.pending_execution
+            goal: approval.goal, pendingExecution: result.pending_execution, jobId: approval.job_id
           });
           result.approval_id = nextId;
+        }
+        if (approval.job_id) {
+          const jobStatus = result.action === "failed" ? "failed"
+            : result.action === "approval_required" ? "awaiting_approval" : "completed";
+          await store.resolveAwaitingJob(approval.job_id, jobStatus, {
+            action: result.action,
+            result: result.result ?? null,
+            error: result.error ?? null,
+            plan: result.plan ?? [],
+            execution: result.execution ?? null,
+            evidence_ledger: result.evidence_ledger ?? [],
+            citation_audit: result.citation_audit ?? null,
+            quality_report: result.quality_report ?? null,
+            approval: result.approval ?? null,
+            approval_id: result.approval_id ?? null
+          });
         }
         try {
           await store.saveRun({
@@ -107,6 +128,11 @@ export default {
         return json({ ok: true, ...result });
       } catch (error) {
         await store.finishApproval(approvalId, "failed");
+        if (approval.job_id) {
+          await store.resolveAwaitingJob(approval.job_id, "failed", {
+            action: "failed", error: "The approved background job could not be resumed."
+          });
+        }
         console.error("ZERO AGENT approval resume failed:", error);
         return json({ ok: false, error: "Could not resume the approved task." }, 500);
       }
