@@ -58,6 +58,57 @@ export function createMemoryStore(db) {
     async clearMemories() {
       await db.prepare("DELETE FROM agent_memories").run();
     },
+    async createJob({ id, goal, createdAt = Date.now() }) {
+      if (typeof goal !== "string" || !goal.trim() || goal.length > 4000) throw new Error("Job goal must be between 1 and 4000 characters.");
+      await db.prepare(
+        "INSERT INTO agent_jobs (id, goal, status, created_at, updated_at, lease_until) VALUES (?, ?, 'pending', ?, ?, 0)"
+      ).bind(id, goal.trim(), createdAt, createdAt).run();
+    },
+    async getJob(id) {
+      const row = await db.prepare(
+        "SELECT id, goal, status, result_json, created_at, updated_at, lease_until FROM agent_jobs WHERE id = ? LIMIT 1"
+      ).bind(id).first();
+      return row ? {
+        id: row.id, goal: row.goal, status: row.status,
+        result: parseJson(row.result_json), created_at: row.created_at,
+        updated_at: row.updated_at, lease_until: row.lease_until
+      } : null;
+    },
+    async listJobs(limit = 20) {
+      const bounded = Math.max(1, Math.min(50, Number(limit) || 20));
+      const result = await db.prepare(
+        "SELECT id, goal, status, result_json, created_at, updated_at FROM agent_jobs ORDER BY created_at DESC LIMIT ?"
+      ).bind(bounded).all();
+      return (result.results || []).map(row => ({
+        id: row.id, goal: row.goal, status: row.status,
+        result: parseJson(row.result_json), created_at: row.created_at, updated_at: row.updated_at
+      }));
+    },
+    async claimNextJob(now = Date.now(), leaseMs = 180_000) {
+      const candidate = await db.prepare(
+        "SELECT id FROM agent_jobs WHERE status = 'pending' OR (status = 'running' AND lease_until < ?) ORDER BY created_at ASC LIMIT 1"
+      ).bind(now).first();
+      if (!candidate?.id) return null;
+      const leaseUntil = now + Math.max(60_000, Math.min(900_000, leaseMs));
+      const claimed = await db.prepare(
+        "UPDATE agent_jobs SET status = 'running', updated_at = ?, lease_until = ? WHERE id = ? AND (status = 'pending' OR (status = 'running' AND lease_until < ?))"
+      ).bind(now, leaseUntil, candidate.id, now).run();
+      if (Number(claimed.meta?.changes || 0) !== 1) return null;
+      return this.getJob(candidate.id);
+    },
+    async finishJob(id, status, result, updatedAt = Date.now()) {
+      if (!["completed", "failed", "awaiting_approval"].includes(status)) throw new Error("Invalid job status.");
+      const saved = await db.prepare(
+        "UPDATE agent_jobs SET status = ?, result_json = ?, updated_at = ?, lease_until = 0 WHERE id = ? AND status = 'running'"
+      ).bind(status, safeJson(result, 50000), updatedAt, id).run();
+      return Number(saved.meta?.changes || 0) === 1;
+    },
+    async cancelJob(id, updatedAt = Date.now()) {
+      const cancelled = await db.prepare(
+        "UPDATE agent_jobs SET status = 'cancelled', updated_at = ?, lease_until = 0 WHERE id = ? AND status = 'pending'"
+      ).bind(updatedAt, id).run();
+      return Number(cancelled.meta?.changes || 0) === 1;
+    },
     async createApproval({ id, taskId, tool, goal, pendingExecution, createdAt = Date.now() }) {
       await db.prepare(
         "INSERT INTO agent_approvals (id, task_id, tool, goal, plan_json, task_results_json, completed_task_ids_json, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)"
