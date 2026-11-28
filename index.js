@@ -435,7 +435,8 @@ async function processNextJob(env) {
           taskId: result.approval.task_id,
           tool: result.approval.tool,
           goal: job.goal,
-          pendingExecution: result.pending_execution
+          pendingExecution: result.pending_execution,
+          jobId: job.id
         });
       }
       result.approval_id = approvalId;
