@@ -19,25 +19,25 @@ export async function executePlan(plan, registry, {
   if (!Number.isFinite(taskTimeoutMs) || taskTimeoutMs < 100 || taskTimeoutMs > 60_000) throw new Error("Invalid task timeout.");
   if (!Number.isFinite(planTimeoutMs) || planTimeoutMs < 100 || planTimeoutMs > 120_000) throw new Error("Invalid plan timeout.");
 
-  // Model-generated identifiers are labels, not trusted control data. Assign
-  // stable internal IDs by task order and remap dependency references safely.
+  // Preserve already-valid IDs for backwards compatibility. Replace only
+  // missing or invalid model-generated IDs, then remap dependency references.
   const aliases = new Map();
-  plan.tasks.forEach((task, index) => {
-    if (!task || task.id === undefined || task.id === null) return;
-    const key = `${typeof task.id}:${String(task.id)}`;
-    if (aliases.has(key)) throw new Error("Duplicate task identifier.");
-    aliases.set(key, `task_${index + 1}`);
-  });
   const normalizedTasks = plan.tasks.map((task, index) => {
-    const id = `task_${index + 1}`;
-    const dependencies = task && Array.isArray(task.depends_on)
-      ? task.depends_on.map(dependency => {
-          const key = `${typeof dependency}:${String(dependency)}`;
-          return aliases.get(key) || dependency;
-        })
-      : task?.depends_on;
-    return { ...task, id, depends_on: dependencies };
-  });
+    const originalId = task?.id;
+    const valid = typeof originalId === "string" && /^[a-zA-Z0-9_-]{1,32}$/.test(originalId);
+    const id = valid ? originalId : `task_${index + 1}`;
+    if (originalId !== undefined && originalId !== null) {
+      const key = `${typeof originalId}:${String(originalId)}`;
+      if (aliases.has(key)) throw new Error("Duplicate task identifier.");
+      aliases.set(key, id);
+    }
+    return { ...task, id };
+  }).map(task => ({
+    ...task,
+    depends_on: Array.isArray(task.depends_on)
+      ? task.depends_on.map(dependency => aliases.get(`${typeof dependency}:${String(dependency)}`) || dependency)
+      : task.depends_on
+  }));
 
   const tasks = new Map();
   for (const task of normalizedTasks) {
