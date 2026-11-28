@@ -1,6 +1,6 @@
 # ZERO AGENT v0.3 — Autonomous Core
 
-A small Cloudflare Worker that combines model-based intent selection with deterministic arithmetic and date/time tools.
+A Cloudflare Worker with a bounded AI task planner, dependency-aware execution waves, limited retries, and a small built-in tool registry.
 
 ## Files
 
