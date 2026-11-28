@@ -6,6 +6,7 @@ import { executePlan } from "../agent-core.js";
 import { createWikipediaResearchTool } from "../research-tool.js";
 import { createMemoryStore } from "../memory-store.js";
 import { createScholarlyResearchTool } from "../scholarly-research-tool.js";
+import { handleTelegramWebhook } from "../telegram.js";
 
 const API_KEY = "test-secret";
 
@@ -37,7 +38,7 @@ async function post(message, env = makeEnv()) {
 test("root returns service information", async () => {
   const response = await worker.fetch(makeRequest("/"), makeEnv());
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).version, "0.8.0");
+  assert.equal((await response.json()).version, "0.9.0");
 });
 
 test("health is a liveness check", async () => {
@@ -179,7 +180,7 @@ test("autonomous planner executes independent tasks in parallel waves and synthe
   const response = await post("Calculate two expressions and summarize them.", env);
   assert.equal(response.status, 200);
   const payload = await response.json();
-  assert.equal(payload.version, "0.8.0");
+  assert.equal(payload.version, "0.9.0");
   assert.equal(payload.action, "autonomous");
   assert.equal(payload.result, "The results are 5 and 20.");
   assert.equal(payload.task_results.sum, 5);
@@ -388,4 +389,32 @@ test("v0.8 execution enforces a per-task timeout", async () => {
   const result = await executePlan({ tasks: [{ id: "slow", tool: "slow", input: "", depends_on: [] }] }, registry, { taskTimeoutMs: 100, planTimeoutMs: 1000 });
   assert.equal(result.action, "failed");
   assert.match(result.error, /time limit exceeded/);
+});
+
+test("Telegram webhook requires the configured secret and chat allowlist", async () => {
+  const env = { TELEGRAM_BOT_TOKEN: "123456:abcdefghijklmnopqrstuvwxyzABCDE", TELEGRAM_WEBHOOK_SECRET: "hook-secret", TELEGRAM_ALLOWED_CHAT_IDS: "12345", AGENT_RATE_LIMITER: { limit: async () => ({ success: true }) } };
+  const request = new Request("https://zero-agent.test/api/telegram/webhook", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": "wrong" }, body: JSON.stringify({ message: { chat: { id: 12345 }, text: "hello" } }) });
+  const response = await handleTelegramWebhook(request, env, { runAgent: async () => ({ result: "hi" }) });
+  assert.equal(response.status, 401);
+});
+
+test("Telegram webhook processes only allowlisted chats and replies through the fixed API host", async () => {
+  let sent;
+  const env = { TELEGRAM_BOT_TOKEN: "123456:abcdefghijklmnopqrstuvwxyzABCDE", TELEGRAM_WEBHOOK_SECRET: "hook-secret", TELEGRAM_ALLOWED_CHAT_IDS: "12345", AGENT_RATE_LIMITER: { limit: async () => ({ success: true }) } };
+  const request = new Request("https://zero-agent.test/api/telegram/webhook", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": "hook-secret" }, body: JSON.stringify({ message: { chat: { id: 12345 }, text: "hello agent" } }) });
+  const response = await handleTelegramWebhook(request, env, {
+    runAgent: async text => ({ action: "autonomous", result: "Hello from ZERO AGENT: " + text }),
+    fetchImpl: async (url, options) => { sent = { url, options, body: JSON.parse(options.body) }; return new Response(JSON.stringify({ ok: true }), { status: 200 }); }
+  });
+  assert.equal(response.status, 200);
+  assert.equal(new URL(sent.url).hostname, "api.telegram.org");
+  assert.equal(sent.body.chat_id, 12345);
+  assert.match(sent.body.text, /Hello from ZERO AGENT/);
+});
+
+test("Telegram webhook rejects non-allowlisted chat IDs", async () => {
+  const env = { TELEGRAM_BOT_TOKEN: "123456:abcdefghijklmnopqrstuvwxyzABCDE", TELEGRAM_WEBHOOK_SECRET: "hook-secret", TELEGRAM_ALLOWED_CHAT_IDS: "99999", AGENT_RATE_LIMITER: { limit: async () => ({ success: true }) } };
+  const request = new Request("https://zero-agent.test/api/telegram/webhook", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": "hook-secret" }, body: JSON.stringify({ message: { chat: { id: 12345 }, text: "hello" } }) });
+  const response = await handleTelegramWebhook(request, env, { runAgent: async () => ({ result: "should not run" }) });
+  assert.equal(response.status, 403);
 });
