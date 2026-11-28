@@ -1,4 +1,6 @@
-# ZERO AGENT v1.0.0 — Autonomous Agent Foundation
+# ZERO AGENT v2.0.0 — Release Candidate
+
+The v2.0.0 candidate is under final release validation on `experiment/phase-1-usability`. See `docs/release-readiness.md` for verification status and deployment gates.
 
 A Cloudflare Worker with a bounded AI task planner, dependency-aware execution waves, limited retries, and a small built-in tool registry.
 
