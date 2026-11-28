@@ -73,7 +73,7 @@ export function createMemoryStore(db) {
         result: parseJson(row.result_json), created_at: row.created_at,
         updated_at: row.updated_at, lease_until: row.lease_until,
         attempt_count: Number(row.attempt_count || 0), max_attempts: Number(row.max_attempts || 3),
-        last_error: row.last_error || null, completed_at: row.completed_at || null
+        last_error: row.last_error || null, completed_at: row.completed_at || null, checkpoint: parseJson(row.checkpoint_json)
       } : null;
     },
     async listJobs(limit = 20) {
