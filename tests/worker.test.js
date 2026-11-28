@@ -884,6 +884,15 @@ test("job claims are fenced, retry-limited, and stale workers cannot finish recl
   assert.equal(await store.finishJob("job-1", first.claim_token, "completed", { result: "old worker" }), false);
   assert.equal(await store.finishJob("job-1", reclaimed.claim_token, "completed", { result: "correct worker" }), true);
   assert.equal((await store.getJob("job-1")).status, "completed");
+
+  await store.createJob({ id: "job-retry", goal: "retry exhaustion", createdAt: 200 });
+  const attempt1 = await store.claimNextJob(200, 60_000);
+  const attempt2 = await store.claimNextJob(attempt1.lease_until + 1, 60_000);
+  const attempt3 = await store.claimNextJob(attempt2.lease_until + 1, 60_000);
+  assert.equal(attempt3.attempt_count, 3);
+  assert.equal(await store.claimNextJob(attempt3.lease_until + 1, 60_000), null);
+  assert.equal(await store.failExhaustedJobs(attempt3.lease_until + 1), 1);
+  assert.equal((await store.getJob("job-retry")).status, "failed");
 });
 
 
