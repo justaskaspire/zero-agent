@@ -234,6 +234,7 @@ Implemented on the experiment branch:
 - First-party workspace panels for chat, history, approvals, goals, and background jobs.
 - Durable background jobs with scheduled processing, claim-token fencing, bounded interrupted-job retries, task-wave checkpoints, and resume from saved checkpoints.
 - Approval records linked to queued jobs, including follow-on approval handling.
+- An approval-gated `save_note` tool: persistent notes are written only after the user explicitly approves the pending action.
 
 See:
 - [v2.0 architecture](docs/v2.0-architecture.md)
@@ -248,5 +249,5 @@ See:
 - The scheduler is configured for one-minute polling and processes at most one job per invocation.
 - Running jobs cannot currently be cancelled through the API, and no automatic retention policy is implemented.
 - Automated CI uses mocked AI and D1 bindings. Passing CI does not prove live Cloudflare Cron, D1, Workers AI, or production migration behavior.
-- The current default tool registry contains no `approval_required` tool, so the approval workflow infrastructure has no active default-tool path until a trusted protected tool is added.
+- The approval-gated note action is tested with a mocked D1 store; live D1 persistence and the complete browser approve/reject/resume flow remain unverified.
 - No production D1 migration or v2.0 deployment is included in this development milestone.
