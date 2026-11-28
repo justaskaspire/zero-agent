@@ -43,7 +43,7 @@ export async function executePlan(plan, registry, {
   const approvedSet = new Set(approvedTaskIds);
   if ([...completedSet, ...approvedSet].some(id => typeof id !== "string" || !tasks.has(id))) throw new Error("Resume state references an unknown task.");
   for (const id of completedSet) tasks.get(id).status = "completed";
-  const results = { ...initialResults };
+  const results = Object.assign(Object.create(null), initialResults);
   let completed = completedSet.size;
   let executionRounds = 0;
   const deadline = Date.now() + planTimeoutMs;
