@@ -47,6 +47,47 @@ export function createMemoryStore(db) {
     },
     async clearMemories() {
       await db.prepare("DELETE FROM agent_memories").run();
+    },
+    async createApproval({ id, taskId, tool, goal, pendingExecution, createdAt = Date.now() }) {
+      await db.prepare(
+        "INSERT INTO agent_approvals (id, task_id, tool, goal, plan_json, task_results_json, completed_task_ids_json, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)"
+      ).bind(
+        id, taskId, tool, String(goal).slice(0, 4000),
+        safeJson(pendingExecution.plan, 16000),
+        safeJson(pendingExecution.task_results, 16000),
+        safeJson(pendingExecution.completed_task_ids, 2000),
+        createdAt, createdAt
+      ).run();
+    },
+    async getApproval(id) {
+      const row = await db.prepare(
+        "SELECT id, task_id, tool, goal, plan_json, task_results_json, completed_task_ids_json, status, created_at, updated_at FROM agent_approvals WHERE id = ? LIMIT 1"
+      ).bind(id).first();
+      if (!row) return null;
+      return {
+        id: row.id, task_id: row.task_id, tool: row.tool, goal: row.goal, status: row.status,
+        plan: parseJson(row.plan_json), task_results: parseJson(row.task_results_json),
+        completed_task_ids: parseJson(row.completed_task_ids_json),
+        created_at: row.created_at, updated_at: row.updated_at
+      };
+    },
+    async listApprovals(limit = 30) {
+      const bounded = Math.max(1, Math.min(50, Number(limit) || 30));
+      const result = await db.prepare(
+        "SELECT id, task_id, tool, goal, status, created_at, updated_at FROM agent_approvals ORDER BY created_at DESC LIMIT ?"
+      ).bind(bounded).all();
+      return result.results || [];
+    },
+    async claimApproval(id, updatedAt = Date.now()) {
+      const result = await db.prepare(
+        "UPDATE agent_approvals SET status = 'processing', updated_at = ? WHERE id = ? AND status = 'pending'"
+      ).bind(updatedAt, id).run();
+      return Number(result.meta?.changes || 0) === 1;
+    },
+    async finishApproval(id, status, updatedAt = Date.now()) {
+      if (!["approved", "rejected", "failed"].includes(status)) throw new Error("Invalid approval status.");
+      await db.prepare("UPDATE agent_approvals SET status = ?, updated_at = ? WHERE id = ? AND status = 'processing'")
+        .bind(status, updatedAt, id).run();
     }
   });
 }
