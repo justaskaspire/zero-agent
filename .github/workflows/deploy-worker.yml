@@ -37,8 +37,19 @@ jobs:
       - name: Run tests before deployment
         run: npm test
 
+      - name: Confirm current production Worker is ready
+        run: curl --fail --silent --show-error --retry 3 --retry-delay 2 https://zero-agent.justaskaspire.workers.dev/ready
+
       - name: Deploy ZERO AGENT Worker
         run: npx wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Verify deployed v2.0 health endpoint
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 https://zero-agent.justaskaspire.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.version!=="2.0.0")process.exit(1);});'
+
+      - name: Verify deployed v2.0 readiness endpoint
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 https://zero-agent.justaskaspire.workers.dev/ready | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.status!=="ready"||x.version!=="2.0.0")process.exit(1);});'
