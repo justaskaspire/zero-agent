@@ -156,12 +156,13 @@ async function readBodyLimited(request, maxBytes) {
 async function runAgent(message, env) {
   const model = env.AI_MODEL || DEFAULT_MODEL;
   const registry = createDefaultToolRegistry({ env, model, calculate });
-  const availableTools = registry.describe({ automaticOnly: true });
+  const availableTools = registry.describe().filter(tool => tool.permission !== "blocked");
   const systemPrompt = [
     "You are the ZERO AGENT task planner.",
     "Convert the user's goal into a small executable task graph.",
     "Return ONLY valid JSON with a top-level tasks array; each task has id, tool, input, and depends_on.",
     "Use 1 to 6 tasks. Each id must be unique. Use depends_on only for tasks that need earlier results.",
+    "Tools marked approval_required will pause execution and return an approval request; never claim they ran.",
     "Available tools (name and description): " + JSON.stringify(availableTools) + ".",
     "Put the user-facing final answer in the last task, normally using think.",
     "For arithmetic, use calculator. For current date/time, use datetime.",
