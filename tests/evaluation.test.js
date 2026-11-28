@@ -110,3 +110,63 @@ test("evaluation: unsupported tool plans fail safely without exposing internals"
   assert.equal("detail" in result.body, false);
   assert.equal("stack" in result.body, false);
 });
+
+
+test("evaluation: one bounded recovery replans after a failed reasoning task and reuses completed work", async () => {
+  let plannerCalls = 0;
+  let recoveryCalls = 0;
+  let thinkCalls = 0;
+  const result = await evaluate("Calculate 8 plus 9, then explain the result.", async (_model, input) => {
+    const system = input.messages[0].content;
+    if (system.includes("task planner")) {
+      plannerCalls += 1;
+      return { response: JSON.stringify({ tasks: [
+        { id: "sum", tool: "calculator", input: "8 + 9", depends_on: [] },
+        { id: "explain", tool: "think", input: "Explain the calculation result.", depends_on: ["sum"] }
+      ] }) };
+    }
+    if (system.includes("bounded recovery planner")) {
+      recoveryCalls += 1;
+      return { response: JSON.stringify({ tasks: [
+        { id: "replan_explain", tool: "think", input: "Use the completed calculation to explain the result.", depends_on: ["sum"] }
+      ] }) };
+    }
+    thinkCalls += 1;
+    return thinkCalls <= 2
+      ? { response: "" }
+      : { response: "8 + 9 equals 17. The calculator completed the sum before recovery." };
+  });
+
+  assert.equal(result.status, 200);
+  assert.equal(plannerCalls, 1);
+  assert.equal(recoveryCalls, 1);
+  assert.equal(thinkCalls, 3);
+  assert.equal(result.body.recovery_attempted, true);
+  assert.equal(result.body.recovery_succeeded, true);
+  assert.equal(result.body.replan_count, 1);
+  assert.equal(result.body.task_results.sum, 17);
+  assert.equal(result.body.execution.completed, 2);
+  assert.match(result.body.result, /8 \+ 9 equals 17/);
+});
+
+test("evaluation: recovery planner output with non-replan task IDs is rejected safely", async () => {
+  let recoveryCalls = 0;
+  const result = await evaluate("Calculate and explain.", async (_model, input) => {
+    const system = input.messages[0].content;
+    if (system.includes("task planner")) return { response: JSON.stringify({ tasks: [
+      { id: "sum", tool: "calculator", input: "2 + 2", depends_on: [] },
+      { id: "explain", tool: "think", input: "Explain.", depends_on: ["sum"] }
+    ] }) };
+    if (system.includes("bounded recovery planner")) {
+      recoveryCalls += 1;
+      return { response: JSON.stringify({ tasks: [
+        { id: "wrong_prefix", tool: "think", input: "Try again.", depends_on: ["sum"] }
+      ] }) };
+    }
+    return { response: "" };
+  });
+
+  assert.equal(result.status, 500);
+  assert.equal(recoveryCalls, 1);
+  assert.equal(result.body.failure_reason, "model_failure");
+});
