@@ -53,9 +53,9 @@ export function createMemoryStore(db) {
         "INSERT INTO agent_approvals (id, task_id, tool, goal, plan_json, task_results_json, completed_task_ids_json, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)"
       ).bind(
         id, taskId, tool, String(goal).slice(0, 4000),
-        safeJson(pendingExecution.plan, 16000),
-        safeJson(pendingExecution.task_results, 16000),
-        safeJson(pendingExecution.completed_task_ids, 2000),
+        requiredJson(pendingExecution.plan, 50000),
+        requiredJson(pendingExecution.task_results, 50000),
+        requiredJson(pendingExecution.completed_task_ids, 4000),
         createdAt, createdAt
       ).run();
     },
@@ -94,8 +94,18 @@ export function createMemoryStore(db) {
 
 function safeJson(value, maxLength) {
   if (value === undefined) return null;
-  try { return JSON.stringify(value).slice(0, maxLength); }
-  catch { return null; }
+  try {
+    const encoded = JSON.stringify(value);
+    if (encoded.length <= maxLength) return encoded;
+    return JSON.stringify({ truncated: true, preview: encoded.slice(0, Math.max(0, maxLength - 80)) });
+  } catch { return null; }
+}
+function requiredJson(value, maxLength) {
+  let encoded;
+  try { encoded = JSON.stringify(value); }
+  catch { throw new Error("Approval data could not be serialized."); }
+  if (typeof encoded !== "string" || encoded.length > maxLength) throw new Error("Approval data exceeded the persistence limit.");
+  return encoded;
 }
 function parseJson(value) {
   if (typeof value !== "string") return null;
