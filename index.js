@@ -383,7 +383,10 @@ async function processNextJob(env) {
       !env.AI || typeof env.AI.run !== "function") return;
   const store = createMemoryStore(env.AGENT_DB);
   let job;
-  try { job = await store.claimNextJob(Date.now(), 180_000); }
+  try {
+    await store.failExhaustedJobs(Date.now());
+    job = await store.claimNextJob(Date.now(), 180_000);
+  }
   catch (error) {
     console.error("ZERO AGENT could not claim a background job:", error);
     return;
@@ -393,7 +396,7 @@ async function processNextJob(env) {
     const result = await runAgent(job.goal, env);
     const status = result.action === "failed" ? "failed"
       : result.action === "approval_required" ? "awaiting_approval" : "completed";
-    const saved = await store.finishJob(job.id, status, {
+    const saved = await store.finishJob(job.id, job.claim_token, status, {
       action: result.action,
       result: result.result ?? null,
       error: result.error ?? null,
@@ -407,7 +410,7 @@ async function processNextJob(env) {
   } catch (error) {
     console.error("ZERO AGENT background job failed:", error);
     try {
-      await store.finishJob(job.id, "failed", { action: "failed", error: "Background execution failed." });
+      await store.finishJob(job.id, job.claim_token, "failed", { action: "failed", error: "Background execution failed." });
     } catch (saveError) {
       console.error("ZERO AGENT could not persist background job failure:", saveError);
     }
