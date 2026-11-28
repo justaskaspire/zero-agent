@@ -823,8 +823,26 @@ test("job claims are fenced, retry-limited, and stale workers cannot finish recl
           if (sql.includes("INSERT INTO agent_jobs")) {
             const [id, goal, created_at, updated_at] = v;
             rows.set(id, { id, goal, status: "pending", result_json: null, created_at, updated_at,
-              lease_until: 0, attempt_count: 0, max_attempts: 3, claim_token: null, last_error: null, completed_at: null });
+              lease_until: 0, attempt_count: 0, max_attempts: 3, claim_token: null, last_error: null, completed_at: null, checkpoint_json: null });
             return { meta: { changes: 1 } };
+          }
+          if (sql.includes("SET checkpoint_json = ?")) {
+            const [checkpoint_json, updated_at, id, token] = v;
+            const row = rows.get(id);
+            if (!row || row.status !== "running" || row.claim_token !== token) return { meta: { changes: 0 } };
+            Object.assign(row, { checkpoint_json, updated_at });
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes("SET status = 'failed'") && sql.includes("attempt_count >= max_attempts")) {
+            const [result_json, last_error, updated_at, completed_at, now] = v;
+            let changes = 0;
+            for (const row of rows.values()) {
+              if (row.status === "running" && row.lease_until < now && row.attempt_count >= row.max_attempts) {
+                Object.assign(row, { status: "failed", result_json, last_error, updated_at, completed_at, lease_until: 0 });
+                changes += 1;
+              }
+            }
+            return { meta: { changes } };
           }
           if (sql.includes("SET status = 'running'")) {
             const [updated_at, lease_until, claim_token, id, now] = v;
@@ -851,6 +869,11 @@ test("job claims are fenced, retry-limited, and stale workers cannot finish recl
   const first = await store.claimNextJob(100, 60_000);
   assert.equal(first.attempt_count, 1);
   assert.ok(first.claim_token);
+  assert.equal(await store.saveJobCheckpoint("job-1", first.claim_token, {
+    plan: [{ id: "step", tool: "think", input: "test", depends_on: [] }],
+    task_results: {}, completed_task_ids: []
+  }), true);
+  assert.equal((await store.getJob("job-1")).checkpoint.plan[0].id, "step");
   assert.equal(await store.finishJob("job-1", "stale-token", "completed", { result: "stale" }), false);
 
   const reclaimed = await store.claimNextJob(first.lease_until + 1, 60_000);
