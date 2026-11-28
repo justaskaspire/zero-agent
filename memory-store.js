@@ -130,30 +130,39 @@ export function createMemoryStore(db) {
       ).bind(status, safeJson(result, 50000), errorMessage, updatedAt, updatedAt, id, claimToken).run();
       return Number(saved.meta?.changes || 0) === 1;
     },
+    async resolveAwaitingJob(id, status, result, updatedAt = Date.now()) {
+      if (!["awaiting_approval", "completed", "failed"].includes(status)) throw new Error("Invalid resolved job status.");
+      const lastError = status === "failed" ? String(result?.error || "Job failed.").slice(0, 1000) : null;
+      const completedAt = status === "awaiting_approval" ? null : updatedAt;
+      const saved = await db.prepare(
+        "UPDATE agent_jobs SET status = ?, result_json = ?, last_error = ?, updated_at = ?, completed_at = ?, lease_until = 0, claim_token = NULL WHERE id = ? AND status = 'awaiting_approval'"
+      ).bind(status, safeJson(result, 50000), lastError, updatedAt, completedAt, id).run();
+      return Number(saved.meta?.changes || 0) === 1;
+    },
     async cancelJob(id, updatedAt = Date.now()) {
       const cancelled = await db.prepare(
         "UPDATE agent_jobs SET status = 'cancelled', updated_at = ?, lease_until = 0 WHERE id = ? AND status = 'pending'"
       ).bind(updatedAt, id).run();
       return Number(cancelled.meta?.changes || 0) === 1;
     },
-    async createApproval({ id, taskId, tool, goal, pendingExecution, createdAt = Date.now() }) {
+    async createApproval({ id, taskId, tool, goal, pendingExecution, jobId = null, createdAt = Date.now() }) {
       await db.prepare(
-        "INSERT INTO agent_approvals (id, task_id, tool, goal, plan_json, task_results_json, completed_task_ids_json, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)"
+        "INSERT INTO agent_approvals (id, task_id, tool, goal, plan_json, task_results_json, completed_task_ids_json, status, created_at, updated_at, job_id) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)"
       ).bind(
         id, taskId, tool, String(goal).slice(0, 4000),
         requiredJson(pendingExecution.plan, 50000),
         requiredJson(pendingExecution.task_results, 50000),
         requiredJson(pendingExecution.completed_task_ids, 4000),
-        createdAt, createdAt
+        createdAt, createdAt, jobId
       ).run();
     },
     async getApproval(id) {
       const row = await db.prepare(
-        "SELECT id, task_id, tool, goal, plan_json, task_results_json, completed_task_ids_json, status, created_at, updated_at FROM agent_approvals WHERE id = ? LIMIT 1"
+        "SELECT id, task_id, tool, goal, plan_json, task_results_json, completed_task_ids_json, status, created_at, updated_at, job_id FROM agent_approvals WHERE id = ? LIMIT 1"
       ).bind(id).first();
       if (!row) return null;
       return {
-        id: row.id, task_id: row.task_id, tool: row.tool, goal: row.goal, status: row.status,
+        id: row.id, task_id: row.task_id, tool: row.tool, goal: row.goal, status: row.status, job_id: row.job_id || null,
         plan: parseJson(row.plan_json), task_results: parseJson(row.task_results_json),
         completed_task_ids: parseJson(row.completed_task_ids_json),
         created_at: row.created_at, updated_at: row.updated_at
@@ -162,7 +171,7 @@ export function createMemoryStore(db) {
     async listApprovals(limit = 30) {
       const bounded = Math.max(1, Math.min(50, Number(limit) || 30));
       const result = await db.prepare(
-        "SELECT id, task_id, tool, goal, status, created_at, updated_at FROM agent_approvals ORDER BY created_at DESC LIMIT ?"
+        "SELECT id, task_id, tool, goal, status, created_at, updated_at, job_id FROM agent_approvals ORDER BY created_at DESC LIMIT ?"
       ).bind(bounded).all();
       return result.results || [];
     },
