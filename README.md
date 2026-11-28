@@ -1,6 +1,6 @@
 # ZERO AGENT v2.0.0 — Release Candidate
 
-The v2.0.0 candidate is under final release validation on `experiment/phase-1-usability`. See `docs/release-readiness.md` for verification status and deployment gates.
+The v2.0.0 release candidate is on `experiment/phase-1-usability`. The four production D1 migrations have been applied and verified; the Worker deployment is being prepared with automated preflight and post-deployment smoke checks. See `docs/release-readiness.md` for the exact release status.
 
 A Cloudflare Worker with a bounded AI task planner, dependency-aware execution waves, limited retries, and a small built-in tool registry.
 
@@ -223,7 +223,7 @@ The v1.0 branch adds a persistent, explicit approval lifecycle for tools registe
 
 ## ZERO AGENT v2.0 development track
 
-The v2.0 implementation milestone is complete on `experiment/phase-1-usability`. It is not yet a production release. The deployed Worker and `main` remain unchanged unless separately approved.
+The v2.0 implementation milestone is complete on `experiment/phase-1-usability`. Package and Worker API version metadata are `2.0.0`. The four approved migrations have been applied successfully to the production D1 database. Worker deployment is a separate gated step; `main` remains unchanged.
 
 Implemented on the experiment branch:
 - Bounded dependency-aware planning and execution using a fixed trusted tool registry.
@@ -252,4 +252,4 @@ See:
 - Running jobs cannot currently be cancelled through the API, and no automatic retention policy is implemented.
 - Automated CI uses mocked AI and D1 bindings. Passing CI does not prove live Cloudflare Cron, D1, Workers AI, or production migration behavior.
 - The approval-gated note action is tested with a mocked D1 store; live D1 persistence and the complete browser approve/reject/resume flow remain unverified.
-- No production D1 migration or v2.0 deployment is included in this development milestone.
+- Production D1 migration is complete and schema verification passed. The v2.0 Worker deployment remains pending the gated deployment workflow and its post-deployment smoke checks.
