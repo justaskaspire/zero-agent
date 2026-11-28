@@ -71,6 +71,46 @@ function resultText(data) {
   if (Array.isArray(data.plan) && data.plan.length) pieces.push("Plan:\n" + data.plan.map(t => `• ${t.id}: ${t.tool} — ${t.status}`).join("\n"));
   return pieces.join("\n\n") || "The agent returned a response without a displayable result.";
 }
+
+function renderEvidence(article, records) {
+  if (!Array.isArray(records) || !records.length) return;
+  const panel = document.createElement("details");
+  panel.className = "evidence-panel";
+  const summary = document.createElement("summary");
+  summary.textContent = `Research sources (${records.length})`;
+  panel.append(summary);
+  for (const record of records.slice(0, 12)) {
+    if (!record || typeof record.title !== "string" || typeof record.source_id !== "string") continue;
+    const item = document.createElement("div");
+    item.className = "evidence-item";
+    const title = document.createElement("b");
+    title.textContent = record.title;
+    const meta = document.createElement("small");
+    meta.textContent = [record.source_id, record.provider, record.year].filter(Boolean).join(" · ");
+    item.append(title, meta);
+    if (typeof record.excerpt === "string" && record.excerpt) {
+      const excerpt = document.createElement("p");
+      excerpt.textContent = record.excerpt;
+      item.append(excerpt);
+    }
+    if (typeof record.url === "string") {
+      try {
+        const url = new URL(record.url);
+        if (url.protocol === "https:") {
+          const link = document.createElement("a");
+          link.href = url.href;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = "Open source ↗";
+          item.append(link);
+        }
+      } catch {}
+    }
+    panel.append(item);
+  }
+  article.querySelector(".message-content").append(panel);
+}
+
 async function sendMessage(text) {
   if (!text.trim() || busy) return;
   if (!apiKey) return showAuth();
@@ -81,6 +121,7 @@ async function sendMessage(text) {
   try {
     const data = await api("/api/agent", { method: "POST", body: JSON.stringify({ message: text.trim() }) });
     pending.querySelector(".message-body").textContent = resultText(data);
+    renderEvidence(pending, data.evidence_ledger);
     pending.querySelector(".message-meta").textContent = data.approval_id ? `Approval ID: ${data.approval_id}` : data.execution ? `Completed ${data.execution.completed} of ${data.execution.total} tasks` : "Task finished";
     if (data.action === "approval_required") showToast("This task is waiting for your approval.");
   } catch (error) {
