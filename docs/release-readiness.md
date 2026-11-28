@@ -50,7 +50,9 @@ The migration workflow was corrected to check out the selected dispatch branch a
 
 - Reviewed approval creation, single-claim processing, rejection, resume, and background-job status synchronization.
 - Migration `0004` is required because approval inserts now include `job_id`.
-- **Release limitation:** the current default tool registry registers only automatic tools. No default tool currently exercises the `approval_required` path. The approval infrastructure is present, but an end-to-end protected action cannot currently be triggered through the default registry.
+- Added a default `save_note` tool with `approval_required` permission. It accepts only a JSON object containing a note body, validates the body length, and writes to D1 only when the execution resumes with the user's approval.
+- Added an automated test verifying the tool pauses without writing, then persists only when invoked with explicit approval.
+- **Still unverified:** full API/browser approve, reject, and resume flow against live D1; CI mocks the database and AI.
 
 ### User interface
 
@@ -68,7 +70,8 @@ The migration workflow was corrected to check out the selected dispatch branch a
 | Live D1 CRUD and job lifecycle | NOT VERIFIED | Controlled test against the intended D1 database |
 | Live Cron scheduling and lease recovery | NOT VERIFIED | Observe a queued job execute and recover after an interrupted lease |
 | Live Workers AI execution | NOT VERIFIED | Controlled request using the configured model |
-| Approval end-to-end path | BLOCKED / NOT EXERCISED | Add a trusted protected tool and test approve/reject/resume |
+| Approval-gated tool | PARTIAL PASS | Mocked test confirms no write before approval and write after approval |
+| Live approval API/browser flow | NOT VERIFIED | Exercise approve, reject, and resume against a test D1 database |
 | Browser/mobile smoke test | NOT VERIFIED | Test the actual deployed candidate in a browser |
 | Retention and operational monitoring | OPEN | Decide retention policy and operational alerting |
 | Version metadata / release tag | DEFERRED | Set consistent v2.0.0 version metadata at release-candidate cut |
