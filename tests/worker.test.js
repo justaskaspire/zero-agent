@@ -4,6 +4,7 @@ import worker from "../index.js";
 import { createToolRegistry } from "../tool-registry.js";
 import { createWikipediaResearchTool } from "../research-tool.js";
 import { createMemoryStore } from "../memory-store.js";
+import { createScholarlyResearchTool } from "../scholarly-research-tool.js";
 
 const API_KEY = "test-secret";
 
@@ -35,7 +36,7 @@ async function post(message, env = makeEnv()) {
 test("root returns service information", async () => {
   const response = await worker.fetch(makeRequest("/"), makeEnv());
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).version, "0.6.0");
+  assert.equal((await response.json()).version, "0.7.0");
 });
 
 test("health is a liveness check", async () => {
@@ -177,7 +178,7 @@ test("autonomous planner executes independent tasks in parallel waves and synthe
   const response = await post("Calculate two expressions and summarize them.", env);
   assert.equal(response.status, 200);
   const payload = await response.json();
-  assert.equal(payload.version, "0.6.0");
+  assert.equal(payload.version, "0.7.0");
   assert.equal(payload.action, "autonomous");
   assert.equal(payload.result, "The results are 5 and 20.");
   assert.equal(payload.task_results.sum, 5);
@@ -331,4 +332,37 @@ test("D1 memory store bounds list limits and exposes history", async () => {
   await store.listRuns(999);
   assert.equal(seen[0].limit, 50);
   assert.match(seen[0].sql, /FROM agent_runs/);
+});
+
+
+test("scholarly research searches fixed Crossref and Europe PMC APIs", async () => {
+  const requested = [];
+  const tool = createScholarlyResearchTool({
+    fetchImpl: async (url, options) => {
+      requested.push({ url: new URL(url), options });
+      if (new URL(url).hostname === "api.crossref.org") {
+        return new Response(JSON.stringify({ message: { items: [{
+          DOI: "10.1234/example.1", title: ["A research title"], author: [{ given: "Ada", family: "Lovelace" }],
+          published: { "date-parts": [[2024]] }, "container-title": ["Journal"]
+        }] } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ resultList: { result: [{
+        title: "Another research title", pmid: "123456", authorString: "A Researcher",
+        firstPublicationDate: "2023-01-01", abstractText: "A short abstract."
+      }] } }), { status: 200 });
+    }
+  });
+  const result = await tool("artificial intelligence");
+  assert.deepEqual(requested.map(x => x.url.hostname).sort(), ["api.crossref.org", "www.ebi.ac.uk"]);
+  assert.ok(requested.every(x => x.options.redirect === "error"));
+  assert.equal(result.sources[0].results[0].doi, "10.1234/example.1");
+  assert.equal(result.sources[1].results[0].url, "https://europepmc.org/article/MED/123456");
+  assert.match(result.scope, /not general web search/);
+});
+
+test("scholarly research rejects oversized queries and fails if all sources are unavailable", async () => {
+  const tool = createScholarlyResearchTool({ fetchImpl: async () => new Response("unavailable", { status: 503 }) });
+  await assert.rejects(() => tool("AI"), /between 3 and 160/);
+  await assert.rejects(() => tool("x".repeat(161)), /between 3 and 160/);
+  await assert.rejects(() => tool("climate change"), /All scholarly research sources/);
 });
