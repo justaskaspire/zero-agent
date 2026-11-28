@@ -207,6 +207,43 @@ test("autonomous planner executes independent tasks in parallel waves and synthe
   assert.equal(calls, 2);
 });
 
+test("autonomous planner normalizes invalid and numeric task identifiers and remaps dependencies", async () => {
+  const env = makeEnv({
+    AI: { run: async (_model, input) => {
+      if (input.messages[0].content.includes("task planner")) {
+        return { response: JSON.stringify({ tasks: [
+          { id: "First task / invalid", tool: "calculator", input: "6 * 7", depends_on: [] },
+          { id: 42, tool: "think", input: "Explain the calculation result.", depends_on: [42] }
+        ] }) };
+      }
+      return { response: "The answer is 42." };
+    } }
+  });
+  const response = await post("Calculate and explain.", env);
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.result, "The answer is 42.");
+  assert.equal(payload.task_results.task_1, 42);
+  assert.equal(payload.plan[0].id, "task_1");
+  assert.equal(payload.plan[1].id, "task_2");
+  assert.deepEqual(payload.plan[1].depends_on, ["task_2"]);
+});
+
+test("autonomous planner supplies stable identifiers when model omits them", async () => {
+  const registry = createToolRegistry();
+  registry.register({
+    name: "echo", description: "Echo input.", permission: "automatic",
+    inputSchema: { validate: value => typeof value === "string" },
+    handler: async input => input
+  });
+  const result = await executePlan({ tasks: [
+    { tool: "echo", input: "works", depends_on: [] }
+  ] }, registry);
+  assert.equal(result.action, "autonomous");
+  assert.equal(result.result, "works");
+  assert.equal(result.plan[0].id, "task_1");
+});
+
 test("autonomous planner rejects cyclic task dependencies", async () => {
   const env = makeEnv({
     AI: { run: async () => ({ response: JSON.stringify({ tasks: [
