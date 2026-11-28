@@ -12,7 +12,7 @@ export function createMemoryStore(db) {
         "INSERT INTO agent_runs (id, goal, status, result_json, plan_json, created_at) VALUES (?, ?, ?, ?, ?, ?)"
       ).bind(
         id, String(goal).slice(0, 4000), status,
-        safeJson(result, 12000), safeJson(plan, 12000), createdAt
+        safeJson(result, 50000), safeJson(plan, 12000), createdAt
       ).run();
     },
     async listRuns(limit = 20) {
