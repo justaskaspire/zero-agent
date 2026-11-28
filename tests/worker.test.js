@@ -959,6 +959,28 @@ test("background jobs API requires authentication, D1, and valid input", async (
 });
 
 
+
+test("background jobs awaiting approval are not marked completed", async () => {
+  let values;
+  let sqlText;
+  const db = {
+    prepare(sql) {
+      sqlText = sql;
+      return {
+        bind(...args) {
+          values = args;
+          return { run: async () => ({ meta: { changes: 1 } }) };
+        }
+      };
+    }
+  };
+  const store = createMemoryStore(db);
+  assert.equal(await store.finishJob("job-waiting", "claim-token", "awaiting_approval", { action: "approval_required" }, 12345), true);
+  assert.match(sqlText, /completed_at = \?/);
+  assert.equal(values[3], 12345);
+  assert.equal(values[4], null);
+});
+
 test("job claims are fenced, retry-limited, and stale workers cannot finish reclaimed jobs", async () => {
   const rows = new Map();
   const db = {
