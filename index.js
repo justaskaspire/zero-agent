@@ -97,7 +97,7 @@ export default {
         try {
           await store.saveRun({
             id: crypto.randomUUID(), goal: approval.goal,
-            status: result.action || "completed", result: result.result ?? result.error ?? null, plan: result.plan
+            status: result.action || "completed", result: historyPayload(result), plan: result.plan
           });
         } catch (historyError) { console.error("ZERO AGENT approval history persistence failed:", historyError); }
         return json({ ok: true, ...result });
@@ -299,7 +299,7 @@ export default {
         try {
           await createMemoryStore(env.AGENT_DB).saveRun({
             id: crypto.randomUUID(), goal: message, status: result.action === "failed" ? "failed" : result.action,
-            result: result.result, plan: result.plan
+            result: historyPayload(result), plan: result.plan
           });
         } catch (memoryError) {
           console.error("ZERO AGENT history persistence failed:", memoryError);
@@ -329,6 +329,19 @@ export default {
   }
 };
 
+
+
+function historyPayload(result) {
+  return {
+    answer: result?.result ?? null,
+    error: result?.error ?? null,
+    evidence_ledger: Array.isArray(result?.evidence_ledger) ? result.evidence_ledger : [],
+    citation_audit: result?.citation_audit ?? null,
+    execution: result?.execution ?? null,
+    recovery_attempted: result?.recovery_attempted ?? false,
+    recovery_succeeded: result?.recovery_succeeded ?? false
+  };
+}
 
 function validateGoal(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
