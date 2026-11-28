@@ -31,11 +31,11 @@ export function createToolRegistry() {
       .map(({ name, description, permission }) => ({ name, description, permission }));
   }
 
-  async function execute(name, input, context = {}) {
+  async function execute(name, input, context = {}, { approved = false } = {}) {
     const tool = tools.get(name);
     if (!tool) throw new Error("Unsupported tool: " + String(name));
     if (tool.permission === "blocked") throw new Error("Tool is blocked by policy.");
-    if (tool.permission === "approval_required") {
+    if (tool.permission === "approval_required" && !approved) {
       const error = new Error("Tool requires user approval before execution.");
       error.code = "APPROVAL_REQUIRED";
       error.tool = name;
