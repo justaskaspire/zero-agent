@@ -129,6 +129,23 @@ test("agent route returns a model answer", async () => {
   assert.equal((await response.json()).result, "Hello");
 });
 
+test("agent route accepts OpenAI-compatible Workers AI choices response", async () => {
+  const env = makeEnv({
+    AI: {
+      run: async () => ({
+        choices: [{
+          message: {
+            content: JSON.stringify({ action: "answer", message: "Hello from choices" })
+          }
+        }]
+      })
+    }
+  });
+  const response = await post("hello", env);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).result, "Hello from choices");
+});
+
 test("calculator action evaluates arithmetic safely", async () => {
   const env = makeEnv({ AI: { run: async () => ({ response: JSON.stringify({ action: "calculator", expression: "2 * (3 + 4)" }) }) } });
   const response = await post("calculate this", env);
