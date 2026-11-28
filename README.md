@@ -1,4 +1,4 @@
-# ZERO AGENT v0.7 — Research and Memory Agent
+# ZERO AGENT v0.8 — Reliable Research and Memory Agent
 
 A Cloudflare Worker with a bounded AI task planner, dependency-aware execution waves, limited retries, and a small built-in tool registry.
 
@@ -171,3 +171,15 @@ Added the scholarly_search tool, which queries two fixed public scholarly APIs i
 - Requests reject redirects, have an 8-second timeout, and cap response bodies at 400,000 characters.
 - If one provider is unavailable, results from the other can still be returned.
 - This is scholarly research, not general web search or unrestricted browsing. The planner must state that scope accurately.
+
+## Reliability and Execution Limits v0.8
+
+The execution engine now applies bounded execution policies:
+
+- Per-task timeout defaults to 12 seconds.
+- Per-plan deadline defaults to 45 seconds.
+- Timeout values are validated and capped.
+- Duplicate dependencies and oversized dependency lists are rejected.
+- A failed task returns structured failure information and preserves successful prerequisite results instead of converting every tool failure into an opaque server error.
+- Task history records the final action status.
+- Timeouts bound the agent's wait, but JavaScript cannot forcibly stop an already-started handler; all registered external tools must continue to enforce their own request timeouts.
