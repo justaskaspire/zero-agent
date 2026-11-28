@@ -6,8 +6,9 @@ Status: **release preparation only — not approved for production release**.
 
 - Repository: `justaskaspire/zero-agent`
 - Branch: `experiment/phase-1-usability`
-- Audited branch HEAD: `2173e1bc637342c3e90c3438e6c498ed1e6e201a`
-- Exact-HEAD GitHub Actions test run: [46152827965](https://github.com/justaskaspire/zero-agent/actions/runs/46152827965) — **success**.
+- Audited code HEAD: `2173e1bc637342c3e90c3438e6c498ed1e6e201a`
+- Exact-code-HEAD GitHub Actions test run: [46153297166](https://github.com/justaskaspire/zero-agent/actions/runs/46153297166) — **success**.
+- Release-readiness documentation update commit: `632a8e2f041a07bd428bfbf00719a49306527e4c`; CI for this docs-only commit is pending.
 - The paired production-deployment workflow run [46152827999](https://github.com/justaskaspire/zero-agent/actions/runs/46152827999) was **skipped**, as expected because the commit did not carry the deployment trigger.
 - `main` and the deployed Worker were not changed by this audit.
 
@@ -66,7 +67,7 @@ The migration workflow was corrected to check out the selected dispatch branch a
 | Gate | Status | Required evidence |
 |---|---|---|
 | Exact-HEAD automated CI | PASS | Run `46153297166` succeeded on `2173e1bc637342c3e90c3438e6c498ed1e6e201a`; includes `node --check public/app.js` and `npm test` |
-| Browser JS syntax check | PASS | `node --check public/app.js` passed in run `46152827965` |
+| Browser JS syntax check | PASS | `node --check public/app.js` passed in run `46153297166` |
 | Migration SQL review | Reviewed | Remote migration history and pending list still need inspection |
 | Live D1 CRUD and job lifecycle | NOT VERIFIED | Controlled test against the intended D1 database |
 | Live Cron scheduling and lease recovery | NOT VERIFIED | Observe a queued job execute and recover after an interrupted lease |
