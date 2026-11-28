@@ -131,8 +131,9 @@ export default {
         } catch (historyError) { console.error("ZERO AGENT approval history persistence failed:", historyError); }
         return json({ ok: true, ...result });
       } catch (error) {
-        await store.finishApproval(approvalId, "failed", claimAt);
-        if (approval.job_id) {
+        const failedClaim = await store.finishApproval(approvalId, "failed", claimAt);
+        // A stale worker must not fail the job after another worker reclaimed the approval.
+        if (approval.job_id && failedClaim) {
           await store.resolveAwaitingJob(approval.job_id, "failed", {
             action: "failed", error: "The approved background job could not be resumed."
           });
