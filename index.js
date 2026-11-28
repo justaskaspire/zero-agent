@@ -1,6 +1,7 @@
 import { executePlan } from "./agent-core.js";
 import { createDefaultToolRegistry } from "./tool-registry.js";
 import { createMemoryStore } from "./memory-store.js";
+import { handleTelegramWebhook } from "./telegram.js";
 
 /**
  * ZERO AGENT v0.5
@@ -21,12 +22,14 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders() });
     }
 
+    if (url.pathname === "/api/telegram/webhook") return handleTelegramWebhook(request, env, { runAgent });
+
     if (request.method === "GET" && url.pathname === "/") {
-      return json({ ok: true, name: "ZERO AGENT", version: "0.8.0", status: "online", endpoint: "POST /api/agent" });
+      return json({ ok: true, name: "ZERO AGENT", version: "0.9.0", status: "online", endpoint: "POST /api/agent" });
     }
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ ok: true, status: "alive", version: "0.8.0" });
+      return json({ ok: true, status: "alive", version: "0.9.0" });
     }
 
     if (request.method === "GET" && url.pathname === "/ready") {
@@ -36,7 +39,7 @@ export default {
       if (!env.AGENT_RATE_LIMITER || typeof env.AGENT_RATE_LIMITER.limit !== "function") missing.push("AGENT_RATE_LIMITER binding");
       return missing.length
         ? json({ ok: false, status: "not_ready", missing }, 503)
-        : json({ ok: true, status: "ready", version: "0.8.0" });
+        : json({ ok: true, status: "ready", version: "0.9.0" });
     }
 
     if (url.pathname === "/api/memory") {
@@ -167,7 +170,7 @@ export default {
           console.error("ZERO AGENT history persistence failed:", memoryError);
         }
       }
-      return json({ ok: true, agent: "ZERO AGENT", version: "0.8.0", ...result });
+      return json({ ok: true, agent: "ZERO AGENT", version: "0.9.0", ...result });
     } catch (error) {
       console.error("ZERO AGENT error:", error);
       return json({ ok: false, error: "The agent could not complete the request." }, 500);
