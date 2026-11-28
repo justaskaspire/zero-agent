@@ -125,9 +125,10 @@ export function createMemoryStore(db) {
       if (!["completed", "failed", "awaiting_approval"].includes(status)) throw new Error("Invalid job status.");
       if (typeof claimToken !== "string" || !claimToken) throw new Error("A valid job claim token is required.");
       const errorMessage = status === "failed" ? String(result?.error || "Job failed.").slice(0, 1000) : null;
+      const completedAt = status === "awaiting_approval" ? null : updatedAt;
       const saved = await db.prepare(
         "UPDATE agent_jobs SET status = ?, result_json = ?, last_error = ?, updated_at = ?, completed_at = ?, lease_until = 0, claim_token = NULL WHERE id = ? AND status = 'running' AND claim_token = ?"
-      ).bind(status, safeJson(result, 50000), errorMessage, updatedAt, updatedAt, id, claimToken).run();
+      ).bind(status, safeJson(result, 50000), errorMessage, updatedAt, completedAt, id, claimToken).run();
       return Number(saved.meta?.changes || 0) === 1;
     },
     async resolveAwaitingJob(id, status, result, updatedAt = Date.now()) {
