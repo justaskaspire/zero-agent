@@ -6,7 +6,7 @@ import { createMemoryStore } from "./memory-store.js";
 import { handleTelegramWebhook } from "./telegram.js";
 
 /**
- * ZERO AGENT v1.0.0
+ * ZERO AGENT v2.0.0
  * Cloudflare Worker: AI reasoning with a small set of deterministic tools.
  * Required bindings/secrets: AI, AGENT_API_KEY, AGENT_RATE_LIMITER.
  * Optional variable: AI_MODEL.
@@ -37,11 +37,11 @@ export default {
     }
 
     if (request.method === "GET" && url.pathname === "/") {
-      return json({ ok: true, name: "ZERO AGENT", version: "1.0.0", status: "online", endpoint: "POST /api/agent" });
+      return json({ ok: true, name: "ZERO AGENT", version: "2.0.0", status: "online", endpoint: "POST /api/agent" });
     }
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ ok: true, status: "alive", version: "1.0.0" });
+      return json({ ok: true, status: "alive", version: "2.0.0" });
     }
 
     if (request.method === "GET" && url.pathname === "/ready") {
@@ -51,7 +51,7 @@ export default {
       if (!env.AGENT_RATE_LIMITER || typeof env.AGENT_RATE_LIMITER.limit !== "function") missing.push("AGENT_RATE_LIMITER binding");
       return missing.length
         ? json({ ok: false, status: "not_ready", missing }, 503)
-        : json({ ok: true, status: "ready", version: "1.0.0" });
+        : json({ ok: true, status: "ready", version: "2.0.0" });
     }
 
     if (url.pathname === "/api/approvals" || url.pathname.startsWith("/api/approvals/")) {
@@ -383,7 +383,7 @@ export default {
           console.error("ZERO AGENT history persistence failed:", memoryError);
         }
       }
-      return json({ ok: true, agent: "ZERO AGENT", version: "1.0.0", ...result });
+      return json({ ok: true, agent: "ZERO AGENT", version: "2.0.0", ...result });
     } catch (error) {
       const errorName = error instanceof Error ? error.name : "UnknownError";
       const errorMessage = error instanceof Error ? error.message : String(error);
