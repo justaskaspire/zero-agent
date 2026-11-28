@@ -488,3 +488,29 @@ test("D1 approval store writes, reads, and atomically claims pending approvals",
   assert.match(statements[0].sql, /INSERT INTO agent_approvals/);
   assert.match(statements[1].sql, /status = 'processing'/);
 });
+
+test("v1.0 approvals API is authenticated and requires D1 persistence", async () => {
+  const unauthenticated = await worker.fetch(makeRequest("/api/approvals"), makeEnv());
+  assert.equal(unauthenticated.status, 401);
+  const authenticated = await worker.fetch(makeRequest("/api/approvals", {
+    headers: { Authorization: "Bearer " + API_KEY }
+  }), makeEnv());
+  assert.equal(authenticated.status, 503);
+});
+
+test("v1.0 history endpoint is authenticated and requires D1 persistence", async () => {
+  const unauthenticated = await worker.fetch(makeRequest("/api/history"), makeEnv());
+  assert.equal(unauthenticated.status, 401);
+  const authenticated = await worker.fetch(makeRequest("/api/history", {
+    headers: { Authorization: "Bearer " + API_KEY }
+  }), makeEnv());
+  assert.equal(authenticated.status, 503);
+});
+
+test("v1.0 task results safely support special object property names", async () => {
+  const registry = { has: () => true, describe: () => [{ name: "__proto__", permission: "automatic" }], execute: async () => "safe" };
+  const result = await executePlan({ tasks: [{ id: "__proto__", tool: "__proto__", input: "", depends_on: [] }] }, registry);
+  assert.equal(result.result, "safe");
+  assert.equal(Object.hasOwn(result.task_results, "__proto__"), true);
+  assert.equal(Object.getPrototypeOf(result.task_results), null);
+});
