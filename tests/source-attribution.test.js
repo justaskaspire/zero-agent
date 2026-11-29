@@ -46,8 +46,10 @@ test("source attribution rejects discovery-only and excerptless citation IDs", (
   );
   assert.deepEqual(output.citation_audit.invalid_ids, ["ev_discovery1", "ev_titleonly1"]);
   assert.deepEqual(output.citation_audit.valid_ids, ["ev_abc123"]);
-  assert.doesNotMatch(output.result, /\[ev_discovery1\]|\[ev_titleonly1\]/);
+  const answerText = output.result.split("Research records consulted:")[0];
+  assert.doesNotMatch(answerText, /\[ev_discovery1\]|\[ev_titleonly1\]/);
   assert.match(output.result, /discovery only — not verified/);
+  assert.match(output.result, /metadata only — no excerpt/);
 });
 
 test("source attribution reports available records when answer has no citations", () => {
