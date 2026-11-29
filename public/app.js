@@ -147,6 +147,7 @@ function switchPanel(panel) {
   }
   $("topTitle").firstChild.textContent = panel[0].toUpperCase() + panel.slice(1) + " ";
   $("sidebar").classList.remove("open");
+  $("mobileMenu").setAttribute("aria-expanded", "false");
   if (panel === "history") loadHistory();
   if (panel === "research") loadResearch();
   if (panel === "browser") loadBrowser();
@@ -412,7 +413,19 @@ $("goalForm").addEventListener("submit", async event => {
 });
 $("logoutButton").addEventListener("click", () => { sessionStorage.removeItem(API_KEY_SLOT); apiKey = ""; setConnected(false); showAuth(); });
 $("accountButton").addEventListener("click", () => apiKey ? showToast("Your API key is stored only for this browser tab.") : showAuth());
-$("mobileMenu").addEventListener("click", () => $("sidebar").classList.toggle("open"));
+$("mobileMenu").setAttribute("aria-expanded", "false");
+$("mobileMenu").addEventListener("click", () => {
+  const open = !$("sidebar").classList.contains("open");
+  $("sidebar").classList.toggle("open", open);
+  $("mobileMenu").setAttribute("aria-expanded", String(open));
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && $("sidebar").classList.contains("open")) {
+    $("sidebar").classList.remove("open");
+    $("mobileMenu").setAttribute("aria-expanded", "false");
+    $("mobileMenu").focus();
+  }
+});
 
 setConnected(Boolean(apiKey));
 if (apiKey) {
