@@ -52,8 +52,8 @@ User-uploaded PDF, DOCX, XLSX, PPTX parsing and scanned-document OCR are not req
 - [ ] Only user-approved memory is stored.
 - [ ] Retrieval is relevant to the current task and memory content is never treated as instructions.
 - [ ] D1 history, jobs, approvals and checkpoints survive Worker restarts.
-- [ ] Retry/claim behavior is idempotent where possible; external side effects are never described as exactly-once without proof.
-- [ ] Pending-job cancellation, running-job limitations and retention behavior are documented and tested.
+- [ ] Retry/claim behavior is idempotent where possible; external side effects are never described as exactly-once without proof. Approval recovery currently has a duplicate-note risk if a stale processing lease is reclaimed after the note write; make the note write idempotent on approval ID and test it.
+- [ ] Pending-job cancellation, running-job limitations and retention behavior are documented and tested. Current store cancellation only affects pending jobs; running-job cancellation is not implemented, and no retention/cleanup policy is implemented.
 - [ ] Workflows are adopted only if they improve reliability within the user's cost constraints.
 
 ## 7. Android-only workspace
@@ -82,3 +82,9 @@ User-uploaded PDF, DOCX, XLSX, PPTX parsing and scanned-document OCR are not req
 ## Current release status
 
 **NOT READY.** Verified live in preview: Browser Run navigation/click/scroll/extraction, screenshot-based Workers AI vision, UI asset loading, and API authentication. Full CI and Wrangler preview-config validation pass. Still open: chart/diagram visual fixtures, DNS-rebinding/private-address adversarial tests, production D1/Cron and durable-job checks, Android-only workspace acceptance, broader multi-site evidence/citation tests, and the full complex-task end-to-end acceptance run. No production deployment has occurred.
+
+
+### Latest exact-head CI evidence — 2026-11-29
+
+- [x] GitHub Actions run [46255111993](https://github.com/justaskaspire/zero-agent/actions/runs/46255111993) passed on exact head `4142640f4228f75e2e9a3ac27e8e081bc748be4c`, including the full Node test suite, browser-app syntax validation, and isolated-preview Wrangler configuration validation.
+- [ ] Live D1/Cron interruption-and-resume, approval idempotency, running-job cancellation, and retention/cleanup remain unverified or unimplemented.
