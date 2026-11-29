@@ -870,7 +870,7 @@ function calculate(source) {
 
 function corsHeaders() {
   return {
-    "Access-Control-Allow-Origin": "*",
+    // Same-origin requests need no CORS grant. Cross-origin access is denied by default.
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization"
   };
