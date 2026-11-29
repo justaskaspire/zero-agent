@@ -280,3 +280,13 @@ Last updated: 2026-11-29
 - Final cited-source appendices now include normalized retrieval timestamps as well, with a regression test; the candidate preview has been re-triggered after this last change.
 
 - The Android menu's accessible label now switches between Open menu and Close menu; the UI contract test covers the expanded state, label, and Escape-key close behavior.
+
+
+### Evidence diversity and contradiction review — 2026-11-29
+
+- Evidence review now receives a deterministic source-diversity summary: original-page record count, distinct source URLs, and distinct hostnames.
+- The summary explicitly labels multiple hostnames as a heuristic only. It does not claim independent ownership, reporting, or evidence; same-site URLs and syndicated/copied reporting must not be treated as independent corroboration.
+- The model-assisted reviewer is instructed to distinguish genuinely independent evidence, avoid equating hostnames with independence, and avoid claiming multi-source corroboration when only one hostname is present.
+- The quality report exposes the source-diversity summary and its limitation.
+- Regression tests cover hostname counting, discovery-only exclusion, reviewer prompt constraints, and quality-report disclosure.
+- This is a cautious diagnostic, not automated proof of source independence. Human/authoritative ownership checks and robust contradiction handling remain release gates.
