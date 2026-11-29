@@ -90,3 +90,11 @@ Last updated: 2026-11-29
 - The preview API returned a sanitized `Invalid task input.` error when the planner attempted the browser workflow. Browser Run binding and preview deployment succeeded; the failure occurred at the tool input-validation boundary before browser navigation.
 - Tightened the planner-facing browser tool descriptions with explicit, bounded JSON input examples for `browser_task` and `browser_visual_inspect`. Tool descriptions remain within the registry's 240-character limit.
 - The next preview run will rotate the masked preview key again and retest the planner-to-browser path. The previous run is not counted as a browser acceptance pass.
+
+
+### Browser planner input normalization
+
+- The second preview run identified the exact failure: the planner emitted structured browser arguments as a nested JSON object, while the task executor accepted only string inputs.
+- Updated the executor to serialize structured objects only for the three read-only browser tools (`browser_open`, `browser_task`, `browser_visual_inspect`). Other tools retain strict string-only inputs.
+- Added a regression test proving nested browser task objects are safely serialized and still pass the browser tool's own JSON schema validation.
+- The next live preview run will retest multi-step navigation and screenshot inspection against the isolated preview Worker.
