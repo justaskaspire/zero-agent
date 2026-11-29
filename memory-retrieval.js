@@ -12,7 +12,8 @@ const STOP_WORDS = new Set([
  */
 export function selectRelevantMemories(memories, query, limit = 10) {
   if (!Array.isArray(memories)) return [];
-  const requested = Number(limit);\n  const bounded = Number.isFinite(requested) ? Math.max(1, Math.min(20, Math.trunc(requested))) : 10;
+  const requested = Number(limit);
+  const bounded = Number.isFinite(requested) ? Math.max(1, Math.min(20, Math.trunc(requested))) : 10;
   const queryTerms = tokenize(query);
   return memories
     .filter(item => item && typeof item.content === "string" && item.content.trim())
