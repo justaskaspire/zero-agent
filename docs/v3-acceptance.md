@@ -23,6 +23,7 @@ V3.0 is not releasable until every required gate below is verified. Unit tests a
 - [ ] Requests outside the task-scoped hostname set are blocked.
 - [ ] Page content and screenshot text are treated as untrusted data and cannot change tool policy.
 - [ ] Browser sessions close on success, failure and timeout.
+- [ ] Browser Run capacity is checked before acquisition; short rate-limit windows receive at most one bounded retry and persistent 429/quota failures are reported honestly.
 - [ ] No arbitrary JavaScript execution, form submission, publishing, payment or destructive clicks without an explicit approval design.
 - [ ] DNS rebinding and provider-side private-address protections are tested or clearly documented as a remaining security limitation; do not claim a complete SSRF defense without proof.
 
@@ -63,7 +64,8 @@ User-uploaded PDF, DOCX, XLSX, PPTX parsing and scanned-document OCR are not req
 - [ ] No unresolved critical/high severity issues.
 - [ ] Full automated tests and browser JavaScript syntax checks pass on the release commit.
 - [ ] Controlled live integration tests pass for each configured provider.
-- [ ] Production D1 migration status is inspected; migrations run only if required.
+- [ ] Production D1 migration status is inspected read-only; migrations run only if required.
+- [ ] The readiness endpoint performs a read-only D1 probe and reports persistence unavailable if it fails.
 - [ ] Release version/docs match the actual release.
 - [ ] Deployment workflow verifies V3.0 health and readiness after deployment.
 
