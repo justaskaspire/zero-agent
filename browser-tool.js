@@ -249,6 +249,16 @@ function bytesToBase64(bytes) {
  * Bounded multi-step browser task. A fresh isolated browser is used per task;
  * no cookies or session state are persisted between calls.
  */
+export function validateBrowserTaskLink(href, currentUrl, allowedDomains) {
+  if (typeof href !== "string" || !href.trim()) {
+    throw new Error("Browser task can click only links with an explicit HTTP or HTTPS destination.");
+  }
+  let resolved;
+  try { resolved = new URL(href, currentUrl).toString(); }
+  catch { throw new Error("Browser link destination is invalid."); }
+  return validateBrowserUrl(resolved, allowedDomains);
+}
+
 export function parseBrowserTaskInput(input) {
   try {
     const value = JSON.parse(input);
@@ -311,10 +321,7 @@ export function createBrowserTaskTool({ browserBinding, allowedDomains } = {}) {
         if (step.action === "click") {
           const target = page.getByRole("link", { name: step.text, exact: true }).first();
           const href = await target.getAttribute("href");
-          if (typeof href !== "string" || !href.trim()) {
-            throw new Error("Browser task can click only links with an explicit HTTP or HTTPS destination.");
-          }
-          const destination = validateBrowserUrl(new URL(href, page.url()).toString(), allowedDomains);
+          const destination = validateBrowserTaskLink(href, page.url(), allowedDomains);
           await target.click({ timeout: 5_000 });
           await page.waitForLoadState("domcontentloaded", { timeout: 5_000 }).catch(() => {});
           const safeUrl = validateBrowserUrl(page.url(), allowedDomains);
