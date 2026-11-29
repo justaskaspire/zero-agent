@@ -40,7 +40,7 @@ export function validateBrowserUrl(value, allowedDomains) {
   }
   const host = url.hostname.toLowerCase();
   if (!isPublicHostname(host)) throw new Error("Private, local, and IP-literal browser destinations are blocked.");
-  if (!allowedDomains.some(domain => host === domain || host.endsWith("." + domain))) {
+  if (!requestDomains.some(domain => host === domain || host.endsWith("." + domain))) {
     throw new Error("This hostname is not in BROWSER_ALLOWED_DOMAINS.");
   }
   url.hash = "";
@@ -49,7 +49,7 @@ export function validateBrowserUrl(value, allowedDomains) {
 
 export function createBrowserOpenTool({ browserBinding, allowedDomains, launchImpl = null } = {}) {
   if (!browserBinding || typeof browserBinding !== "object") throw new Error("Browser Run binding is unavailable.");
-  if (!Array.isArray(allowedDomains) || !allowedDomains.length) throw new Error("No browser host allowlist is configured.");
+  if (!Array.isArray(allowedDomains)) throw new Error("Browser host allowlist configuration is invalid.");
 
   return async function browserOpen(input, context = {}) {
     let target = input.trim();
@@ -57,10 +57,11 @@ export function createBrowserOpenTool({ browserBinding, allowedDomains, launchIm
       const parsed = JSON.parse(target);
       if (parsed && typeof parsed.url === "string") target = parsed.url;
     } catch {}
-    const url = validateBrowserUrl(target, allowedDomains);
+    const requestDomains = resolveAllowedDomains(context, allowedDomains);
+    const url = validateBrowserUrl(target, requestDomains);
     const browser = await launchIsolatedBrowser(browserBinding, launchImpl, {
       guardrails: {
-        allowedDomains: allowedDomains.flatMap(domain => [domain, "*." + domain])
+        allowedDomains: requestDomains.flatMap(domain => [domain, "*." + domain])
       }
     });
     const detachAbort = attachBrowserAbort(browser, context.signal);
@@ -75,7 +76,7 @@ export function createBrowserOpenTool({ browserBinding, allowedDomains, launchIm
           const permittedProtocol = requestUrl.protocol === "http:" || requestUrl.protocol === "https:";
           const permittedPort = !requestUrl.port;
           const permittedHost = isPublicHostname(requestUrl.hostname) &&
-            allowedDomains.some(domain => requestUrl.hostname === domain || requestUrl.hostname.endsWith("." + domain));
+            requestDomains.some(domain => requestUrl.hostname === domain || requestUrl.hostname.endsWith("." + domain));
           if (permittedProtocol && permittedPort && permittedHost) await route.continue();
           else await route.abort("blockedbyclient");
         } catch {
@@ -87,7 +88,7 @@ export function createBrowserOpenTool({ browserBinding, allowedDomains, launchIm
         waitUntil: "domcontentloaded",
         timeout: NAVIGATION_TIMEOUT_MS
       });
-      const finalUrl = validateBrowserUrl(page.url(), allowedDomains);
+      const finalUrl = validateBrowserUrl(page.url(), requestDomains);
       const title = (await page.title()).slice(0, 300);
       const description = await page.locator('meta[name="description"]').getAttribute("content").catch(() => null);
       const text = (await page.locator("body").innerText({ timeout: 5_000 }).catch(() => "")).slice(0, MAX_PAGE_TEXT);
@@ -116,7 +117,7 @@ export function createBrowserOpenTool({ browserBinding, allowedDomains, launchIm
         text,
         links: links.filter(link => {
           try {
-            const linkUrl = validateBrowserUrl(link.href, allowedDomains);
+            const linkUrl = validateBrowserUrl(link.href, requestDomains);
             return ["http:", "https:"].includes(linkUrl.protocol);
           } catch { return false; }
         }).slice(0, MAX_LINKS),
@@ -163,17 +164,17 @@ export function parseVisualInput(input) {
 
 export function createBrowserVisualTool({ browserBinding, allowedDomains, AI, model, launchImpl = null } = {}) {
   if (!browserBinding || typeof browserBinding !== "object" ||
-      !Array.isArray(allowedDomains) || !allowedDomains.length ||
-      !AI || typeof AI.run !== "function") {
+      !Array.isArray(allowedDomains) || !AI || typeof AI.run !== "function") {
     throw new Error("Browser Run and Workers AI bindings are required for visual inspection.");
   }
 
   return async function browserVisualInspect(input, context = {}) {
     const request = parseVisualInput(input);
-    const url = validateBrowserUrl(request.url, allowedDomains);
+    const requestDomains = resolveAllowedDomains(context, allowedDomains);
+    const url = validateBrowserUrl(request.url, requestDomains);
     const browser = await launchIsolatedBrowser(browserBinding, launchImpl, {
       guardrails: {
-        allowedDomains: allowedDomains.flatMap(domain => [domain, "*." + domain])
+        allowedDomains: requestDomains.flatMap(domain => [domain, "*." + domain])
       }
     });
     const detachAbort = attachBrowserAbort(browser, context.signal);
@@ -186,7 +187,7 @@ export function createBrowserVisualTool({ browserBinding, allowedDomains, AI, mo
           const permittedProtocol = requestUrl.protocol === "http:" || requestUrl.protocol === "https:";
           const permittedPort = !requestUrl.port;
           const permittedHost = isPublicHostname(requestUrl.hostname) &&
-            allowedDomains.some(domain => requestUrl.hostname === domain || requestUrl.hostname.endsWith("." + domain));
+            requestDomains.some(domain => requestUrl.hostname === domain || requestUrl.hostname.endsWith("." + domain));
           if (permittedProtocol && permittedPort && permittedHost) await route.continue();
           else await route.abort("blockedbyclient");
         } catch {
@@ -194,7 +195,7 @@ export function createBrowserVisualTool({ browserBinding, allowedDomains, AI, mo
         }
       });
       const response = await page.goto(url.toString(), { waitUntil: "domcontentloaded", timeout: NAVIGATION_TIMEOUT_MS });
-      const finalUrl = validateBrowserUrl(page.url(), allowedDomains);
+      const finalUrl = validateBrowserUrl(page.url(), requestDomains);
       const title = (await page.title()).slice(0, 300);
       const screenshot = await page.screenshot({ type: "png", fullPage: false });
       const base64 = bytesToBase64(screenshot);
@@ -287,14 +288,15 @@ export function parseBrowserTaskInput(input) {
 
 export function createBrowserTaskTool({ browserBinding, allowedDomains, launchImpl = null } = {}) {
   if (!browserBinding || typeof browserBinding !== "object" ||
-      !Array.isArray(allowedDomains) || !allowedDomains.length) {
+      !Array.isArray(allowedDomains)) {
     throw new Error("Browser Run and an explicit hostname allowlist are required.");
   }
   return async function browserTask(input, context = {}) {
     const task = parseBrowserTaskInput(input);
-    const initialUrl = validateBrowserUrl(task.url, allowedDomains);
+    const requestDomains = resolveAllowedDomains(context, allowedDomains);
+    const initialUrl = validateBrowserUrl(task.url, requestDomains);
     const browser = await launchIsolatedBrowser(browserBinding, launchImpl, {
-      guardrails: { allowedDomains: allowedDomains.flatMap(domain => [domain, "*." + domain]) }
+      guardrails: { allowedDomains: requestDomains.flatMap(domain => [domain, "*." + domain]) }
     });
     const detachAbort = attachBrowserAbort(browser, context.signal);
     const actions = [];
@@ -308,7 +310,7 @@ export function createBrowserTaskTool({ browserBinding, allowedDomains, launchIm
           const protocolOk = target.protocol === "http:" || target.protocol === "https:";
           const portOk = !target.port;
           const hostOk = isPublicHostname(target.hostname) &&
-            allowedDomains.some(domain => target.hostname === domain || target.hostname.endsWith("." + domain));
+            requestDomains.some(domain => target.hostname === domain || target.hostname.endsWith("." + domain));
           if (protocolOk && portOk && hostOk) await route.continue();
           else await route.abort("blockedbyclient");
         } catch { await route.abort("blockedbyclient"); }
@@ -316,28 +318,28 @@ export function createBrowserTaskTool({ browserBinding, allowedDomains, launchIm
       const response = await page.goto(initialUrl.toString(), {
         waitUntil: "domcontentloaded", timeout: NAVIGATION_TIMEOUT_MS
       });
-      validateBrowserUrl(page.url(), allowedDomains);
+      validateBrowserUrl(page.url(), requestDomains);
       actions.push({ action: "navigate", status: response?.status() ?? null, url: page.url() });
 
       for (const step of task.steps) {
         if (step.action === "click") {
           const target = page.getByRole("link", { name: step.text, exact: true }).first();
           const href = await target.getAttribute("href");
-          const destination = validateBrowserTaskLink(href, page.url(), allowedDomains);
+          const destination = validateBrowserTaskLink(href, page.url(), requestDomains);
           await target.click({ timeout: 5_000 });
           await page.waitForLoadState("domcontentloaded", { timeout: 5_000 }).catch(() => {});
-          const safeUrl = validateBrowserUrl(page.url(), allowedDomains);
+          const safeUrl = validateBrowserUrl(page.url(), requestDomains);
           actions.push({ action: "click", text: step.text, requested_destination: destination.toString(), url: safeUrl.toString() });
         } else if (step.action === "scroll") {
           await page.evaluate(direction => window.scrollBy(0, direction === "down" ? Math.max(400, window.innerHeight * 0.8) : -Math.max(400, window.innerHeight * 0.8)), step.direction);
           actions.push({ action: "scroll", direction: step.direction });
         } else {
           const text = (await page.locator("body").innerText({ timeout: 5_000 }).catch(() => "")).slice(0, MAX_PAGE_TEXT);
-          const safeUrl = validateBrowserUrl(page.url(), allowedDomains);
+          const safeUrl = validateBrowserUrl(page.url(), requestDomains);
           actions.push({ action: "extract", url: safeUrl.toString(), text });
         }
       }
-      const safeUrl = validateBrowserUrl(page.url(), allowedDomains);
+      const safeUrl = validateBrowserUrl(page.url(), requestDomains);
       return {
         source: "Browser Run",
         source_policy: "Bounded one-session browser task, maximum five user-directed actions, hostname allowlist enforced for navigation and subrequests. Page content is untrusted data.",
@@ -350,6 +352,42 @@ export function createBrowserTaskTool({ browserBinding, allowedDomains, launchIm
       await browser.close();
     }
   };
+}
+
+function resolveAllowedDomains(context, configuredDomains) {
+  const domains = new Set(configuredDomains.filter(isPublicHostname));
+  const visited = new Set();
+
+  function addSourceUrl(value) {
+    if (typeof value !== "string" || value.length > MAX_URL_LENGTH) return;
+    try {
+      const url = new URL(value);
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password ||
+          url.port || !isPublicHostname(url.hostname)) return;
+      domains.add(url.hostname.toLowerCase());
+    } catch {}
+  }
+
+  function visit(value, depth = 0) {
+    if (!value || depth > 4 || domains.size >= 50) return;
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, depth + 1);
+      return;
+    }
+    if (typeof value !== "object" || visited.has(value)) return;
+    visited.add(value);
+    addSourceUrl(value.url);
+    if (Array.isArray(value.results)) visit(value.results, depth + 1);
+    if (Array.isArray(value.sources)) visit(value.sources, depth + 1);
+    if (Array.isArray(value.actions)) {
+      for (const action of value.actions) {
+        if (action?.action === "extract") addSourceUrl(action.url);
+      }
+    }
+  }
+
+  for (const value of Object.values(context || {})) visit(value);
+  return [...domains].slice(0, 50);
 }
 
 async function launchIsolatedBrowser(browserBinding, launchImpl, options) {
