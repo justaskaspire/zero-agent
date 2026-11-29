@@ -282,7 +282,7 @@ test("browser_open derives a per-run allowlist from prior research results", asy
     browserBinding: {},
     allowedDomains: [],
     launchImpl: async (_binding, options) => {
-      assert.deepEqual(options.guardrails.allowedDomains, ["research.example.org", "*.research.example.org"]);
+      assert.deepEqual(options.guardrails.allowedDomains, ["research.example.org"]);
       return fake.browser;
     }
   });
@@ -298,6 +298,10 @@ test("browser_open derives a per-run allowlist from prior research results", asy
 
   await assert.rejects(
     () => tool("https://unrelated.example.net/article", context),
+    /not in BROWSER_ALLOWED_DOMAINS/
+  );
+  await assert.rejects(
+    () => tool("https://sub.research.example.org/article", context),
     /not in BROWSER_ALLOWED_DOMAINS/
   );
   await assert.rejects(
@@ -323,7 +327,7 @@ test("browser visual inspection uses a bounded screenshot and closes its browser
     },
     model: "vision-test-model",
     launchImpl: async (_binding, options) => {
-      assert.deepEqual(options.guardrails.allowedDomains, ["charts.example.org", "*.charts.example.org"]);
+      assert.deepEqual(options.guardrails.allowedDomains, ["charts.example.org"]);
       return fake.browser;
     }
   });
@@ -346,7 +350,7 @@ test("browser_task performs bounded link navigation, scrolling, extraction and c
     browserBinding: {},
     allowedDomains: [],
     launchImpl: async (_binding, options) => {
-      assert.deepEqual(options.guardrails.allowedDomains, ["research.example.org", "*.research.example.org"]);
+      assert.deepEqual(options.guardrails.allowedDomains, ["research.example.org"]);
       return fake.browser;
     }
   });
