@@ -427,14 +427,14 @@ export function createBrowserTaskTool({ browserBinding, allowedDomains, launchIm
 }
 
 export function isPotentiallyDestructiveBrowserLink(label, destination) {
-  const text = String(label || "").normalize("NFKC").toLowerCase().replace(/\\s+/g, " ").trim();
+  const text = String(label || "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
   const directAction = /^(?:delete|delete account|remove account|erase|destroy|pay|pay now|purchase|buy now|checkout|place order|confirm order|submit|send|transfer|unsubscribe|cancel subscription|cancel account|log ?out|sign ?out)$/i;
   if (directAction.test(text)) return true;
   let url;
   try { url = destination instanceof URL ? destination : new URL(String(destination)); }
   catch { return true; }
   const actionText = (url.pathname + " " + url.search).toLowerCase();
-  return /(?:^|[\\/_?&=.-])(?:delete|destroy|remove-account|erase|purchase|checkout|pay-now|place-order|confirm-order|unsubscribe|cancel-subscription|transfer-funds|logout|signout)(?:$|[\\/_?&=.-])/i.test(actionText);
+  return /(?:^|[\/_?&=.-])(?:delete|destroy|remove-account|erase|purchase|checkout|pay-now|place-order|confirm-order|unsubscribe|cancel-subscription|transfer-funds|logout|signout)(?:$|[\\/_?&=.-])/i.test(actionText);
 }
 
 function isHostAllowed(host, allowedDomains) {
