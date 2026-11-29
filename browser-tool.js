@@ -47,7 +47,7 @@ export function validateBrowserUrl(value, allowedDomains) {
   return url;
 }
 
-export function createBrowserOpenTool({ browserBinding, allowedDomains } = {}) {
+export function createBrowserOpenTool({ browserBinding, allowedDomains, launchImpl = null } = {}) {
   if (!browserBinding || typeof browserBinding !== "object") throw new Error("Browser Run binding is unavailable.");
   if (!Array.isArray(allowedDomains) || !allowedDomains.length) throw new Error("No browser host allowlist is configured.");
 
@@ -58,8 +58,7 @@ export function createBrowserOpenTool({ browserBinding, allowedDomains } = {}) {
       if (parsed && typeof parsed.url === "string") target = parsed.url;
     } catch {}
     const url = validateBrowserUrl(target, allowedDomains);
-    const { launch } = await import("@cloudflare/playwright");
-    const browser = await launch(browserBinding, {
+    const browser = await launchIsolatedBrowser(browserBinding, launchImpl, {
       guardrails: {
         allowedDomains: allowedDomains.flatMap(domain => [domain, "*." + domain])
       }
@@ -162,7 +161,7 @@ export function parseVisualInput(input) {
   }
 }
 
-export function createBrowserVisualTool({ browserBinding, allowedDomains, AI, model } = {}) {
+export function createBrowserVisualTool({ browserBinding, allowedDomains, AI, model, launchImpl = null } = {}) {
   if (!browserBinding || typeof browserBinding !== "object" ||
       !Array.isArray(allowedDomains) || !allowedDomains.length ||
       !AI || typeof AI.run !== "function") {
@@ -172,8 +171,7 @@ export function createBrowserVisualTool({ browserBinding, allowedDomains, AI, mo
   return async function browserVisualInspect(input, context = {}) {
     const request = parseVisualInput(input);
     const url = validateBrowserUrl(request.url, allowedDomains);
-    const { launch } = await import("@cloudflare/playwright");
-    const browser = await launch(browserBinding, {
+    const browser = await launchIsolatedBrowser(browserBinding, launchImpl, {
       guardrails: {
         allowedDomains: allowedDomains.flatMap(domain => [domain, "*." + domain])
       }
@@ -287,7 +285,7 @@ export function parseBrowserTaskInput(input) {
   }
 }
 
-export function createBrowserTaskTool({ browserBinding, allowedDomains } = {}) {
+export function createBrowserTaskTool({ browserBinding, allowedDomains, launchImpl = null } = {}) {
   if (!browserBinding || typeof browserBinding !== "object" ||
       !Array.isArray(allowedDomains) || !allowedDomains.length) {
     throw new Error("Browser Run and an explicit hostname allowlist are required.");
@@ -295,8 +293,7 @@ export function createBrowserTaskTool({ browserBinding, allowedDomains } = {}) {
   return async function browserTask(input, context = {}) {
     const task = parseBrowserTaskInput(input);
     const initialUrl = validateBrowserUrl(task.url, allowedDomains);
-    const { launch } = await import("@cloudflare/playwright");
-    const browser = await launch(browserBinding, {
+    const browser = await launchIsolatedBrowser(browserBinding, launchImpl, {
       guardrails: { allowedDomains: allowedDomains.flatMap(domain => [domain, "*." + domain]) }
     });
     const detachAbort = attachBrowserAbort(browser, context.signal);
@@ -353,6 +350,13 @@ export function createBrowserTaskTool({ browserBinding, allowedDomains } = {}) {
       await browser.close();
     }
   };
+}
+
+async function launchIsolatedBrowser(browserBinding, launchImpl, options) {
+  const launch = typeof launchImpl === "function"
+    ? launchImpl
+    : (await import("@cloudflare/playwright")).launch;
+  return launch(browserBinding, options);
 }
 
 function attachBrowserAbort(browser, signal) {
