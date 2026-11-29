@@ -17,6 +17,7 @@ export function createWebSearchTool({ apiKey = "", fetchImpl = fetch } = {}) {
   const restrictedFallback = createWikipediaResearchTool({ fetchImpl });
 
   return async function resilientWebSearch(input, context = {}) {
+    if (context?.signal?.aborted) throw new Error("Search cancelled before provider request.");
     try {
       const result = await primary(input, context);
       if (Array.isArray(result?.results) && result.results.length > 0) return result;
