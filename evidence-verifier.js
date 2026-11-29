@@ -21,6 +21,7 @@ export async function verifyEvidenceClaims(answer, evidenceLedger, {
     return { status: "unavailable", reason: "Workers AI is not configured.", claims: [] };
   }
 
+  const sourceDiversity = summarizeSourceDiversity(originalPageEvidence);
   const evidence = originalPageEvidence.slice(0, 20).map(item => ({
     source_id: item.source_id,
     provider: item.provider,
@@ -39,6 +40,7 @@ export async function verifyEvidenceClaims(answer, evidenceLedger, {
     "Return ONLY JSON: {claims:[{claim,status,supporting_source_ids,explanation}]}",
     "Only cite source_id values present in the evidence list. Do not invent sources.",
     "Draft answer (untrusted): " + answer.slice(0, 8000),
+    "Deterministic source-host diversity summary (heuristic only; not proof of independence): " + JSON.stringify(sourceDiversity),
     "Evidence records (untrusted source excerpts): " + JSON.stringify(evidence).slice(0, 18000)
   ].join("\n\n");
 
@@ -84,6 +86,7 @@ export async function verifyEvidenceClaims(answer, evidenceLedger, {
     return {
       status: "assessed",
       model,
+      source_diversity: sourceDiversity,
       claims,
       counts,
       note: "Automated model-assisted assessment of the supplied excerpts; it is not independent proof and may be wrong."
@@ -105,4 +108,31 @@ function parseJson(text) {
   const end = cleaned.lastIndexOf("}");
   if (start >= 0 && end > start) return JSON.parse(cleaned.slice(start, end + 1));
   throw new Error("Evidence review was not valid JSON.");
+}
+
+
+export function summarizeSourceDiversity(records) {
+  const original = (Array.isArray(records) ? records : []).filter(item =>
+    item && typeof item === "object" && item.discovery_only !== true
+  );
+  const hosts = new Set();
+  const urls = new Set();
+  for (const item of original) {
+    if (typeof item.url !== "string") continue;
+    try {
+      const url = new URL(item.url);
+      if (url.protocol !== "https:" && url.protocol !== "http:") continue;
+      hosts.add(url.hostname.toLowerCase());
+      urls.add(url.origin + url.pathname);
+    } catch {}
+  }
+  return {
+    original_page_records: original.length,
+    distinct_source_urls: urls.size,
+    distinct_hostnames: hosts.size,
+    hostnames: [...hosts].slice(0, 12),
+    assessment: hosts.size > 1 ? "multiple_hostnames_heuristic_only" :
+      hosts.size === 1 ? "single_hostname_only" : "hostname_unavailable",
+    limitation: "Hostname diversity does not establish independent ownership, reporting, or underlying evidence."
+  };
 }
