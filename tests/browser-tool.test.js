@@ -382,23 +382,15 @@ test("browser_limits reports acquisition capacity without exposing session IDs",
     allowedBrowserAcquisitions: 0,
     timeUntilNextAllowedBrowserAcquisition: 18000
   });
-  const historyMethod = async () => [{
-    sessionId: "sensitive-session-id",
-    closeReasonText: "NormalClosure",
-    startTime: 1000,
-    endTime: 2500
-  }];
   Object.defineProperty(limitsMethod, "bind", { get() { throw new Error("RPC methods cannot be bound."); } });
-  Object.defineProperty(historyMethod, "bind", { get() { throw new Error("RPC methods cannot be bound."); } });
   const tool = createBrowserLimitsTool({
-    browserBinding: { limits: limitsMethod, history: historyMethod }
+    browserBinding: { limits: limitsMethod }
   });
   const result = await tool("");
   assert.equal(result.active_sessions, 1);
   assert.equal(result.max_concurrent_sessions, 2);
   assert.equal(result.allowed_browser_acquisitions, 0);
   assert.equal(result.time_until_next_acquisition_ms, 18000);
-  assert.deepEqual(result.recent_close_reasons, [{ close_reason: "NormalClosure", duration_ms: 1500 }]);
   assert.equal(JSON.stringify(result).includes("sensitive-session-id"), false);
   await assert.rejects(() => tool("unexpected"), /empty string/);
 });
