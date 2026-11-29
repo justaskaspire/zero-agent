@@ -63,7 +63,7 @@ test("browser URL validation rejects credentials and unsupported schemes", () =>
   assert.throws(() => validateBrowserUrl("ftp://example.com/", ["example.com"]), /HTTP or HTTPS/);
 });
 
-test("browser_open is registered only with a Browser Run binding and explicit allowlist", () => {
+test("browser_open is registered only with Browser Run; research results can supply a scoped host allowlist", () => {
   const base = { AI: { run: async () => ({ response: "ok" }) } };
   const disabled = createDefaultToolRegistry({ env: base, model: "test", calculate: value => value });
   const enabled = createDefaultToolRegistry({
@@ -71,8 +71,10 @@ test("browser_open is registered only with a Browser Run binding and explicit al
     model: "test",
     calculate: value => value
   });
+  const dynamic = createDefaultToolRegistry({ env: { ...base, BROWSER: {} }, model: "test", calculate: value => value });
   assert.equal(disabled.has("browser_open"), false);
   assert.equal(enabled.has("browser_open"), true);
+  assert.equal(dynamic.has("browser_open"), true);
 });
 
 test("browser page output becomes a traceable evidence record", () => {
@@ -113,8 +115,10 @@ test("browser visual tool is registered only when browser, allowlist, and AI are
     model: "test",
     calculate: value => value
   });
+  const dynamic = createDefaultToolRegistry({ env: { ...base, BROWSER: {} }, model: "test", calculate: value => value });
   assert.equal(withoutBrowser.has("browser_visual_inspect"), false);
   assert.equal(withBrowser.has("browser_visual_inspect"), true);
+  assert.equal(dynamic.has("browser_visual_inspect"), true);
 });
 
 test("visual observations become traceable evidence records", () => {
@@ -164,8 +168,10 @@ test("browser_task is registered only with Browser Run and explicit allowlist", 
     model: "test",
     calculate: value => value
   });
+  const dynamic = createDefaultToolRegistry({ env: { ...base, BROWSER: {} }, model: "test", calculate: value => value });
   assert.equal(disabled.has("browser_task"), false);
   assert.equal(enabled.has("browser_task"), true);
+  assert.equal(dynamic.has("browser_task"), true);
 });
 
 test("browser task link validation allows only allowlisted HTTP(S) destinations", () => {
@@ -251,4 +257,37 @@ test("browser_open closes the browser when a redirect leaves the configured allo
   });
   await assert.rejects(() => tool("https://example.com/start"), /not in BROWSER_ALLOWED_DOMAINS/);
   assert.equal(fake.getCloseCount(), 1);
+});
+
+
+test("browser_open derives a per-run allowlist from prior research results", async () => {
+  const fake = makeFakeBrowser({ finalUrl: "https://research.example.org/article" });
+  const tool = createBrowserOpenTool({
+    browserBinding: {},
+    allowedDomains: [],
+    launchImpl: async (_binding, options) => {
+      assert.deepEqual(options.guardrails.allowedDomains, ["research.example.org", "*.research.example.org"]);
+      return fake.browser;
+    }
+  });
+  const context = {
+    search_1: {
+      source: "Tavily",
+      results: [{ title: "Research article", url: "https://research.example.org/article" }]
+    }
+  };
+  const result = await tool("https://research.example.org/article", context);
+  assert.equal(result.url, "https://research.example.org/article");
+  assert.equal(fake.getCloseCount(), 1);
+
+  await assert.rejects(
+    () => tool("https://unrelated.example.net/article", context),
+    /not in BROWSER_ALLOWED_DOMAINS/
+  );
+  await assert.rejects(
+    () => tool("http://127.0.0.1/", {
+      search_2: { results: [{ url: "http://127.0.0.1/" }] }
+    }),
+    /Private, local, and IP-literal/
+  );
 });
