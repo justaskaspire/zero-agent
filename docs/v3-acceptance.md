@@ -10,17 +10,17 @@ V3.0 is not releasable until every required gate below is verified. Unit tests a
 - [ ] No infinite loop; every stop state explains what remains.
 
 ## 2. Web research
-- [ ] General web search works with the configured provider, or the agent clearly reports that the optional provider is unavailable.
-- [ ] Search results are normalized, bounded, deduplicated and source-attributed.
-- [ ] Provider failures and quota limits are reported honestly.
+- [x] No-key DuckDuckGo Lite fallback works in the isolated preview Worker; Tavily remains optional.
+- [x] Search results are bounded, parsed, deduplicated and source-attributed; discovery snippets are not accepted as claim evidence.
+- [x] Provider bot-check/rate-limit/unavailable states are surfaced without presenting empty results as successful research.
 - [ ] Relevant sources can be opened and inspected through the guarded browser.
 
 ## 3. Browser execution
 - [x] Browser Run binding is configured and tested in the isolated target-account preview Worker.
-- [ ] Static hostnames, if configured, are validated; otherwise per-run hostnames are derived only from prerequisite research results/evidence.
+- [x] Static hostnames are validated; otherwise per-run hostnames are derived only from prerequisite research results/evidence.
 - [x] Navigation, visible-link clicking, scrolling and extraction are tested against a controlled live website in the isolated preview.
-- [ ] Private/local destinations, IP literals, unsafe schemes, credentials and custom ports are blocked.
-- [ ] Requests outside the task-scoped hostname set are blocked.
+- [x] Private/local destinations, IP literals, unsafe schemes, credentials and custom ports are blocked by URL validation tests.
+- [x] Requests outside the task-scoped hostname set are blocked in route-handler tests.
 - [x] Page content and screenshot text are treated as untrusted data in planner/reasoner/evidence-review prompts; prompt-injection boundary regressions pass.
 - [x] Browser sessions close on success and failure in tests and the live preview; timeout cleanup is covered by cancellation tests.
 - [x] Browser Run capacity is checked before acquisition; short rate-limit windows receive at most one bounded retry and persistent 429/quota failures are reported honestly.
@@ -71,4 +71,4 @@ User-uploaded PDF, DOCX, XLSX, PPTX parsing and scanned-document OCR are not req
 
 ## Current release status
 
-**NOT READY.** Verified live in preview: Browser Run navigation/click/scroll/extraction, screenshot-based Workers AI vision, UI asset loading, and API authentication. Full CI and Wrangler preview-config validation pass. Still open: live no-key DuckDuckGo search verification from the Worker runtime (Tavily remains optional), chart/diagram visual fixtures, DNS-rebinding/private-address adversarial tests, production D1/Cron and durable-job checks, Android/desktop workspace acceptance, broader multi-site evidence/citation tests, and the full complex-task end-to-end acceptance run. No production deployment has occurred.
+**NOT READY.** Verified live in preview: Browser Run navigation/click/scroll/extraction, screenshot-based Workers AI vision, UI asset loading, and API authentication. Full CI and Wrangler preview-config validation pass. Still open: chart/diagram visual fixtures, DNS-rebinding/private-address adversarial tests, production D1/Cron and durable-job checks, Android/desktop workspace acceptance, broader multi-site evidence/citation tests, and the full complex-task end-to-end acceptance run. No production deployment has occurred.
