@@ -5,7 +5,7 @@
 
 import { createWikipediaResearchTool } from "./research-tool.js";
 import { createScholarlyResearchTool } from "./scholarly-research-tool.js";
-import { createTavilySearchTool } from "./web-search.js";
+import { createWebSearchTool } from "./web-search.js";
 import { createBrowserOpenTool, createBrowserVisualTool, createBrowserTaskTool, createBrowserLimitsTool, parseAllowedDomains, parseVisualInput, parseBrowserTaskInput } from "./browser-tool.js";
 import { createMemoryStore } from "./memory-store.js";
 
@@ -131,15 +131,13 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = f
     inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 160 },
     handler: createScholarlyResearchTool({ fetchImpl })
   });
-  if (typeof env.TAVILY_API_KEY === "string" && env.TAVILY_API_KEY.trim()) {
-    registry.register({
-      name: "web_search",
-      description: "Search the general public web through Tavily and return up to five source excerpts with URLs.",
-      permission: "automatic",
-      inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 200 },
-      handler: createTavilySearchTool({ apiKey: env.TAVILY_API_KEY, fetchImpl })
-    });
-  }
+  registry.register({
+    name: "web_search",
+    description: "Search public web using Tavily when configured or DuckDuckGo Lite without a key. Treat snippets as discovery hints; fetch original pages before supporting claims.",
+    permission: "automatic",
+    inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 200 },
+    handler: createWebSearchTool({ apiKey: env.TAVILY_API_KEY, fetchImpl })
+  });
   let browserDomains = [];
   let browserConfigValid = true;
   try { browserDomains = parseAllowedDomains(env.BROWSER_ALLOWED_DOMAINS); }
