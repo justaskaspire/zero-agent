@@ -12,13 +12,17 @@ export function createTavilySearchTool({ apiKey, fetchImpl = fetch } = {}) {
     throw new Error("Tavily search requires the TAVILY_API_KEY secret.");
   }
 
-  return async function webSearch(input) {
+  return async function webSearch(input, context = {}) {
     const query = typeof input === "string" ? input.trim() : "";
     if (query.length < 3 || query.length > MAX_QUERY_LENGTH) {
       throw new Error("Web search query must be between 3 and 200 characters.");
     }
 
     const controller = new AbortController();
+    const externalSignal = context?.signal;
+    const onAbort = () => controller.abort(externalSignal?.reason);
+    if (externalSignal?.aborted) onAbort();
+    else externalSignal?.addEventListener?.("abort", onAbort, { once: true });
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     let raw;
     try {
@@ -50,6 +54,7 @@ export function createTavilySearchTool({ apiKey, fetchImpl = fetch } = {}) {
       raw = await readLimited(response, MAX_RESPONSE_CHARS);
     } finally {
       clearTimeout(timer);
+      externalSignal?.removeEventListener?.("abort", onAbort);
     }
 
     let payload;
