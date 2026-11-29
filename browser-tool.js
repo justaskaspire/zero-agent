@@ -47,7 +47,7 @@ export function validateBrowserUrl(value, allowedDomains) {
   return url;
 }
 
-export function createBrowserLimitsTool({ browserBinding, limitsImpl = null, historyImpl = null } = {}) {
+export function createBrowserLimitsTool({ browserBinding, limitsImpl = null } = {}) {
   if (!browserBinding || typeof browserBinding !== "object") {
     throw new Error("Browser Run binding is unavailable.");
   }
@@ -62,23 +62,6 @@ export function createBrowserLimitsTool({ browserBinding, limitsImpl = null, his
       throw new Error("Browser Run limits API is unavailable in this runtime.");
     }
     const limits = await getLimits();
-    const getHistory = historyImpl || (typeof browserBinding.history === "function"
-      ? () => browserBinding.history()
-      : null);
-    let recentCloseReasons = [];
-    if (typeof getHistory === "function") {
-      try {
-        const history = await getHistory();
-        recentCloseReasons = Array.isArray(history)
-          ? history.slice(0, 10).map(item => ({
-              close_reason: typeof item.closeReasonText === "string" ? item.closeReasonText.slice(0, 40) : "unknown",
-              duration_ms: Number.isFinite(item.startTime) && Number.isFinite(item.endTime)
-                ? Math.max(0, item.endTime - item.startTime)
-                : null
-            }))
-          : [];
-      } catch {}
-    }
     return {
       source: "Browser Run limits",
       provider: "Browser Run limits",
@@ -88,7 +71,6 @@ export function createBrowserLimitsTool({ browserBinding, limitsImpl = null, his
       time_until_next_acquisition_ms: Number.isFinite(limits.timeUntilNextAllowedBrowserAcquisition)
         ? limits.timeUntilNextAllowedBrowserAcquisition
         : null,
-      recent_close_reasons: recentCloseReasons,
       source_policy: "Read-only account-level Browser Run limits; this check does not launch or close browser sessions."
     };
   };
