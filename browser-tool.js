@@ -40,7 +40,7 @@ export function validateBrowserUrl(value, allowedDomains) {
   }
   const host = url.hostname.toLowerCase();
   if (!isPublicHostname(host)) throw new Error("Private, local, and IP-literal browser destinations are blocked.");
-  if (!requestDomains.some(domain => host === domain || host.endsWith("." + domain))) {
+  if (!allowedDomains.some(domain => host === domain || host.endsWith("." + domain))) {
     throw new Error("This hostname is not in BROWSER_ALLOWED_DOMAINS.");
   }
   url.hash = "";
@@ -122,7 +122,7 @@ export function createBrowserOpenTool({ browserBinding, allowedDomains, launchIm
           } catch { return false; }
         }).slice(0, MAX_LINKS),
         images: images.filter(item => {
-          try { validateBrowserUrl(item.src, allowedDomains); return true; }
+          try { validateBrowserUrl(item.src, requestDomains); return true; }
           catch { return false; }
         }).slice(0, MAX_LINKS)
       };
