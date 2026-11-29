@@ -424,3 +424,40 @@ test("browser launch stops before acquisition when Browser Run reports no capaci
   await assert.rejects(() => tool("https://example.com"), /Browser Run capacity unavailable/);
   assert.equal(launchAttempted, false);
 });
+
+
+test("browser launch waits once for a short acquisition window when a slot is free", async () => {
+  let checks = 0;
+  let launched = false;
+  const fake = makeFakeBrowser();
+  const tool = createBrowserOpenTool({
+    browserBinding: {
+      async limits() {
+        checks += 1;
+        return checks === 1
+          ? {
+              activeSessions: [],
+              maxConcurrentSessions: 2,
+              allowedBrowserAcquisitions: 0,
+              timeUntilNextAllowedBrowserAcquisition: 1
+            }
+          : {
+              activeSessions: [],
+              maxConcurrentSessions: 2,
+              allowedBrowserAcquisitions: 1,
+              timeUntilNextAllowedBrowserAcquisition: 0
+            };
+      }
+    },
+    allowedDomains: ["example.com"],
+    launchImpl: async () => {
+      launched = true;
+      return fake.browser;
+    }
+  });
+  const result = await tool("https://example.com");
+  assert.equal(result.status, 200);
+  assert.equal(checks, 2);
+  assert.equal(launched, true);
+  assert.equal(fake.getCloseCount(), 1);
+});
