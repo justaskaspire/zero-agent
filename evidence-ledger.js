@@ -46,6 +46,19 @@ export function buildEvidenceLedger(tasks, taskResults) {
       });
     }
 
+    if (task.tool === "browser_task" && Array.isArray(value.actions)) {
+      for (const action of value.actions) {
+        if (action?.action !== "extract" || typeof action.url !== "string") continue;
+        candidates.push({
+          provider: "Browser Run",
+          title: value.title,
+          excerpt: action.text,
+          url: action.url,
+          query: value.url
+        });
+      }
+    }
+
     if (task.tool === "web_search" && Array.isArray(value.results)) {
       for (const item of value.results) candidates.push({
         provider: "Tavily Web Search",
