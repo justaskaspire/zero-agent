@@ -152,3 +152,11 @@ Last updated: 2026-11-29
 - Full automated CI and Wrangler preview-config dry-run passed on the current D1-readiness candidate.
 - Production release now includes a read-only remote D1 migration inspection and a live D1 `SELECT 1` readiness probe; no migration is applied.
 - Starting another isolated preview run with the RPC-safe Browser Run limits tool and the one-retry HTTP 429 handler. Production remains untouched.
+
+
+### Latest live Browser Run result and bounded fallback
+
+- The previous preview's `browser_limits` call succeeded and reported 0 active sessions, 4 concurrent slots, and 1 allowed acquisition, but the actual launch still returned HTTP 429 without a usable `Retry-After` header.
+- The agent now performs one final 20-second wait/retry when the capacity snapshot says a slot and acquisition are available but the provider still returns 429. It stops after that single retry and reports `quota_exceeded` if the provider continues to reject the launch.
+- The limits diagnostic no longer calls session history; it uses only the fast `BROWSER.limits()` RPC.
+- Added preview UI-asset and unauthenticated-API smoke checks. The next preview run tests the current candidate; production remains blocked until browser navigation and screenshot inspection succeed.
