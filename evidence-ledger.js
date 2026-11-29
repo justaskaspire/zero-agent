@@ -26,6 +26,17 @@ export function buildEvidenceLedger(tasks, taskResults) {
       });
     }
 
+    if (task.tool === "web_search" && Array.isArray(value.results)) {
+      for (const item of value.results) candidates.push({
+        provider: "Tavily Web Search",
+        title: item?.title,
+        excerpt: item?.extract,
+        year: typeof item?.published_date === "string" ? Number.parseInt(item.published_date.slice(0, 4), 10) : undefined,
+        url: item?.url,
+        query: value.query
+      });
+    }
+
     if (task.tool === "scholarly_search" && Array.isArray(value.sources)) {
       for (const source of value.sources) {
         for (const item of Array.isArray(source?.results) ? source.results : []) candidates.push({
