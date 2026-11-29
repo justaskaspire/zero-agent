@@ -254,3 +254,12 @@ Last updated: 2026-11-29
 - This hardens the fixed-provider search request path. It does not resolve the separate Browser Run DNS-rebinding/private-address limitation.
 - Re-run the complete test suite and isolated preview acceptance workflow after this change; do not treat the change as verified until CI completes.
 - Production remains on v2.0.0. V3.0 remains unreleased; the current branch still has open acceptance gates for document intake, chart/diagram fixtures, cross-source contradiction handling, live D1/Cron checks, mobile/desktop acceptance, and private-access deployment configuration.
+
+
+### Post-audit hardening and CI checkpoint — 2026-11-29
+
+- DuckDuckGo Lite requests now use `redirect: manual`; redirect responses fail closed before the Worker contacts an untrusted redirect destination. Added a regression test for a redirect to loopback.
+- The updated suite passed 154/154 tests, browser-app syntax validation, and Wrangler preview-config dry-run in GitHub Actions run `46249269976`.
+- The production deployment workflow now requires Cloudflare Access service-token secrets, verifies that unauthenticated health requests are blocked, and uses the service token for pre/post-deployment health and readiness checks.
+- Cloudflare Access itself and the two GitHub service-token secrets still need to be configured in the account/repository. Production deployment remains blocked until that gate is proven.
+- The previous live preview success (`46245456344`) predates the redirect change. Re-run the isolated preview against this candidate before relying on the updated search adapter.
