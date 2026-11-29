@@ -152,7 +152,7 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = f
   if (env.BROWSER && browserConfigValid) {
     registry.register({
       name: "browser_open",
-      description: "Open one page on a configured hostname or a public hostname found in prior research results; inspect its title, visible text, status, links, and image metadata.",
+      description: "Open one page on a configured hostname or a public hostname found in prior research results; inspect title, visible text, status, links, and image metadata. Input must be a URL string such as https://example.com (or a JSON string containing a url field).",
       permission: "automatic",
       inputSchema: { validate: value => value.trim().length >= 8 && value.length <= 1200 },
       handler: createBrowserOpenTool({ browserBinding: env.BROWSER, allowedDomains: browserDomains })
@@ -161,7 +161,7 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = f
   if (env.BROWSER && browserConfigValid) {
     registry.register({
       name: "browser_task",
-      description: "Perform a bounded multi-step browser task: navigate, click visible links by exact accessible name, scroll, and extract page text within configured hostnames or public hostnames found in prior research results.",
+      description: "Perform a bounded multi-step browser task: navigate, click visible links by exact accessible name, scroll, and extract page text within configured hostnames or public hostnames found in prior research results. Input MUST be a JSON string (not an object) shaped like {\"url\":\"https://example.com\",\"steps\":[{\"action\":\"click\",\"text\":\"More information...\"},{\"action\":\"extract\"}]}. Supported steps: click with text, scroll with direction up/down, extract. Use 1-5 steps.",
       permission: "automatic",
       inputSchema: { validate: value => {
         try { parseBrowserTaskInput(value); return value.length <= 2000; }
@@ -173,7 +173,7 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = f
   if (env.BROWSER && browserConfigValid && env.AI && typeof env.AI.run === "function") {
     registry.register({
       name: "browser_visual_inspect",
-      description: "Take a guarded page screenshot and use the configured vision model to inspect charts, diagrams, images, tables, or visible UI.",
+      description: "Take a guarded page screenshot and use the configured vision model to inspect charts, diagrams, images, tables, or visible UI. Input MUST be a JSON string shaped like {\"url\":\"https://example.com\",\"question\":\"What is visible?\"}.",
       permission: "automatic",
       inputSchema: { validate: value => {
         try { parseVisualInput(value); return value.length <= 1800; }
