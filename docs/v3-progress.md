@@ -290,3 +290,10 @@ Last updated: 2026-11-29
 - The quality report exposes the source-diversity summary and its limitation.
 - Regression tests cover hostname counting, discovery-only exclusion, reviewer prompt constraints, and quality-report disclosure.
 - This is a cautious diagnostic, not automated proof of source independence. Human/authoritative ownership checks and robust contradiction handling remain release gates.
+
+
+### Evidence-diversity CI checkpoint — 2026-11-29
+
+- The last completed full CI run on commit `0ab3b54234d1573f8663e4a01e1d6c4bdebe4ecd` passed 157/157 tests, with zero failures; Wrangler preview-config dry-run also passed. This run included the Android UI contract and retrieval-timestamp tests, but predates the source-diversity verifier changes below.
+- Source-diversity diagnostics and their latest regression tests were committed after that run. A new full CI/live-preview result for the current head is still required.
+- DNS rebinding remains unverified. The current browser hostname/route checks do not prove the destination IP used by the browser is public; no SSRF-complete claim is made.
