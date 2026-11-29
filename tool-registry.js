@@ -155,7 +155,7 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = f
   if (env.BROWSER && browserDomains.length) {
     registry.register({
       name: "browser_task",
-      description: "Perform a bounded multi-step browser task: navigate, click visible exact text, scroll, and extract page text within configured allowed hostnames.",
+      description: "Perform a bounded multi-step browser task: navigate, click visible links by exact accessible name, scroll, and extract page text within configured allowed hostnames.",
       permission: "automatic",
       inputSchema: { validate: value => {
         try { parseBrowserTaskInput(value); return value.length <= 2000; }
