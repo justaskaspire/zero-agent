@@ -227,11 +227,13 @@ test("rate limiter errors fail closed", async () => {
 
 test("autonomous planner executes independent tasks in parallel waves and synthesizes their results", async () => {
   let calls = 0;
+  let plannerPrompt = "";
   const env = makeEnv({
     AI: {
       run: async (_model, input) => {
         calls += 1;
         if (input.messages[0].content.includes("task planner")) {
+          plannerPrompt = input.messages[0].content;
           return { response: JSON.stringify({ tasks: [
             { id: "sum", tool: "calculator", input: "2 + 3", depends_on: [] },
             { id: "product", tool: "calculator", input: "4 * 5", depends_on: [] },
@@ -242,6 +244,7 @@ test("autonomous planner executes independent tasks in parallel waves and synthe
       }
     }
   });
+  assert.ok(plannerPrompt.includes("at least two independent original sources"));
   const response = await post("Calculate two expressions and summarize them.", env);
   assert.equal(response.status, 200);
   const payload = await response.json();
