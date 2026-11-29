@@ -210,3 +210,10 @@ Last updated: 2026-11-29
 - Search-result records are marked `discovery_only:true`. The claim verifier excludes them from factual support; a fetched original page must supply the excerpt used to support a claim.
 - Readiness reports the active search provider. No paid search key is required for the DuckDuckGo fallback.
 - Unit tests and Wrangler preview dry-run passed. The next live preview includes a real no-key search request to verify the provider can be reached from the Worker runtime.
+
+
+### No-key search CI checkpoint
+
+- Full automated CI passed on the current DuckDuckGo fallback, evidence-ledger, verifier, quality-report and UI changes.
+- Search snippets are excluded from factual claim verification and visibly labelled as discovery-only in the Research Library.
+- Starting the isolated preview's live DuckDuckGo Lite request. If the provider blocks Worker egress or changes its markup, the tool will report that failure rather than fabricating results.
