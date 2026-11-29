@@ -421,7 +421,6 @@ test("browser launch stops before acquisition when Browser Run reports no capaci
       throw new Error("launch should not run when capacity is zero");
     }
   });
-  // Injected launchers are used by unit tests; production uses the binding's
-  // limits check before importing and launching Playwright.
+  await assert.rejects(() => tool("https://example.com"), /Browser Run capacity unavailable/);
   assert.equal(launchAttempted, false);
 });
