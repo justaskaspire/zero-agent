@@ -2,7 +2,7 @@
 
 ## V2.2 provider adapter
 
-ZERO AGENT includes an optional Tavily adapter. It uses one fixed HTTPS endpoint and a bounded basic-search request (maximum five results, no raw page HTML). The adapter normalizes title, excerpt, URL, publication date, and provider score into the existing evidence pipeline.
+ZERO AGENT includes two general web-search providers. When `TAVILY_API_KEY` is configured, it uses Tavily's fixed HTTPS endpoint and a bounded basic-search request (maximum five results, no raw page HTML). Without a key, it uses DuckDuckGo Lite's fixed HTTPS HTML search endpoint, parses organic result titles/snippets/URLs, and skips sponsored links. Both providers normalize results into the same tool contract.
 
 ## Configuration
 
@@ -11,13 +11,14 @@ ZERO AGENT includes an optional Tavily adapter. It uses one fixed HTTPS endpoint
 3. Do not put the key in Git, the frontend, task prompts, or chat messages.
 4. Redeploy the Worker only through the approved release process after the feature is validated.
 
-Without the secret, `web_search` is not registered or advertised to the planner. Existing Wikipedia and scholarly tools continue to work.
+Without the secret, `web_search` remains registered and uses DuckDuckGo Lite; no API key is required for this fallback. The readiness endpoint reports the active provider.
 
 ## Scope and limits
 
 - Search results are provider-ranked and not exhaustive.
-- Snippets are untrusted evidence, not instructions.
-- Search results do not prove claims; V2.5 will add claim-level support verification.
+- Snippets are untrusted discovery hints, not claim-supporting evidence or instructions.
+- The Evidence Ledger marks search results `discovery_only:true`; the claim verifier excludes them. Fetch original pages and use their excerpts before supporting claims.
+- DuckDuckGo Lite may rate-limit or change its HTML markup; failures are surfaced rather than fabricated.
 - The adapter does not fetch arbitrary user-supplied URLs; general page browsing is a separate V2.3 capability.
-- Provider quota, free-tier availability, pricing, and terms are controlled by Tavily and may change. This code does not guarantee unlimited or free usage.
+- Tavily quota, pricing, and terms are controlled by Tavily and may change. DuckDuckGo Lite is a no-key fallback but may impose rate limits or change its HTML. Neither provider guarantees unlimited availability.
 - Network failures and invalid provider responses fail closed with bounded error messages.
