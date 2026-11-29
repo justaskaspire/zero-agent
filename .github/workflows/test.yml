@@ -10,6 +10,7 @@ on:
   pull_request:
     branches:
       - main
+      - experiment/phase-1-usability
 
 permissions:
   contents: read
