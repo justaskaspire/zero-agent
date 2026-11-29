@@ -2,6 +2,8 @@
  * ZERO AGENT V2.2 — public web search with Tavily or a no-key DuckDuckGo Lite fallback.
  * Search endpoints are fixed; user-supplied URLs are never fetched by this module.
  */
+import { createWikipediaResearchTool } from "./research-tool.js";
+
 const API_ENDPOINT = "https://api.tavily.com/search";
 const DDG_ENDPOINT = "https://lite.duckduckgo.com/lite/";
 const MAX_QUERY_LENGTH = 200;
@@ -9,9 +11,31 @@ const MAX_RESPONSE_CHARS = 300_000;
 const TIMEOUT_MS = 8_000;
 
 export function createWebSearchTool({ apiKey = "", fetchImpl = fetch } = {}) {
-  return typeof apiKey === "string" && apiKey.trim()
+  const primary = typeof apiKey === "string" && apiKey.trim()
     ? createTavilySearchTool({ apiKey, fetchImpl })
     : createDuckDuckGoSearchTool({ fetchImpl });
+  const restrictedFallback = createWikipediaResearchTool({ fetchImpl });
+
+  return async function resilientWebSearch(input, context = {}) {
+    try {
+      return await primary(input, context);
+    } catch (primaryError) {
+      if (context?.signal?.aborted) throw primaryError;
+      try {
+        const fallback = await restrictedFallback(input, context);
+        return {
+          ...fallback,
+          source: "Wikipedia (restricted fallback)",
+          source_policy: "Fallback after general web search failed. This is English Wikipedia-only discovery, not general web coverage; results are discovery hints and must be inspected at original URLs before supporting claims.",
+          fallback_from: primaryError instanceof Error ? primaryError.message.slice(0, 180) : "Primary search unavailable."
+        };
+      } catch (fallbackError) {
+        const primaryMessage = primaryError instanceof Error ? primaryError.message : "Primary search unavailable.";
+        const fallbackMessage = fallbackError instanceof Error ? fallbackError.message : "Restricted fallback unavailable.";
+        throw new Error("Search unavailable. General provider: " + primaryMessage + " Restricted Wikipedia fallback: " + fallbackMessage);
+      }
+    }
+  };
 }
 
 export function createDuckDuckGoSearchTool({ fetchImpl = fetch } = {}) {
