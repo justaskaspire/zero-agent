@@ -192,3 +192,12 @@ Last updated: 2026-11-29
 - The browser tool correctly refused to click a non-existent label; this was a stale test fixture, not a navigation or allowlist failure.
 - Updated the isolated preview acceptance task to click the currently visible `learn more` link. The destination remains subject to the same task-scoped host validation.
 - Re-running the preview to verify the click, extraction, and screenshot path.
+
+
+### Verified live browser + vision milestone
+
+- Isolated preview run `46239499589` completed successfully.
+- Verified one real Browser Run evidence source from a bounded task that navigated from `example.com`, clicked the visible `learn more` link, and extracted the destination page.
+- Verified one real `Browser Run + Workers AI vision` evidence source from screenshot inspection.
+- Both agent requests returned `action: autonomous`, completed all 3 planned tasks, and reported completion status `complete`. This is a successful integration test, not independent proof of factual correctness.
+- Strengthened the next preview gate to inspect actual task results: click + extract actions, final IANA hostname, extracted text, and a non-empty visual observation mentioning the page.
