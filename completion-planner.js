@@ -26,6 +26,8 @@ export async function evaluateGoalCompletion({
     "Create no more than " + maxTasks + " follow-up tasks. Every task ID must start with followup_ and be unique.",
     "Only use the available trusted tools listed below. Never invent tools or external capabilities.",
     "If research is incomplete, add targeted search or page-inspection tasks. The LAST task MUST be think and must synthesize the new work with prior results.",
+    "For substantive factual research, check whether at least two independent original sources were inspected. If not and budget permits, add a targeted second-source task; do not count search snippets or syndicated copies as independent evidence.",
+    "If evidence conflicts, add a targeted verification task when feasible or ensure the final synthesis explicitly reports the disagreement and uncertainty.",
     "Use depends_on to connect new tasks to each other or to completed task IDs in the previous plan.",
     "Do not repeat completed work. Do not plan unrelated work. If completion cannot be determined, set complete:true only if no additional useful step is justified; otherwise set complete:false with a small concrete plan.",
     "Return ONLY JSON with keys complete, reason, tasks.",
