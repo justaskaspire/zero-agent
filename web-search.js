@@ -42,9 +42,13 @@ export function createDuckDuckGoSearchTool({ fetchImpl = fetch } = {}) {
           ? "DuckDuckGo search is rate-limited; retry later."
           : "DuckDuckGo search provider is unavailable.");
       }
+      const contentType = response.headers?.get?.("content-type") || "";
+      if (contentType && !/text\\/html|application\\/xhtml\\+xml/i.test(contentType)) {
+        throw new Error("DuckDuckGo search returned a non-HTML response.");
+      }
       if (response.url) {
         const finalUrl = new URL(response.url);
-        if (!["duckduckgo.com", "lite.duckduckgo.com"].includes(finalUrl.hostname)) {
+        if (finalUrl.protocol !== "https:" || !["duckduckgo.com", "lite.duckduckgo.com"].includes(finalUrl.hostname)) {
           throw new Error("DuckDuckGo search redirected outside its fixed provider host.");
         }
       }
@@ -179,7 +183,7 @@ export function createTavilySearchTool({ apiKey, fetchImpl = fetch } = {}) {
     const results = Array.isArray(payload?.results) ? payload.results : [];
     return {
       source: "Tavily",
-      source_policy: "General public web search via Tavily basic search; coverage and ranking are provider-dependent, not exhaustive.",
+      source_policy: "General public web search via Tavily basic search; coverage and ranking are provider-dependent, not exhaustive. Treat results as discovery hints and fetch original pages before supporting claims.",
       query,
       results: results.slice(0, 5).map(item => ({
         title: clean(item?.title, 300),
@@ -231,8 +235,9 @@ function safeWebUrl(value) {
     const privateV4 = /^(?:10\.|127\.|169\.254\.|192\.168\.|172\.(?:1[6-9]|2[0-9]|3[01])\.)/;
     const isIpLiteral = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":");
     if (!["https:", "http:"].includes(url.protocol) || url.username || url.password ||
-        (url.port && !["80", "443"].includes(url.port)) || isIpLiteral ||
-        host === "localhost" || localSuffixes.some(suffix => host.endsWith(suffix)) ||
+        (url.port && !["80", "443"].includes(url.port)) || isIpLiteral || !host.includes(".") ||
+        host === "localhost" || host === "duckduckgo.com" || host.endsWith(".duckduckgo.com") ||
+        host.endsWith(".onion") || localSuffixes.some(suffix => host.endsWith(suffix)) ||
         privateV4.test(host)) return null;
     return url.toString();
   } catch { return null; }
