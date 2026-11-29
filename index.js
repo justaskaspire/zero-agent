@@ -36,7 +36,7 @@ export default {
     if (request.method === "GET" && !url.pathname.startsWith("/api/") &&
         url.pathname !== "/health" && url.pathname !== "/ready" && env.ASSETS &&
         typeof env.ASSETS.fetch === "function") {
-      return env.ASSETS.fetch(request);
+      return withBrowserSecurityHeaders(await env.ASSETS.fetch(request));
     }
 
     if (request.method === "GET" && url.pathname === "/") {
@@ -993,6 +993,19 @@ function calculate(source) {
     throw new Error("Invalid or out-of-range calculator expression.");
   }
   return result;
+}
+
+function withBrowserSecurityHeaders(response) {
+  const headers = new Headers(response.headers);
+  headers.set("Content-Security-Policy", "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; upgrade-insecure-requests");
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
 }
 
 function corsHeaders() {
