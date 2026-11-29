@@ -141,21 +141,27 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = f
     });
   }
   let browserDomains = [];
+  let browserConfigValid = true;
   try { browserDomains = parseAllowedDomains(env.BROWSER_ALLOWED_DOMAINS); }
-  catch (error) { console.error("ZERO AGENT browser allowlist is invalid; browser tool disabled:", error); }
-  if (env.BROWSER && browserDomains.length) {
+  catch (error) {
+    browserConfigValid = false;
+    console.error("ZERO AGENT browser allowlist is invalid; browser tool disabled:", error);
+  }
+  // With no static list, browser access is limited to public hostnames present
+  // in prior trusted research results; configured hostnames remain available too.
+  if (env.BROWSER && browserConfigValid) {
     registry.register({
       name: "browser_open",
-      description: "Open one page on a configured allowed hostname and inspect its title, visible text, status, links, and image metadata.",
+      description: "Open one page on a configured hostname or a public hostname found in prior research results; inspect its title, visible text, status, links, and image metadata.",
       permission: "automatic",
       inputSchema: { validate: value => value.trim().length >= 8 && value.length <= 1200 },
       handler: createBrowserOpenTool({ browserBinding: env.BROWSER, allowedDomains: browserDomains })
     });
   }
-  if (env.BROWSER && browserDomains.length) {
+  if (env.BROWSER && browserConfigValid) {
     registry.register({
       name: "browser_task",
-      description: "Perform a bounded multi-step browser task: navigate, click visible links by exact accessible name, scroll, and extract page text within configured allowed hostnames.",
+      description: "Perform a bounded multi-step browser task: navigate, click visible links by exact accessible name, scroll, and extract page text within configured hostnames or public hostnames found in prior research results.",
       permission: "automatic",
       inputSchema: { validate: value => {
         try { parseBrowserTaskInput(value); return value.length <= 2000; }
@@ -164,7 +170,7 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = f
       handler: createBrowserTaskTool({ browserBinding: env.BROWSER, allowedDomains: browserDomains })
     });
   }
-  if (env.BROWSER && browserDomains.length && env.AI && typeof env.AI.run === "function") {
+  if (env.BROWSER && browserConfigValid && env.AI && typeof env.AI.run === "function") {
     registry.register({
       name: "browser_visual_inspect",
       description: "Take a guarded page screenshot and use the configured vision model to inspect charts, diagrams, images, tables, or visible UI.",
