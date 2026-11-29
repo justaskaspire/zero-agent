@@ -133,7 +133,7 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = f
   });
   registry.register({
     name: "web_search",
-    description: "Search public web using Tavily when configured or DuckDuckGo Lite without a key. Treat snippets as discovery hints; fetch original pages before supporting claims.",
+    description: "Search public web using Tavily when configured or DuckDuckGo Lite without a key; if the general provider fails, use a clearly labelled English-Wikipedia-only fallback. Treat all search snippets/summaries as discovery hints; fetch original pages before supporting claims.",
     permission: "automatic",
     inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 200 },
     handler: createWebSearchTool({ apiKey: env.TAVILY_API_KEY, fetchImpl })
