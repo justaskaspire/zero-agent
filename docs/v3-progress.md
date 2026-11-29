@@ -17,16 +17,16 @@ The branch already contains implementation modules for several planned milestone
 |---|---|---|
 | V2.1 Security foundation | CORS no longer grants arbitrary origins; API key and rate limiter checks; bounded inputs; fixed trusted tool registry | Review endpoint consistency, single-operator authorization scope, rate-limit key scope, retention, cancellation, and live behavior |
 | V2.2 General web search | Optional Tavily adapter, normalized result records, evidence-ledger integration, secret-gated registration | Configure `TAVILY_API_KEY` outside source control and run controlled live search; add provider abstraction/fallback if justified |
-| V2.3 Browser foundation | Cloudflare Browser Run binding, Playwright adapter, one-page text/link inspection, hostname allowlist, redirect/final-URL validation, guarded subrequests | Multi-step browser actions, navigation/session strategy, dynamic-page tests, stronger network-boundary review, live Browser Run test |
+| V2.3 Browser foundation | Cloudflare Browser Run binding, Playwright adapter, one-page text/link inspection, hostname allowlist, redirect/final-URL validation, guarded subrequests, bounded multi-step browser task tool (navigate/click/scroll/extract) | Dynamic-page and live Browser Run tests, stronger DNS/network-boundary review, session/navigation recovery, popup/new-tab handling |
 | V2.4 Visual inspection | Single-viewport screenshot analysis through Workers AI vision | User uploads, PDF/document parsing, file storage, size limits, page/figure extraction, visual test fixtures |
-| V2.5 Evidence assessment | Evidence ledger, citation-ID audit, model-assisted claim/evidence assessment | Independent corroboration, stronger claim-to-excerpt mapping, contradiction handling, calibrated evaluation; model assessment is not proof |
+| V2.5 Evidence assessment | Evidence ledger, citation-ID audit, model-assisted claim/evidence assessment; supported claims now require at least one known citation with a non-empty excerpt | Independent corroboration, stronger claim-to-excerpt mapping, contradiction handling, calibrated evaluation; model assessment is not proof |
 | V2.6 Autonomous execution | Bounded planner, dependency execution, limited recovery/replanning and completion evaluation | General observe-act-evaluate-replan loop across browser tasks, stronger task budgets and recovery evaluations |
 | V2.7 Durable workflows and memory | D1 history, memories, goals, approvals, jobs and task checkpoints | Evaluate Cloudflare Workflows, cancellation, cleanup/retention, memory retrieval quality and operational verification |
 | V2.8 Research workspace | Existing first-party panels for chat, history, approvals, goals and jobs | Dedicated research/browser/files views, live activity, screenshots and document viewer |
 | V2.9 Reliability and security | Unit tests, bounded execution and request controls | Full adversarial tests, integration tests, concurrency and recovery tests, security review |
 | V3.0 release | Not complete | End-to-end acceptance tests and release gates |
 
-## Security changes in this continuation
+## Additional implementation in this continuation\n\n- Added `browser_task`, a bounded same-session browser workflow with at most five click/scroll/extract steps. It does not execute arbitrary JavaScript, submit forms, or persist cookies between calls.\n- Registered the tool only when Browser Run and a non-empty explicit hostname allowlist are configured.\n- Updated the planner instructions so it can choose a bounded browser workflow after searching.\n- Tightened evidence verification: a model-generated `supported` status is downgraded to `unclear` if it has no valid source record with a non-empty excerpt.\n- Added parser and evidence regression tests.\n\n## Security changes in this continuation
 
 - Added regression cases for alternate numeric IPv4 representations of loopback and link-local metadata addresses.
 - Added regression cases for IPv6 literals, trailing-dot hostnames and hostname-suffix lookalikes.
@@ -38,7 +38,7 @@ The port restriction is intentionally conservative: browser destinations must us
 
 ## Verification status
 
-- GitHub accepted the commits listed above on the development branch.
+- GitHub accepted the commits listed above on the development branch.\n- Opened draft PR #1 for integration visibility; it has not been merged. The branch contains a large historical delta from default `main` (309 commits reported by GitHub at PR creation), so do not merge until the intended v2.0 base and complete diff are reconciled.
 - The available GitHub workflow-run lookup returned no runs for the latest commit. It only exposes pull-request-triggered runs in this integration, so this does **not** establish that push CI passed or failed.
 - No local test runner was available in this session.
 - No live Tavily search, Browser Run session, Workers AI vision request, D1 operation, Cron execution, or production deployment was performed during this continuation.
