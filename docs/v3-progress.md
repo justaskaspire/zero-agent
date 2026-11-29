@@ -233,3 +233,16 @@ Last updated: 2026-11-29
 - Added a pre-click heuristic that blocks common destructive/account-changing labels and URL action patterns.
 - Added unit coverage for label-based and URL-based blocking and a task-level assertion that the browser closes without clicking a blocked link.
 - This is defense in depth, not a full action-approval system. Arbitrary JavaScript, forms, payment and publishing controls remain unavailable; a robust per-action approval flow is still a release gate for consequential actions.
+
+
+### Evidence citation hardening
+
+- The claim verifier now constructs its allowed source-ID set from original-page evidence only, so a model cannot cite a discovery-only search snippet even when other original evidence exists.
+- The final citation audit now removes discovery-only and excerptless IDs, retaining only source records with original-page excerpts. The appendix labels discovery-only records as unverified leads.
+- Added regression tests for both cases. The complete automated suite is running on the newest citation-audit commit.
+
+### Latest full isolated preview acceptance
+
+- Preview workflow run [46245456344](https://github.com/justaskaspire/zero-agent/actions/runs/46245456344) completed successfully.
+- Verified on that candidate: preview Worker deployment/readiness, no-key DuckDuckGo Lite search, authenticated UI/API checks, Browser Run limits, multi-step navigation/click/extraction, and screenshot-based Workers AI visual inspection.
+- This preview result predates the newest citation-audit hardening commits; those changes must pass the current CI and preview workflow before release.
