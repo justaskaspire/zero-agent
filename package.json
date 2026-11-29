@@ -10,5 +10,8 @@
   },
   "devDependencies": {
     "wrangler": "^4.36.0"
+  },
+  "dependencies": {
+    "@cloudflare/playwright": "1.4.0"
   }
 }
