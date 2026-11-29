@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createTavilySearchTool } from "../web-search.js";
+import { createTavilySearchTool, createDuckDuckGoSearchTool, createWebSearchTool } from "../web-search.js";
 import { createDefaultToolRegistry } from "../tool-registry.js";
 import { buildEvidenceLedger } from "../evidence-ledger.js";
 
@@ -95,4 +95,91 @@ test("web search results become traceable evidence records", () => {
   assert.equal(ledger[0].year, 2025);
   assert.equal(ledger[0].excerpt, "An excerpt from the public web.");
   assert.match(ledger[0].source_id, /^ev_/);
+});
+
+
+test("DuckDuckGo Lite fallback parses organic results and unwraps redirect URLs", async () => {
+  const html = `
+    <table>
+      <tr><td><a class="result-link" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Farticle">Example &amp; Test</a></td></tr>
+      <tr><td class="result-snippet">An <b>example</b> snippet.</td></tr>
+      <tr><td><a class="result-link" href="https://example.org/guide">Example Guide</a></td></tr>
+      <tr><td class="result-snippet">Second useful result.</td></tr>
+      <tr><td><a class="result-link" href="https://sponsored.example/ad">Sponsored link</a></td></tr>
+      <tr><td class="result-snippet">Paid placement.</td></tr>
+    </table>`;
+  let requestedUrl = "";
+  const search = createDuckDuckGoSearchTool({
+    fetchImpl: async (url, options) => {
+      requestedUrl = url;
+      assert.equal(options.method, "GET");
+      assert.equal(options.redirect, "follow");
+      assert.ok(options.signal);
+      return {
+        ok: true,
+        status: 200,
+        url,
+        headers: new Headers({ "content-type": "text/html" }),
+        body: null,
+        text: async () => html
+      };
+    }
+  });
+  const result = await search("example topic");
+  assert.match(requestedUrl, /^https:\\/\\/lite\\.duckduckgo\\.com\\/lite\\/\\?q=/);
+  assert.equal(result.source, "DuckDuckGo Lite");
+  assert.equal(result.results.length, 2);
+  assert.equal(result.results[0].title, "Example & Test");
+  assert.equal(result.results[0].url, "https://example.com/article");
+  assert.equal(result.results[0].extract, "An example snippet.");
+  assert.equal(result.results[1].url, "https://example.org/guide");
+  assert.match(result.source_policy, /discovery hints/);
+});
+
+test("DuckDuckGo Lite rejects private/IP result URLs and provider redirects", async () => {
+  const html = `
+    <table>
+      <tr><td><a class="result-link" href="http://127.0.0.1/admin">Local host</a></td></tr>
+      <tr><td class="result-snippet">Private result.</td></tr>
+    </table>`;
+  const search = createDuckDuckGoSearchTool({
+    fetchImpl: async url => ({
+      ok: true, status: 200, url,
+      headers: new Headers(),
+      body: null,
+      text: async () => html
+    })
+  });
+  const result = await search("private network");
+  assert.equal(result.results.length, 0);
+
+  const redirected = createDuckDuckGoSearchTool({
+    fetchImpl: async () => ({
+      ok: true, status: 200, url: "https://evil.example/search",
+      headers: new Headers(),
+      body: null,
+      text: async () => html
+    })
+  });
+  await assert.rejects(() => redirected("redirect test"), /redirected outside/);
+});
+
+test("web search uses DuckDuckGo Lite when Tavily is not configured", async () => {
+  let calls = 0;
+  const search = createWebSearchTool({
+    apiKey: "",
+    fetchImpl: async url => {
+      calls += 1;
+      return {
+        ok: true, status: 200, url,
+        headers: new Headers(),
+        body: null,
+        text: async () => `<table><tr><td><a class="result-link" href="https://example.com">Example</a></td></tr><tr><td class="result-snippet">Example result.</td></tr></table>`
+      };
+    }
+  });
+  const result = await search("example search");
+  assert.equal(calls, 1);
+  assert.equal(result.source, "DuckDuckGo Lite");
+  assert.equal(result.results[0].url, "https://example.com/");
 });
