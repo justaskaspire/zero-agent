@@ -26,7 +26,17 @@ The branch already contains implementation modules for several planned milestone
 | V2.9 Reliability and security | Unit tests, bounded execution and request controls | Full adversarial tests, integration tests, concurrency and recovery tests, security review |
 | V3.0 release | Not complete | End-to-end acceptance tests and release gates |
 
-## Additional implementation in this continuation\n\n- Added `browser_task`, a bounded same-session browser workflow with at most five click visible links by exact accessible name, scroll, and extract steps. It does not execute arbitrary JavaScript, submit forms, or persist cookies between calls.\n- Registered the tool only when Browser Run and a non-empty explicit hostname allowlist are configured.\n- Updated the planner instructions so it can choose a bounded browser workflow after searching.\n- Added lightweight lexical relevance ranking for explicitly saved memories so the planner receives a smaller, more task-relevant context set instead of the newest ten records regardless of the current goal.\n- Tightened evidence verification: a model-generated `supported` status is downgraded to `unclear` if it has no valid source record with a non-empty excerpt.\n- Added parser and evidence regression tests.\n- Browser-task text extraction is now included in the run-scoped evidence ledger, so final synthesis can cite extracted page text.\n\n## Security changes in this continuation
+## Additional implementation in this continuation
+
+- Added `browser_task`, a bounded same-session browser workflow with at most five click visible links by exact accessible name, scroll, and extract steps. It does not execute arbitrary JavaScript, submit forms, or persist cookies between calls.
+- Registered the tool only when Browser Run and a non-empty explicit hostname allowlist are configured.
+- Updated the planner instructions so it can choose a bounded browser workflow after searching.
+- Added lightweight lexical relevance ranking for explicitly saved memories so the planner receives a smaller, more task-relevant context set instead of the newest ten records regardless of the current goal.
+- Tightened evidence verification: a model-generated `supported` status is downgraded to `unclear` if it has no valid source record with a non-empty excerpt.
+- Added parser and evidence regression tests.
+- Browser-task text extraction is now included in the run-scoped evidence ledger, so final synthesis can cite extracted page text.
+
+## Security changes in this continuation
 
 - Added regression cases for alternate numeric IPv4 representations of loopback and link-local metadata addresses.
 - Added regression cases for IPv6 literals, trailing-dot hostnames and hostname-suffix lookalikes.
@@ -36,15 +46,28 @@ The branch already contains implementation modules for several planned milestone
 
 The port restriction is intentionally conservative: browser destinations must use the default HTTP or HTTPS port. If a legitimate target requires a custom port, it should not be silently allowed; the policy needs an explicit reviewed change.
 
-## Document-ingestion constraint\n\nPDF parsing is intentionally not enabled yet. The current Cloudflare Workers Free CPU budget is 10 ms per invocation, and PDF parsing is CPU-bound; published serverless PDF tooling notes that ordinary multi-page documents can exceed this Free limit. Enabling server-side PDF parsing without a paid CPU budget would risk unreliable failures. A later implementation should either parse in the browser/client and send bounded extracted text, or use a separately approved compute/provider path. No paid service or plan upgrade has been enabled.\n\n## Verification status
+## Document-ingestion constraint
 
-- GitHub accepted the commits listed above on the development branch.\n- Opened draft PR #1 for integration visibility; it has not been merged. The branch contains a large historical delta from default `main` (309 commits reported by GitHub at PR creation), so do not merge until the intended v2.0 base and complete diff are reconciled.
+PDF parsing is intentionally not enabled yet. The current Cloudflare Workers Free CPU budget is 10 ms per invocation, and PDF parsing is CPU-bound; published serverless PDF tooling notes that ordinary multi-page documents can exceed this Free limit. Enabling server-side PDF parsing without a paid CPU budget would risk unreliable failures. A later implementation should either parse in the browser/client and send bounded extracted text, or use a separately approved compute/provider path. No paid service or plan upgrade has been enabled.
+
+## Verification status
+
+- GitHub accepted the commits listed above on the development branch.
+- Opened draft PR #1 for integration visibility; it has not been merged. The branch contains a large historical delta from default `main` (309 commits reported by GitHub at PR creation), so do not merge until the intended v2.0 base and complete diff are reconciled.
 - The available GitHub workflow-run lookup returned no runs for the latest commit. It only exposes pull-request-triggered runs in this integration, so this does **not** establish that push CI passed or failed.
-- GitHub Actions workflow run `46234945003` completed successfully for the branch head at PR-ready checkpoint `054f6cfeda585c73266c91571335022f97cb0189`. Its single job completed dependency installation, browser JavaScript syntax validation, and the full `npm test` suite successfully.\n- GitHub Actions workflow run `46235076281` completed successfully after browser-task extraction was added to the evidence ledger. The job completed dependency installation, browser application syntax validation, and the full test suite.\n- The Research Library UI was added after that run. Its markup and client-side logic were inspected, but the latest frontend changes have not yet received a confirmed fresh CI result.
+- GitHub Actions workflow run `46234945003` completed successfully for the branch head at PR-ready checkpoint `054f6cfeda585c73266c91571335022f97cb0189`. Its single job completed dependency installation, browser JavaScript syntax validation, and the full `npm test` suite successfully.
+- GitHub Actions workflow run `46235076281` completed successfully after browser-task extraction was added to the evidence ledger. The job completed dependency installation, browser application syntax validation, and the full test suite.
+- The Research Library UI was added after that run. Its markup and client-side logic were inspected, but the latest frontend changes have not yet received a confirmed fresh CI result.
 - No live Tavily search, Browser Run session, Workers AI vision request, D1 operation, Cron execution, or production deployment was performed during this continuation.
 - Do not treat the current browser security tests as a complete SSRF guarantee. DNS resolution and provider-side browser isolation still require explicit review and live testing.
 
-## Additional release engineering\n\n- Added `docs/v3-configuration.md` with safe secret handling, optional Tavily setup, browser hostname allowlist requirements, model overrides and free-tier constraints.\n\n- Added `docs/v3-acceptance.md` with explicit, testable V3.0 gates covering autonomy, research, browser safety, visual/document handling, evidence, memory, workspace, security and release. The release is intentionally marked NOT READY until the gates are proven.\n\n## Next implementation sequence
+## Additional release engineering
+
+- Added `docs/v3-configuration.md` with safe secret handling, optional Tavily setup, browser hostname allowlist requirements, model overrides and free-tier constraints.
+
+- Added `docs/v3-acceptance.md` with explicit, testable V3.0 gates covering autonomy, research, browser safety, visual/document handling, evidence, memory, workspace, security and release. The release is intentionally marked NOT READY until the gates are proven.
+
+## Next implementation sequence
 
 1. Obtain authoritative CI status through GitHub Actions or a local checkout.
 2. Add integration tests around Browser Run navigation, redirects, request interception, browser closure and failures.
