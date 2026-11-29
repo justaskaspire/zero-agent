@@ -97,3 +97,25 @@ test("evidence ledger indexes browser_task extraction steps", () => {
   assert.equal(ledger[0].url, "https://example.com/articles");
   assert.equal(ledger[0].excerpt, "The page states that the project began in 2024.");
 });
+
+test("final synthesis waits for browser_task extraction before reasoning", async () => {
+  let captured;
+  const registry = {
+    has: () => true,
+    execute: async (name, _input, context) => {
+      if (name === "browser_task") return {
+        url: "https://example.com",
+        title: "Research page",
+        actions: [{ action: "extract", url: "https://example.com/page", text: "Evidence excerpt." }]
+      };
+      captured = context;
+      return "synthesis complete";
+    }
+  };
+  const result = await executePlan({ tasks: [
+    { id: "browse", tool: "browser_task", input: '{"url":"https://example.com","steps":[{"action":"extract"}]}', depends_on: [] },
+    { id: "synthesis", tool: "think", input: "Synthesize the page.", depends_on: [] }
+  ] }, registry);
+  assert.deepEqual(result.plan[1].depends_on, ["browse"]);
+  assert.equal(captured.__zero_agent_evidence_ledger__[0].excerpt, "Evidence excerpt.");
+});
