@@ -43,7 +43,7 @@ export function createDuckDuckGoSearchTool({ fetchImpl = fetch } = {}) {
           : "DuckDuckGo search provider is unavailable.");
       }
       const contentType = response.headers?.get?.("content-type") || "";
-      if (contentType && !/text\\/html|application\\/xhtml\\+xml/i.test(contentType)) {
+      if (contentType && !/text\/html|application\/xhtml\+xml/i.test(contentType)) {
         throw new Error("DuckDuckGo search returned a non-HTML response.");
       }
       if (response.url) {
