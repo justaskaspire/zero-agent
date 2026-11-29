@@ -329,6 +329,23 @@ test("autonomous planner serializes structured input for read-only browser tools
   assert.deepEqual(result.result.steps, [{ action: "extract" }]);
 });
 
+test("autonomous planner defaults omitted browser_limits input to an empty string", async () => {
+  const registry = createToolRegistry();
+  registry.register({
+    name: "browser_limits",
+    description: "Read-only Browser Run limits.",
+    permission: "automatic",
+    inputSchema: { validate: value => value === "" },
+    handler: async input => ({ input })
+  });
+  const result = await executePlan({ tasks: [
+    { id: "limits", tool: "browser_limits", depends_on: [] }
+  ] }, registry);
+  assert.equal(result.action, "autonomous");
+  assert.deepEqual(result.result, { input: "" });
+});
+
+
 
 test("autonomous planner rejects cyclic task dependencies", async () => {
   const env = makeEnv({
