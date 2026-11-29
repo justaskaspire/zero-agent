@@ -19,7 +19,8 @@ export function auditAndAppendSources(answer, evidenceLedger = []) {
     const details = [
       item.provider,
       Number.isInteger(item.year) ? item.year : null,
-      item.discovery_only === true ? "discovery only — not verified" :\n      !(typeof item.excerpt === "string" && item.excerpt.trim()) ? "metadata only — no excerpt" : null
+      item.discovery_only === true ? "discovery only — not verified" :
+      !(typeof item.excerpt === "string" && item.excerpt.trim()) ? "metadata only — no excerpt" : null
     ].filter(Boolean).join(" · ");
     return `[${item.source_id}] ${item.title}${details ? " — " + details : ""}${item.url ? "\n" + item.url : item.doi ? "\nDOI: " + item.doi : ""}`;
   }).join("\n");
