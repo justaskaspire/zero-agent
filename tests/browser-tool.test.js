@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseAllowedDomains, validateBrowserUrl, parseVisualInput } from "../browser-tool.js";
+import { parseAllowedDomains, validateBrowserUrl, parseVisualInput, parseBrowserTaskInput } from "../browser-tool.js";
 import { createDefaultToolRegistry } from "../tool-registry.js";
 import { buildEvidenceLedger } from "../evidence-ledger.js";
 
@@ -132,4 +132,38 @@ test("visual observations become traceable evidence records", () => {
   assert.equal(ledger.length, 1);
   assert.equal(ledger[0].provider, "Browser Run + Workers AI vision");
   assert.equal(ledger[0].excerpt, "The line rises over the displayed period.");
+});
+
+test("browser task parser accepts bounded click, scroll, and extract steps", () => {
+  const task = parseBrowserTaskInput(JSON.stringify({
+    url: "https://example.com",
+    steps: [{ action: "click", text: "Research" }, { action: "scroll", direction: "down" }, { action: "extract" }]
+  }));
+  assert.equal(task.steps.length, 3);
+  assert.equal(task.steps[0].text, "Research");
+});
+
+test("browser task parser rejects excessive, malformed, and unsupported actions", () => {
+  assert.throws(() => parseBrowserTaskInput(JSON.stringify({ url: "https://example.com", steps: [] })));
+  assert.throws(() => parseBrowserTaskInput(JSON.stringify({
+    url: "https://example.com", steps: Array.from({ length: 6 }, () => ({ action: "extract" }))
+  })));
+  assert.throws(() => parseBrowserTaskInput(JSON.stringify({
+    url: "https://example.com", steps: [{ action: "evaluate", code: "alert(1)" }]
+  })));
+  assert.throws(() => parseBrowserTaskInput(JSON.stringify({
+    url: "https://example.com", steps: [{ action: "click", text: "x".repeat(101) }]
+  })));
+});
+
+test("browser_task is registered only with Browser Run and explicit allowlist", () => {
+  const base = { AI: { run: async () => ({ response: "ok" }) } };
+  const disabled = createDefaultToolRegistry({ env: base, model: "test", calculate: value => value });
+  const enabled = createDefaultToolRegistry({
+    env: { ...base, BROWSER: {}, BROWSER_ALLOWED_DOMAINS: "example.com" },
+    model: "test",
+    calculate: value => value
+  });
+  assert.equal(disabled.has("browser_task"), false);
+  assert.equal(enabled.has("browser_task"), true);
 });
