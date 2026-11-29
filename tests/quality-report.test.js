@@ -6,15 +6,18 @@ test("quality report exposes measurable execution and source checks without clai
   const report = buildQualityReport({
     action: "autonomous",
     execution: { completed: 3, total: 3 },
-    evidence_ledger: [{ source_id: "ev_a" }],
+    evidence_ledger: [{ source_id: "ev_a" }, { source_id: "ev_search", discovery_only: true }],
     recovery_attempted: true,
     recovery_succeeded: true
   }, { valid_ids: ["ev_a"], invalid_ids: [] });
   assert.equal(report.execution_complete, true);
   assert.equal(report.tasks_completed, 3);
-  assert.equal(report.evidence_records, 1);
+  assert.equal(report.evidence_records, 2);
+  assert.equal(report.original_page_evidence_records, 1);
+  assert.equal(report.discovery_only_records, 1);
   assert.equal(report.valid_source_citations, 1);
   assert.equal(report.recovery_succeeded, true);
+  assert.match(report.limits.join(" "), /discovery snippets are not claim-supporting evidence/);
   assert.match(report.limits.join(" "), /does not independently prove factual claims/);
 });
 
