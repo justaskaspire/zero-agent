@@ -94,4 +94,5 @@ User-uploaded PDF, DOCX, XLSX, PPTX parsing and scanned-document OCR are not req
 
 - [x] Approved `save_note` writes use a stable approval/task idempotency key and a deterministic D1 primary key with conflict-ignore semantics; replay cannot create a duplicate note row.
 - [x] Approval completion is fenced by both the current claim timestamp and its bounded lease window.
-- [ ] Exact-head CI and live D1/Cron interruption-and-resume still required. This narrow idempotency guarantee must not be generalized to future side-effect tools without their own idempotency design.
+- [x] GitHub Actions run [46255703046](https://github.com/justaskaspire/zero-agent/actions/runs/46255703046) passed on code commit `7b2af047f3c0dbb63c78d27ea68c296b470ead13`, including the full test suite, browser-app syntax, and preview Wrangler configuration.
+- [ ] Live D1/Cron interruption-and-resume still required. This narrow idempotency guarantee must not be generalized to future side-effect tools without their own idempotency design.
