@@ -160,3 +160,11 @@ Last updated: 2026-11-29
 - The agent now performs one final 20-second wait/retry when the capacity snapshot says a slot and acquisition are available but the provider still returns 429. It stops after that single retry and reports `quota_exceeded` if the provider continues to reject the launch.
 - The limits diagnostic no longer calls session history; it uses only the fast `BROWSER.limits()` RPC.
 - Added preview UI-asset and unauthenticated-API smoke checks. The next preview run tests the current candidate; production remains blocked until browser navigation and screenshot inspection succeed.
+
+
+### First successful Browser Run session
+
+- The latest isolated preview passed UI asset checks, API authentication checks, Browser Run capacity preflight, and successfully launched a real Browser Run session.
+- The browser navigated to `https://example.com`; the test then failed because Playwright's exact accessible-role locator did not resolve the page's visible link within 5 seconds. This is now a selector compatibility issue, not a Browser Run quota failure.
+- Replaced the click lookup with a read-only DOM scan that matches visible anchor text after whitespace/case normalization, then validates the resolved href against the task-scoped host allowlist before clicking.
+- Added regression coverage for normalized text, hidden links, and safe destination selection. The next preview run will repeat multi-step navigation and then screenshot inspection.
