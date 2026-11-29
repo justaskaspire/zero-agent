@@ -21,6 +21,7 @@ test("Android workspace includes narrow-screen, touch-target, and dynamic viewpo
 
 test("mobile navigation exposes state and supports Escape to close", () => {
   assert.match(app, /setAttribute\("aria-expanded",\s*String\(open\)\)/);
+  assert.match(app, /setAttribute\("aria-label",\s*open \? "Close menu" : "Open menu"\)/);
   assert.match(app, /event\.key === "Escape"/);
   assert.match(app, /classList\.remove\("open"\)/);
 });
