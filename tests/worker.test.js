@@ -1105,10 +1105,10 @@ test("job claims are fenced, retry-limited, and stale workers cannot finish recl
             return { meta: { changes: 1 } };
           }
           if (sql.includes("SET checkpoint_json = ?")) {
-            const [checkpoint_json, updated_at, id, token] = v;
+            const [checkpoint_json, updated_at, lease_until, id, token, now] = v;
             const row = rows.get(id);
-            if (!row || row.status !== "running" || row.claim_token !== token) return { meta: { changes: 0 } };
-            Object.assign(row, { checkpoint_json, updated_at });
+            if (!row || row.status !== "running" || row.claim_token !== token || row.lease_until < now) return { meta: { changes: 0 } };
+            Object.assign(row, { checkpoint_json, updated_at, lease_until });
             return { meta: { changes: 1 } };
           }
           if (sql.includes("SET status = 'failed'") && sql.includes("attempt_count >= max_attempts")) {
@@ -1150,11 +1150,16 @@ test("job claims are fenced, retry-limited, and stale workers cannot finish recl
   assert.equal(await store.saveJobCheckpoint("job-1", first.claim_token, {
     plan: [{ id: "step", tool: "think", input: "test", depends_on: [] }],
     task_results: {}, completed_task_ids: []
-  }), true);
-  assert.equal((await store.getJob("job-1")).checkpoint.plan[0].id, "step");
+  }, 200, 60_000), true);
+  const checkpointed = await store.getJob("job-1");
+  assert.equal(checkpointed.checkpoint.plan[0].id, "step");
+  assert.equal(checkpointed.lease_until, 60_200);
+  assert.equal(await store.saveJobCheckpoint("job-1", first.claim_token, {
+    plan: [], task_results: {}, completed_task_ids: []
+  }, 60_201, 60_000), false);
   assert.equal(await store.finishJob("job-1", "stale-token", "completed", { result: "stale" }), false);
 
-  const reclaimed = await store.claimNextJob(first.lease_until + 1, 60_000);
+  const reclaimed = await store.claimNextJob(checkpointed.lease_until + 1, 60_000);
   assert.equal(reclaimed.attempt_count, 2);
   assert.notEqual(reclaimed.claim_token, first.claim_token);
   assert.equal(await store.finishJob("job-1", first.claim_token, "completed", { result: "old worker" }), false);
