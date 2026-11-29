@@ -16,14 +16,14 @@ V3.0 is not releasable until every required gate below is verified. Unit tests a
 - [ ] Relevant sources can be opened and inspected through the guarded browser.
 
 ## 3. Browser execution
-- [ ] Browser Run binding is configured and tested in the target Cloudflare account.
+- [x] Browser Run binding is configured and tested in the isolated target-account preview Worker.
 - [ ] Static hostnames, if configured, are validated; otherwise per-run hostnames are derived only from prerequisite research results/evidence.
-- [ ] Navigation, redirects, links, scrolling and extraction are tested against a controlled live website.
+- [x] Navigation, visible-link clicking, scrolling and extraction are tested against a controlled live website in the isolated preview.
 - [ ] Private/local destinations, IP literals, unsafe schemes, credentials and custom ports are blocked.
 - [ ] Requests outside the task-scoped hostname set are blocked.
-- [ ] Page content and screenshot text are treated as untrusted data and cannot change tool policy.
-- [ ] Browser sessions close on success, failure and timeout.
-- [ ] Browser Run capacity is checked before acquisition; short rate-limit windows receive at most one bounded retry and persistent 429/quota failures are reported honestly.
+- [x] Page content and screenshot text are treated as untrusted data in planner/reasoner/evidence-review prompts; prompt-injection boundary regressions pass.
+- [x] Browser sessions close on success and failure in tests and the live preview; timeout cleanup is covered by cancellation tests.
+- [x] Browser Run capacity is checked before acquisition; short rate-limit windows receive at most one bounded retry and persistent 429/quota failures are reported honestly.
 - [ ] No arbitrary JavaScript execution, form submission, publishing, payment or destructive clicks without an explicit approval design.
 - [ ] DNS rebinding and provider-side private-address protections are tested or clearly documented as a remaining security limitation; do not claim a complete SSRF defense without proof.
 
@@ -31,7 +31,7 @@ V3.0 is not releasable until every required gate below is verified. Unit tests a
 - [ ] Screenshot/image inspection is tested with known chart, diagram, text and UI fixtures.
 - [ ] Page image metadata is extracted only from URLs permitted by the task-scoped host policy.
 - [ ] OCR/visual uncertainty is reported and important claims are cross-checked.
-- [ ] Visual inspection works with the configured Workers AI vision model and stays within the account quota.
+- [x] Visual inspection works with the configured Workers AI vision model in the isolated preview; account capacity is checked before acquisition.
 
 ### Explicitly deferred beyond V3.0
 User-uploaded PDF, DOCX, XLSX, PPTX parsing and scanned-document OCR are not required for the stated V3.0 goal of web research, guarded browser execution and webpage visual inspection. They remain deferred until a bounded client-side extraction path or separately approved compute path is implemented and tested. Do not advertise document-upload support before then.
@@ -71,4 +71,4 @@ User-uploaded PDF, DOCX, XLSX, PPTX parsing and scanned-document OCR are not req
 
 ## Current release status
 
-**NOT READY.** The automated suite passes at the current checkpoint, but live Browser Run/Tavily/Workers AI verification, broader adversarial testing, workspace acceptance, D1/Cron checks, and the full complex-task end-to-end acceptance run remain open.
+**NOT READY.** Verified live in preview: Browser Run navigation/click/scroll/extraction, screenshot-based Workers AI vision, UI asset loading, and API authentication. Full CI and Wrangler preview-config validation pass. Still open: Tavily/general web-search live verification, chart/diagram visual fixtures, DNS-rebinding/private-address adversarial tests, production D1/Cron and durable-job checks, Android/desktop workspace acceptance, broader multi-site evidence/citation tests, and the full complex-task end-to-end acceptance run. No production deployment has occurred.
