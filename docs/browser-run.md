@@ -2,7 +2,7 @@
 
 ## Current capabilities
 
-The `browser_open` tool opens one page and extracts its title, meta description, visible text, HTTP status, bounded links, and image metadata. `browser_task` supports a bounded sequence of up to five actions: click a visible link by exact accessible name, scroll, and extract. `browser_visual_inspect` captures one viewport screenshot and sends it to the configured Workers AI vision model to describe charts, diagrams, images, tables, or visible UI.
+The `browser_open` tool opens one page and extracts its title, meta description, visible text, HTTP status, bounded links, and image metadata. `browser_task` supports a bounded sequence of up to five actions: click a visible link by exact normalized visible text, scroll, and extract. `browser_visual_inspect` captures one viewport screenshot and sends it to the configured Workers AI vision model to describe charts, diagrams, images, tables, or visible UI.
 
 All three tools use Cloudflare Browser Run with `@cloudflare/playwright` 1.4.0. They are registered when the `BROWSER` binding is present and the optional hostname configuration is valid.
 
