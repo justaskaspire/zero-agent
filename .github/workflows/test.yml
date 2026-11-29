@@ -6,6 +6,7 @@ on:
       - main
       - feature/autonomous-core
       - experiment/phase-1-usability
+      - feature/v3-autonomous-research
   pull_request:
     branches:
       - main
