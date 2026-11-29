@@ -52,9 +52,14 @@ export default {
       if (!env.AGENT_API_KEY) missing.push("AGENT_API_KEY");
       if (!env.AI || typeof env.AI.run !== "function") missing.push("AI binding");
       if (!env.AGENT_RATE_LIMITER || typeof env.AGENT_RATE_LIMITER.limit !== "function") missing.push("AGENT_RATE_LIMITER binding");
+      const features = {
+        browser: Boolean(env.BROWSER),
+        general_web_search: typeof env.TAVILY_API_KEY === "string" && env.TAVILY_API_KEY.trim().length > 0,
+        persistence: Boolean(env.AGENT_DB && typeof env.AGENT_DB.prepare === "function")
+      };
       return missing.length
-        ? json({ ok: false, status: "not_ready", missing }, 503)
-        : json({ ok: true, status: "ready", version: "2.0.0" });
+        ? json({ ok: false, status: "not_ready", missing, features }, 503)
+        : json({ ok: true, status: "ready", version: "2.0.0", features });
     }
 
     if (url.pathname === "/api/approvals" || url.pathname.startsWith("/api/approvals/")) {
