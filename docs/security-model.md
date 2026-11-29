@@ -27,7 +27,7 @@ The first-party interface is served by the same Worker origin as its API. V2.1 r
 
 - No per-user ownership or tenant isolation.
 - Optional Tavily web search and a guarded one-page Browser Run inspector now exist on the development branch. Browser inspection requires an explicit hostname allowlist; DNS rebinding/private-address enforcement is not independently verified, so this is not yet a complete SSRF defense.
-- External search/page content is marked untrusted in the planner and tool context, but full prompt-injection isolation and claim-level evidence verification are not yet complete.
+- External search/page content is marked untrusted in planner, reasoning and evidence-review contexts. A model-assisted claim/evidence assessment and citation audit exist, but they are not independent proof of entailment or a complete prompt-injection isolation boundary.
 - Task timeout wrappers may not abort the underlying operation.
 - Running jobs cannot currently be cancelled.
 - Automated retention/deletion policy is not implemented.
