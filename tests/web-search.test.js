@@ -103,9 +103,9 @@ test("web search results become traceable evidence records", () => {
 test("DuckDuckGo Lite fallback parses organic results and unwraps redirect URLs", async () => {
   const html = `
     <table>
-      <tr><td><a class="result-link" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Farticle">Example &amp; Test</a></td></tr>
+      <tr><td><a class="result-link" rel="nofollow" href="https://example.com/article">Example &amp; Test</a></td></tr>
       <tr><td class="result-snippet">An <b>example</b> snippet.</td></tr>
-      <tr><td><a class="result-link" href="https://example.org/guide">Example Guide</a></td></tr>
+      <tr><td><a class="result-link" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.org%2Fguide">Example Guide</a></td></tr>
       <tr><td class="result-snippet">Second useful result.</td></tr>
       <tr><td><a class="result-link" href="https://sponsored.example/ad">Sponsored link</a></td></tr>
       <tr><td class="result-snippet">Paid placement.</td></tr>
@@ -114,9 +114,10 @@ test("DuckDuckGo Lite fallback parses organic results and unwraps redirect URLs"
   const search = createDuckDuckGoSearchTool({
     fetchImpl: async (url, options) => {
       requestedUrl = url;
-      assert.equal(options.method, "GET");
+      assert.equal(options.method, "POST");
       assert.equal(options.redirect, "follow");
       assert.ok(options.signal);
+      assert.match(options.body, /q=example\\+topic/);
       return {
         ok: true,
         status: 200,
@@ -128,7 +129,7 @@ test("DuckDuckGo Lite fallback parses organic results and unwraps redirect URLs"
     }
   });
   const result = await search("example topic");
-  assert.ok(requestedUrl.startsWith("https://lite.duckduckgo.com/lite/?q="));
+  assert.equal(requestedUrl, "https://lite.duckduckgo.com/lite/");
   assert.equal(result.source, "DuckDuckGo Lite");
   assert.equal(result.results.length, 2);
   assert.equal(result.results[0].title, "Example & Test");
