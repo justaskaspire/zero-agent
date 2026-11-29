@@ -40,7 +40,7 @@ The port restriction is intentionally conservative: browser destinations must us
 
 - GitHub accepted the commits listed above on the development branch.\n- Opened draft PR #1 for integration visibility; it has not been merged. The branch contains a large historical delta from default `main` (309 commits reported by GitHub at PR creation), so do not merge until the intended v2.0 base and complete diff are reconciled.
 - The available GitHub workflow-run lookup returned no runs for the latest commit. It only exposes pull-request-triggered runs in this integration, so this does **not** establish that push CI passed or failed.
-- No local test runner was available in this session.
+- GitHub Actions workflow run `46234945003` completed successfully for the branch head at PR-ready checkpoint `054f6cfeda585c73266c91571335022f97cb0189`. Its single job completed dependency installation, browser JavaScript syntax validation, and the full `npm test` suite successfully.\n- Subsequent evidence-verifier commits were pushed after that run; they still need a fresh CI run before being considered verified.
 - No live Tavily search, Browser Run session, Workers AI vision request, D1 operation, Cron execution, or production deployment was performed during this continuation.
 - Do not treat the current browser security tests as a complete SSRF guarantee. DNS resolution and provider-side browser isolation still require explicit review and live testing.
 
