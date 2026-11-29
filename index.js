@@ -405,12 +405,21 @@ export default {
           ? redact(error.stack).slice(0, 2000)
           : undefined
       });
-      return json({
+      const failure = {
         ok: false,
         error: "The agent could not complete the request.",
         code: "AGENT_EXECUTION_FAILED",
         failure_reason: classifyFailure(error)
-      }, 500);
+      };
+      // Optional diagnostic detail is disabled in production and enabled only
+      // on the isolated V3 preview Worker while live integration issues are debugged.
+      if (env.DEBUG_AGENT_ERRORS === "true") {
+        failure.debug = {
+          name: errorName,
+          message: redact(errorMessage).slice(0, 500)
+        };
+      }
+      return json(failure, 500);
     }
   }
 };
