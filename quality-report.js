@@ -2,7 +2,7 @@
  * ZERO AGENT v1.3 — deterministic execution-quality metadata.
  * This reports observable runtime checks; it is not a factuality score.
  */
-export function buildQualityReport(execution, citationAudit = null) {
+export function buildQualityReport(execution, citationAudit = null, evidenceVerification = null) {
   const completed = Number(execution?.execution?.completed || 0);
   const total = Number(execution?.execution?.total || 0);
   const evidenceCount = Array.isArray(execution?.evidence_ledger) ? execution.evidence_ledger.length : 0;
@@ -15,6 +15,8 @@ export function buildQualityReport(execution, citationAudit = null) {
     evidence_records: evidenceCount,
     valid_source_citations: validCitations,
     invalid_source_citations: invalidCitations,
+    evidence_verification_status: evidenceVerification?.status || "not_run",
+    evidence_claims_assessed: Array.isArray(evidenceVerification?.claims) ? evidenceVerification.claims.length : 0,
     recovery_attempted: Boolean(execution?.recovery_attempted),
     recovery_succeeded: Boolean(execution?.recovery_succeeded),
     limits: [
