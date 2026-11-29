@@ -40,7 +40,7 @@ export function validateBrowserUrl(value, allowedDomains) {
   }
   const host = url.hostname.toLowerCase();
   if (!isPublicHostname(host)) throw new Error("Private, local, and IP-literal browser destinations are blocked.");
-  if (!allowedDomains.some(domain => host === domain || host.endsWith("." + domain))) {
+  if (!isHostAllowed(host, allowedDomains)) {
     throw new Error("This hostname is not in BROWSER_ALLOWED_DOMAINS.");
   }
   url.hash = "";
@@ -61,7 +61,7 @@ export function createBrowserOpenTool({ browserBinding, allowedDomains, launchIm
     const url = validateBrowserUrl(target, requestDomains);
     const browser = await launchIsolatedBrowser(browserBinding, launchImpl, {
       guardrails: {
-        allowedDomains: requestDomains.flatMap(domain => [domain, "*." + domain])
+        allowedDomains: browserGuardrailDomains(requestDomains)
       }
     });
     const detachAbort = attachBrowserAbort(browser, context.signal);
@@ -76,7 +76,7 @@ export function createBrowserOpenTool({ browserBinding, allowedDomains, launchIm
           const permittedProtocol = requestUrl.protocol === "http:" || requestUrl.protocol === "https:";
           const permittedPort = !requestUrl.port;
           const permittedHost = isPublicHostname(requestUrl.hostname) &&
-            requestDomains.some(domain => requestUrl.hostname === domain || requestUrl.hostname.endsWith("." + domain));
+            isHostAllowed(requestUrl.hostname, requestDomains);
           if (permittedProtocol && permittedPort && permittedHost) await route.continue();
           else await route.abort("blockedbyclient");
         } catch {
@@ -177,7 +177,7 @@ export function createBrowserVisualTool({ browserBinding, allowedDomains, AI, mo
     const url = validateBrowserUrl(request.url, requestDomains);
     const browser = await launchIsolatedBrowser(browserBinding, launchImpl, {
       guardrails: {
-        allowedDomains: requestDomains.flatMap(domain => [domain, "*." + domain])
+        allowedDomains: browserGuardrailDomains(requestDomains)
       }
     });
     const detachAbort = attachBrowserAbort(browser, context.signal);
@@ -190,7 +190,7 @@ export function createBrowserVisualTool({ browserBinding, allowedDomains, AI, mo
           const permittedProtocol = requestUrl.protocol === "http:" || requestUrl.protocol === "https:";
           const permittedPort = !requestUrl.port;
           const permittedHost = isPublicHostname(requestUrl.hostname) &&
-            requestDomains.some(domain => requestUrl.hostname === domain || requestUrl.hostname.endsWith("." + domain));
+            isHostAllowed(requestUrl.hostname, requestDomains);
           if (permittedProtocol && permittedPort && permittedHost) await route.continue();
           else await route.abort("blockedbyclient");
         } catch {
@@ -299,7 +299,7 @@ export function createBrowserTaskTool({ browserBinding, allowedDomains, launchIm
     const requestDomains = resolveAllowedDomains(context, allowedDomains);
     const initialUrl = validateBrowserUrl(task.url, requestDomains);
     const browser = await launchIsolatedBrowser(browserBinding, launchImpl, {
-      guardrails: { allowedDomains: requestDomains.flatMap(domain => [domain, "*." + domain]) }
+      guardrails: { allowedDomains: browserGuardrailDomains(requestDomains) }
     });
     const detachAbort = attachBrowserAbort(browser, context.signal);
     const actions = [];
@@ -313,7 +313,7 @@ export function createBrowserTaskTool({ browserBinding, allowedDomains, launchIm
           const protocolOk = target.protocol === "http:" || target.protocol === "https:";
           const portOk = !target.port;
           const hostOk = isPublicHostname(target.hostname) &&
-            requestDomains.some(domain => target.hostname === domain || target.hostname.endsWith("." + domain));
+            isHostAllowed(target.hostname, requestDomains);
           if (protocolOk && portOk && hostOk) await route.continue();
           else await route.abort("blockedbyclient");
         } catch { await route.abort("blockedbyclient"); }
@@ -357,8 +357,29 @@ export function createBrowserTaskTool({ browserBinding, allowedDomains, launchIm
   };
 }
 
+function isHostAllowed(host, allowedDomains) {
+  const normalized = String(host || "").toLowerCase();
+  return allowedDomains.some(entry => {
+    if (typeof entry === "string") {
+      return normalized === entry || normalized.endsWith("." + entry);
+    }
+    if (!entry || typeof entry.host !== "string") return false;
+    return normalized === entry.host ||
+      (entry.subdomains === true && normalized.endsWith("." + entry.host));
+  });
+}
+
+function browserGuardrailDomains(allowedDomains) {
+  return allowedDomains.flatMap(entry => {
+    if (typeof entry === "string") return [entry, "*." + entry];
+    if (entry?.host && entry.subdomains === true) return [entry.host, "*." + entry.host];
+    return entry?.host ? [entry.host] : [];
+  });
+}
+
 function resolveAllowedDomains(context, configuredDomains) {
-  const domains = new Set(configuredDomains.filter(isPublicHostname));
+  const configured = configuredDomains.filter(isPublicHostname);
+  const exactHosts = new Set();
   const visited = new Set();
 
   function addSourceUrl(value) {
@@ -367,12 +388,12 @@ function resolveAllowedDomains(context, configuredDomains) {
       const url = new URL(value);
       if (!["http:", "https:"].includes(url.protocol) || url.username || url.password ||
           url.port || !isPublicHostname(url.hostname)) return;
-      domains.add(url.hostname.toLowerCase());
+      exactHosts.add(url.hostname.toLowerCase());
     } catch {}
   }
 
   function visit(value, depth = 0) {
-    if (!value || depth > 4 || domains.size >= 50) return;
+    if (!value || depth > 4 || exactHosts.size + configured.length >= 50) return;
     if (Array.isArray(value)) {
       for (const item of value) visit(item, depth + 1);
       return;
@@ -390,7 +411,10 @@ function resolveAllowedDomains(context, configuredDomains) {
   }
 
   for (const value of Object.values(context || {})) visit(value);
-  return [...domains].slice(0, 50);
+  const dynamic = [...exactHosts]
+    .filter(host => !configured.some(base => host === base || host.endsWith("." + base)))
+    .map(host => ({ host, subdomains: false }));
+  return [...configured, ...dynamic].slice(0, 50);
 }
 
 async function launchIsolatedBrowser(browserBinding, launchImpl, options) {
