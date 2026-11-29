@@ -80,6 +80,7 @@ test("web search results become traceable evidence records", () => {
     [{ id: "search_1", tool: "web_search" }],
     {
       search_1: {
+        source: "DuckDuckGo Lite",
         query: "research agents",
         results: [{
           title: "Research agents overview",
@@ -91,7 +92,8 @@ test("web search results become traceable evidence records", () => {
     }
   );
   assert.equal(ledger.length, 1);
-  assert.equal(ledger[0].provider, "Tavily Web Search");
+  assert.equal(ledger[0].provider, "DuckDuckGo Lite");
+  assert.equal(ledger[0].discovery_only, true);
   assert.equal(ledger[0].year, 2025);
   assert.equal(ledger[0].excerpt, "An excerpt from the public web.");
   assert.match(ledger[0].source_id, /^ev_/);
