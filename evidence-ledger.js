@@ -26,6 +26,16 @@ export function buildEvidenceLedger(tasks, taskResults) {
       });
     }
 
+    if (task.tool === "browser_visual_inspect" && typeof value.url === "string") {
+      candidates.push({
+        provider: "Browser Run + Workers AI vision",
+        title: value.title,
+        excerpt: value.observation,
+        url: value.url,
+        query: value.question
+      });
+    }
+
     if (task.tool === "browser_open" && typeof value.url === "string") {
       candidates.push({
         provider: "Browser Run",
