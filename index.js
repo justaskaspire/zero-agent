@@ -61,12 +61,17 @@ export default {
       }
       const features = {
         browser: Boolean(env.BROWSER),
-        general_web_search: typeof env.TAVILY_API_KEY === "string" && env.TAVILY_API_KEY.trim().length > 0,
+        general_web_search: true,
         persistence
       };
+      const providers = {
+        web_search: typeof env.TAVILY_API_KEY === "string" && env.TAVILY_API_KEY.trim()
+          ? "Tavily"
+          : "DuckDuckGo Lite"
+      };
       return missing.length
-        ? json({ ok: false, status: "not_ready", missing, features }, 503)
-        : json({ ok: true, status: "ready", version: "2.0.0", features });
+        ? json({ ok: false, status: "not_ready", missing, features, providers }, 503)
+        : json({ ok: true, status: "ready", version: "2.0.0", features, providers });
     }
 
     if (url.pathname === "/api/approvals" || url.pathname.startsWith("/api/approvals/")) {
