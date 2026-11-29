@@ -115,7 +115,7 @@ test("DuckDuckGo Lite fallback parses organic results and unwraps redirect URLs"
     fetchImpl: async (url, options) => {
       requestedUrl = url;
       assert.equal(options.method, "POST");
-      assert.equal(options.redirect, "follow");
+      assert.equal(options.redirect, "manual");
       assert.ok(options.signal);
       assert.match(options.body, /q=example\+topic/);
       return {
@@ -137,6 +137,22 @@ test("DuckDuckGo Lite fallback parses organic results and unwraps redirect URLs"
   assert.equal(result.results[0].extract, "An example snippet.");
   assert.equal(result.results[1].url, "https://example.org/guide");
   assert.match(result.source_policy, /discovery hints/);
+});
+
+test("DuckDuckGo Lite rejects redirects before following them", async () => {
+  let called = false;
+  const search = createDuckDuckGoSearchTool({
+    fetchImpl: async (_url, options) => {
+      called = true;
+      assert.equal(options.redirect, "manual");
+      return new Response(null, {
+        status: 302,
+        headers: { location: "http://127.0.0.1/private" }
+      });
+    }
+  });
+  await assert.rejects(() => search("redirect safety"), /provider is unavailable/);
+  assert.equal(called, true);
 });
 
 test("DuckDuckGo Lite rejects private/IP result URLs and provider redirects", async () => {
