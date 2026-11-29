@@ -58,15 +58,20 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           const endpoint = "https://zero-agent-v3-preview.justaskaspire.workers.dev/api/agent";
-          const response = await fetch(endpoint, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "Authorization": "Bearer " + process.env.PREVIEW_AGENT_API_KEY
-            },
-            body: JSON.stringify({ message: "Use web_search only to find official information about IANA example domains. Return the provider and up to three result titles and URLs. Do not use browser tools." }),
-            signal: AbortSignal.timeout(90000)
-          });
+          let response;
+          for (let attempt = 0; attempt < 6; attempt += 1) {
+            response = await fetch(endpoint, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + process.env.PREVIEW_AGENT_API_KEY
+              },
+              body: JSON.stringify({ message: "Use web_search only to find official information about IANA example domains. Return the provider and up to three result titles and URLs. Do not use browser tools." }),
+              signal: AbortSignal.timeout(90000)
+            });
+            if (response.status !== 401 || attempt === 5) break;
+            await new Promise(resolve => setTimeout(resolve, 2000));
+          }
           const data = await response.json();
           const result = Object.values(data.task_results || {}).find(value =>
             value && ["DuckDuckGo Lite", "Tavily"].includes(value.source) && Array.isArray(value.results)
