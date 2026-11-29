@@ -51,3 +51,16 @@ test("evidence verifier skips when no evidence is available", async () => {
   });
   assert.equal(verify.status, "skipped");
 });
+
+test("evidence verifier downgrades supported claims without excerpt-backed citations", async () => {
+  const titleOnly = [{ source_id: "ev_title1", provider: "Test", title: "Relevant title", excerpt: "" }];
+  const verify = await verifyEvidenceClaims("Claim.", titleOnly, {
+    AI: { run: async () => ({ response: JSON.stringify({ claims: [{
+      claim: "A claim based only on a title.",
+      status: "supported",
+      supporting_source_ids: ["ev_title1"]
+    }] }) }) }
+  });
+  assert.equal(verify.claims[0].status, "unclear");
+  assert.deepEqual(verify.claims[0].supporting_source_ids, []);
+});
