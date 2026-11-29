@@ -22,7 +22,6 @@ export function createDuckDuckGoSearchTool({ fetchImpl = fetch } = {}) {
     }
 
     const url = new URL(DDG_ENDPOINT);
-    url.searchParams.set("q", query);
     const controller = new AbortController();
     const externalSignal = context?.signal;
     const onAbort = () => controller.abort(externalSignal?.reason);
@@ -32,8 +31,14 @@ export function createDuckDuckGoSearchTool({ fetchImpl = fetch } = {}) {
     let html;
     try {
       const response = await fetchImpl(url.toString(), {
-        method: "GET",
-        headers: { "Accept": "text/html,application/xhtml+xml" },
+        method: "POST",
+        headers: {
+          "Accept": "text/html,application/xhtml+xml",
+          "Accept-Language": "en-US,en;q=0.9",
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": "Mozilla/5.0 (compatible; ZERO-AGENT/3.0; +https://github.com/justaskaspire/zero-agent)"
+        },
+        body: new URLSearchParams({ q: query }).toString(),
         redirect: "follow",
         signal: controller.signal
       });
@@ -60,6 +65,9 @@ export function createDuckDuckGoSearchTool({ fetchImpl = fetch } = {}) {
       externalSignal?.removeEventListener?.("abort", onAbort);
     }
 
+    if (/id=["']anomaly-modal|unusual traffic|complete the security check|g-recaptcha|captcha/i.test(html)) {
+      throw new Error("DuckDuckGo Lite returned a bot-check page; search is temporarily unavailable.");
+    }
     const results = parseDuckDuckGoLite(html).slice(0, 5);
     return {
       source: "DuckDuckGo Lite",
@@ -73,30 +81,28 @@ export function createDuckDuckGoSearchTool({ fetchImpl = fetch } = {}) {
 
 function parseDuckDuckGoLite(html) {
   if (typeof html !== "string" || !html) return [];
-  const rows = html.match(/<tr\b[\s\S]*?<\/tr>/gi) || [];
+  const anchors = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
+    .filter(match => /class\s*=\s*["'][^"']*\bresult-link\b/i.test(match[1]));
+  const snippets = [...html.matchAll(/<td\b([^>]*)>([\s\S]*?)<\/td>/gi)]
+    .filter(match => /class\s*=\s*["'][^"']*\bresult-snippet\b/i.test(match[1]));
   const results = [];
-  let current = null;
+  const seen = new Set();
 
-  for (const row of rows) {
-    const anchors = [...row.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)];
-    const link = anchors.find(match => /class\s*=\s*["'][^"']*\bresult-link\b/i.test(match[1]));
-    if (link) {
-      if (current) results.push(current);
-      const hrefMatch = link[1].match(/href\s*=\s*["']([^"']+)["']/i);
-      const title = decodeHtml(stripTags(link[2]));
-      const url = hrefMatch ? unwrapDuckDuckGoUrl(decodeHtml(hrefMatch[1])) : null;
-      current = title && url && !/sponsored link/i.test(title)
-        ? { title: title.slice(0, 300), extract: "", url }
-        : null;
-    }
-
-    const snippetMatch = row.match(/<td\b([^>]*)>([\s\S]*?)<\/td>/i);
-    if (current && snippetMatch && /class\s*=\s*["'][^"']*\bresult-snippet\b/i.test(snippetMatch[1])) {
-      current.extract = decodeHtml(stripTags(snippetMatch[2])).slice(0, 1800);
-    }
+  for (let index = 0; index < anchors.length && results.length < 5; index += 1) {
+    const anchor = anchors[index];
+    const hrefMatch = anchor[1].match(/href\s*=\s*["']([^"']+)["']/i);
+    const title = decodeHtml(stripTags(anchor[2]));
+    const url = hrefMatch ? unwrapDuckDuckGoUrl(decodeHtml(hrefMatch[1])) : null;
+    if (!title || !url || /sponsored link/i.test(title) || /^more info$/i.test(title) || seen.has(url)) continue;
+    const anchorEnd = anchor.index + anchor[0].length;
+    const nextAnchor = anchors[index + 1];
+    const nextAnchorPosition = nextAnchor ? nextAnchor.index : Number.POSITIVE_INFINITY;
+    const snippet = snippets.find(item => item.index > anchorEnd && item.index < nextAnchorPosition);
+    const extract = snippet ? decodeHtml(stripTags(snippet[2])).slice(0, 1800) : "";
+    results.push({ title: title.slice(0, 300), extract, url });
+    seen.add(url);
   }
-  if (current) results.push(current);
-  return results.filter(item => item.title && item.url);
+  return results;
 }
 
 function unwrapDuckDuckGoUrl(value) {
