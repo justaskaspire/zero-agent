@@ -148,6 +148,7 @@ function switchPanel(panel) {
   $("topTitle").firstChild.textContent = panel[0].toUpperCase() + panel.slice(1) + " ";
   $("sidebar").classList.remove("open");
   $("mobileMenu").setAttribute("aria-expanded", "false");
+  $("mobileMenu").setAttribute("aria-label", "Open menu");
   if (panel === "history") loadHistory();
   if (panel === "research") loadResearch();
   if (panel === "browser") loadBrowser();
@@ -418,11 +419,13 @@ $("mobileMenu").addEventListener("click", () => {
   const open = !$("sidebar").classList.contains("open");
   $("sidebar").classList.toggle("open", open);
   $("mobileMenu").setAttribute("aria-expanded", String(open));
+  $("mobileMenu").setAttribute("aria-label", open ? "Close menu" : "Open menu");
 });
 document.addEventListener("keydown", event => {
   if (event.key === "Escape" && $("sidebar").classList.contains("open")) {
     $("sidebar").classList.remove("open");
     $("mobileMenu").setAttribute("aria-expanded", "false");
+    $("mobileMenu").setAttribute("aria-label", "Open menu");
     $("mobileMenu").focus();
   }
 });
