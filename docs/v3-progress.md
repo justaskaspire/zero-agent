@@ -26,13 +26,13 @@ The branch already contains implementation modules for several planned milestone
 | V2.9 Reliability and security | Unit tests, bounded execution and request controls | Full adversarial tests, integration tests, concurrency and recovery tests, security review |
 | V3.0 release | Not complete | End-to-end acceptance tests and release gates |
 
-## Additional implementation in this continuation\n\n- Added `browser_task`, a bounded same-session browser workflow with at most five click/scroll/extract steps. It does not execute arbitrary JavaScript, submit forms, or persist cookies between calls.\n- Registered the tool only when Browser Run and a non-empty explicit hostname allowlist are configured.\n- Updated the planner instructions so it can choose a bounded browser workflow after searching.\n- Tightened evidence verification: a model-generated `supported` status is downgraded to `unclear` if it has no valid source record with a non-empty excerpt.\n- Added parser and evidence regression tests.\n\n## Security changes in this continuation
+## Additional implementation in this continuation\n\n- Added `browser_task`, a bounded same-session browser workflow with at most five click visible links by exact accessible name, scroll, and extract steps. It does not execute arbitrary JavaScript, submit forms, or persist cookies between calls.\n- Registered the tool only when Browser Run and a non-empty explicit hostname allowlist are configured.\n- Updated the planner instructions so it can choose a bounded browser workflow after searching.\n- Tightened evidence verification: a model-generated `supported` status is downgraded to `unclear` if it has no valid source record with a non-empty excerpt.\n- Added parser and evidence regression tests.\n\n## Security changes in this continuation
 
 - Added regression cases for alternate numeric IPv4 representations of loopback and link-local metadata addresses.
 - Added regression cases for IPv6 literals, trailing-dot hostnames and hostname-suffix lookalikes.
 - Browser navigation now rejects explicit non-default ports.
 - Browser subresource routing applies the same non-default-port restriction, not just the initial navigation.
-- The browser remains disabled unless both the Browser Run binding and an explicit hostname allowlist are configured.
+- The browser remains disabled unless both the Browser Run binding and an explicit hostname allowlist are configured. Autonomous link clicks are restricted to accessible-name-matched links; the tool does not click arbitrary buttons or submit forms.
 
 The port restriction is intentionally conservative: browser destinations must use the default HTTP or HTTPS port. If a legitimate target requires a custom port, it should not be silently allowed; the policy needs an explicit reviewed change.
 
