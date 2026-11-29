@@ -108,3 +108,10 @@ Last updated: 2026-11-29
 - Planner instructions require a limits check before browser work and tell the agent to stop retrying when capacity is exhausted.
 - Failure classification now identifies browser rate limits as `quota_exceeded`.
 - The preview workflow checks capacity first and only runs browser navigation/screenshot acceptance if the account reports an available acquisition. It never upgrades or uses paid Browser Run capacity.
+
+
+### Current automated checkpoint
+
+- GitHub Actions on commit `6300a639d6d09e1daaa3e69b55107022569e3530` passed the full test suite and `wrangler deploy --dry-run --config wrangler.preview.toml`.
+- New tests cover Browser Run limits reporting without session IDs, exact-host policy, capacity preflight, one bounded acquisition wait, visual screenshot handling, multi-step task lifecycle, and structured browser input normalization.
+- The live preview workflow is now being rerun with the `browser_limits` preflight so it can distinguish a short acquisition delay from a full concurrency/quota block before spending browser time.
