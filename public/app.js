@@ -140,7 +140,7 @@ function switchPanel(panel) {
   activePanel = panel;
   clearInterval(jobsRefreshTimer);
   jobsRefreshTimer = null;
-  for (const id of ["chat", "history", "research", "approvals", "goals", "jobs"]) {
+  for (const id of ["chat", "history", "research", "browser", "approvals", "goals", "jobs"]) {
     $(id + "View").classList.toggle("hidden", id !== panel);
     document.querySelector(`[data-panel="${id}"]`).classList.toggle("active", id === panel);
   }
@@ -148,6 +148,7 @@ function switchPanel(panel) {
   $("sidebar").classList.remove("open");
   if (panel === "history") loadHistory();
   if (panel === "research") loadResearch();
+  if (panel === "browser") loadBrowser();
   if (panel === "approvals") loadApprovals();
   if (panel === "goals") loadGoals();
   if (panel === "jobs") {
@@ -187,6 +188,47 @@ async function loadResearch() {
       title.textContent = record.title;
       const meta = document.createElement("p");
       meta.textContent = [record.provider, record.year, record.source_id].filter(Boolean).join(" · ");
+      const goal = document.createElement("p");
+      goal.textContent = "Research task: " + String(record.run_goal || "Saved run");
+      card.append(title, meta, goal);
+      renderEvidence(card, [record]);
+      list.append(card);
+    }
+  } catch (error) { makeEmpty(list, error.message); }
+}
+
+async function loadBrowser() {
+  const list = $("browserList");
+  list.replaceChildren();
+  try {
+    const data = await api("/api/history");
+    const runs = Array.isArray(data.runs) ? data.runs : [];
+    const records = [];
+    const seen = new Set();
+    for (const run of runs) {
+      const saved = run.result && typeof run.result === "object" ? run.result : null;
+      const ledger = Array.isArray(saved?.evidence_ledger) ? saved.evidence_ledger : [];
+      for (const record of ledger) {
+        if (!record || typeof record.source_id !== "string" ||
+            !String(record.provider || "").startsWith("Browser Run")) continue;
+        const identity = record.source_id + "|" + String(record.url || "");
+        if (seen.has(identity)) continue;
+        seen.add(identity);
+        records.push({ ...record, run_goal: run.goal, run_created_at: run.created_at });
+      }
+    }
+    if (!records.length) return makeEmpty(list, "No browser activity saved yet. Inspect a page during a research task to see it here.");
+    const heading = document.createElement("p");
+    heading.className = "empty-state";
+    heading.textContent = records.length + " inspected page or visual records.";
+    list.append(heading);
+    for (const record of records) {
+      const card = document.createElement("article");
+      card.className = "data-card";
+      const title = document.createElement("h3");
+      title.textContent = record.title;
+      const meta = document.createElement("p");
+      meta.textContent = [record.provider, record.source_id].filter(Boolean).join(" · ");
       const goal = document.createElement("p");
       goal.textContent = "Research task: " + String(record.run_goal || "Saved run");
       card.append(title, meta, goal);
@@ -345,6 +387,7 @@ document.querySelectorAll("[data-panel]").forEach(button => button.addEventListe
 document.querySelectorAll("[data-prompt]").forEach(button => button.addEventListener("click", () => sendMessage(button.dataset.prompt)));
 $("refreshHistory").addEventListener("click", loadHistory);
 $("refreshResearch").addEventListener("click", loadResearch);
+$("refreshBrowser").addEventListener("click", loadBrowser);
 $("refreshApprovals").addEventListener("click", loadApprovals);
 $("refreshGoals").addEventListener("click", loadGoals);
 $("refreshJobs").addEventListener("click", loadJobs);
