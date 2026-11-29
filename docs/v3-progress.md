@@ -306,3 +306,5 @@ Last updated: 2026-11-29
 - Acceptance checklist now records the Android-facing source-diversity diagnostic and contradiction warning as implemented. The broader evidence-quality gate remains open until cross-source conflict handling is validated against controlled fixtures and the latest CI/live-preview run passes.
 
 - Evidence review now receives each source's normalized retrieval timestamp alongside publication year. The reviewer is instructed not to confuse retrieval time with publication/update time and to flag freshness uncertainty for time-sensitive claims; regression tests cover the prompt and supplied timestamp.
+
+- Added a controlled contradictory-source regression fixture to ensure the verifier preserves the `contradicted` status and its excerpt-backed source IDs when two original sources disagree. This exercises model-output handling, not real-world model accuracy.
