@@ -143,6 +143,8 @@ test("DuckDuckGo Lite rejects private/IP result URLs and provider redirects", as
     <table>
       <tr><td><a class="result-link" href="http://127.0.0.1/admin">Local host</a></td></tr>
       <tr><td class="result-snippet">Private result.</td></tr>
+      <tr><td><a class="result-link" href="http://127.0.0.1.nip.io/admin">Private mapping host</a></td></tr>
+      <tr><td class="result-snippet">DNS-to-private result.</td></tr>
     </table>`;
   const search = createDuckDuckGoSearchTool({
     fetchImpl: async url => ({
