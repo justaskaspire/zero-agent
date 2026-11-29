@@ -31,3 +31,21 @@ test("quality report records incomplete execution and invalid source IDs", () =>
   assert.equal(report.tasks_completed, 1);
   assert.equal(report.invalid_source_citations, 1);
 });
+
+
+test("quality report includes source-diversity limits without treating hostnames as proof", () => {
+  const report = buildQualityReport({
+    action: "autonomous",
+    execution: { completed: 1, total: 1 },
+    evidence_ledger: [{ source_id: "ev_a" }]
+  }, null, {
+    status: "assessed",
+    claims: [],
+    source_diversity: {
+      distinct_hostnames: 1,
+      assessment: "single_hostname_only"
+    }
+  });
+  assert.equal(report.source_diversity.distinct_hostnames, 1);
+  assert.match(report.limits.join(" "), /not proof of independent sources/);
+});
