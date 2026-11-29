@@ -6,7 +6,7 @@ Last updated: 2026-11-29
 
 - Repository: `justaskaspire/zero-agent`
 - Development branch: `feature/v3-autonomous-research`
-- Latest reviewed commit: `200696abe97ba16b9a8aa87a7ef4945681f01751`
+- Latest reviewed commit: `0a0d108b52119171c99246fc2dc6c765d9dd2ce5`
 - Production remains on the existing v2.0.0 deployment. This work has not deployed to production and has not changed `main`.
 
 ## Current code audit
@@ -61,7 +61,7 @@ PDF parsing is intentionally not enabled yet. The current Cloudflare Workers Fre
 - GitHub Actions workflow run `46234945003` completed successfully for the branch head at PR-ready checkpoint `054f6cfeda585c73266c91571335022f97cb0189`. Its single job completed dependency installation, browser JavaScript syntax validation, and the full `npm test` suite successfully.
 - GitHub Actions workflow run `46235076281` completed successfully after browser-task extraction was added to the evidence ledger. The job completed dependency installation, browser application syntax validation, and the full test suite.
 - The Research Library UI and query-ranked memory retrieval were added after the last confirmed CI run. A direct JavaScript parse check caught and fixed an escaped-newline syntax issue in the UI; the latest UI script, browser tool, registry, memory module and Worker entrypoint now parse successfully in the available JavaScript runtime.
-- The memory-ranking function was directly exercised with representative relevance, tie-break and limit cases. These checks are not a substitute for the full npm test suite; no fresh CI result for the latest UI/memory commits is confirmed.
+- The memory-ranking function was directly exercised with representative relevance, tie-break and limit cases. These checks are not a substitute for the full npm test suite; no fresh CI result for the latest UI/memory/cancellation commits is confirmed. The timeout-abort path and browser close callback were also directly exercised with controlled runtime shims.
 - No live Tavily search, Browser Run session, Workers AI vision request, D1 operation, Cron execution, or production deployment was performed during this continuation.
 - Do not treat the current browser security tests as a complete SSRF guarantee. DNS resolution and provider-side browser isolation still require explicit review and live testing.
 
