@@ -184,3 +184,11 @@ Last updated: 2026-11-29
 - The error now includes the current page URL and up to ten bounded visible-link labels, allowing the next run to distinguish a changed test page, interstitial, or selector issue without another manual browser session.
 - Full CI and Wrangler preview-config validation passed on `b4e7cf01cfdff0344d87192cbde472ad2eaf4c95`.
 - Repeating the isolated preview with the expanded selector diagnostics before proceeding to screenshot inspection.
+
+
+### Current example.com test-page update
+
+- The selector diagnostics revealed that the live `https://example.com/` page now exposes a visible link labelled `learn more`, not the older `More information...` label used by the test.
+- The browser tool correctly refused to click a non-existent label; this was a stale test fixture, not a navigation or allowlist failure.
+- Updated the isolated preview acceptance task to click the currently visible `learn more` link. The destination remains subject to the same task-scoped host validation.
+- Re-running the preview to verify the click, extraction, and screenshot path.
