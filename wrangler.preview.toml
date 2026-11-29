@@ -1,0 +1,26 @@
+name = "zero-agent-v3-preview"
+main = "index.js"
+compatibility_date = "2026-11-27"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[ai]
+binding = "AI"
+
+[[ratelimits]]
+name = "AGENT_RATE_LIMITER"
+namespace_id = "2026112901"
+
+[ratelimits.simple]
+limit = 20
+period = 60
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[browser]
+binding = "BROWSER"
+
+[vars]
+BROWSER_ALLOWED_DOMAINS = "example.com,iana.org"
