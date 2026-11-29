@@ -434,7 +434,11 @@ export function isPotentiallyDestructiveBrowserLink(label, destination) {
   try { url = destination instanceof URL ? destination : new URL(String(destination)); }
   catch { return true; }
   const actionText = (url.pathname + " " + url.search).toLowerCase();
-  return /(?:^|[\/_?&=.-])(?:delete|destroy|remove-account|erase|purchase|checkout|pay-now|place-order|confirm-order|unsubscribe|cancel-subscription|transfer-funds|logout|signout)(?:$|[\\/_?&=.-])/i.test(actionText);
+  return [
+    "delete", "destroy", "remove-account", "erase", "purchase", "checkout",
+    "pay-now", "place-order", "confirm-order", "unsubscribe",
+    "cancel-subscription", "transfer-funds", "logout", "signout"
+  ].some(marker => actionText.includes(marker));
 }
 
 function isHostAllowed(host, allowedDomains) {
