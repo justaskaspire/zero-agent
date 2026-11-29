@@ -342,3 +342,10 @@ Last updated: 2026-11-29
 - Checkpoint writes now require the lease to still be valid at the write timestamp as well as matching the current claim token. An expired worker cannot revive its lease, even if a replacement worker has not claimed the job yet.
 - Updated the D1-store regression fixture to verify lease renewal, rejection after expiry, and successful reclaim by a newer worker. Existing claim-token fencing still prevents the stale worker from completing a reclaimed job.
 - Code and regression test are committed; automated CI has not yet been observed for this change. This is unit-level coverage only: a real D1/cron interruption-and-resume test is still required before the durable-work acceptance gate can pass.
+
+### Strict job completion lease fencing — 2026-11-29
+
+- Follow-up review found that claim-token fencing alone still allowed an expired worker to mark a job completed if no replacement worker had claimed it yet.
+- Job completion now also requires the claim lease to be valid at the completion timestamp. This matches checkpoint writes: expired workers cannot renew progress or finalize work.
+- Added regression coverage for an expired worker attempting late completion, and verified a currently leased worker can still finish.
+- CI status for the latest code commit must be checked before treating this change as verified. Live D1/cron recovery remains outstanding.
