@@ -82,16 +82,17 @@ function renderEvidence(article, records) {
   const panel = document.createElement("details");
   panel.className = "evidence-panel";
   const summary = document.createElement("summary");
-  summary.textContent = `Research sources (${records.length})`;
+  const discoveryCount = records.filter(record => record?.discovery_only === true).length;
+  summary.textContent = `Research sources (${records.length}) · ${records.length - discoveryCount} original · ${discoveryCount} discovery-only`;
   panel.append(summary);
   for (const record of records.slice(0, 12)) {
     if (!record || typeof record.title !== "string" || typeof record.source_id !== "string") continue;
     const item = document.createElement("div");
-    item.className = "evidence-item";
+    item.className = record.discovery_only === true ? "evidence-item discovery-only" : "evidence-item";
     const title = document.createElement("b");
     title.textContent = record.title;
     const meta = document.createElement("small");
-    meta.textContent = [record.source_id, record.provider, record.year].filter(Boolean).join(" · ");
+    meta.textContent = [record.source_id, record.provider, record.year, record.discovery_only === true ? "Discovery only — not claim support" : "Original source"].filter(Boolean).join(" · ");
     item.append(title, meta);
     if (typeof record.excerpt === "string" && record.excerpt) {
       const excerpt = document.createElement("p");
