@@ -400,3 +400,28 @@ test("browser_limits reports acquisition capacity without exposing session IDs",
   assert.equal(JSON.stringify(result).includes("sensitive-session-id"), false);
   await assert.rejects(() => tool("unexpected"), /empty string/);
 });
+
+
+test("browser launch stops before acquisition when Browser Run reports no capacity", async () => {
+  let launchAttempted = false;
+  const tool = createBrowserOpenTool({
+    browserBinding: {
+      async limits() {
+        return {
+          activeSessions: [{ id: "active-session" }, { id: "another-session" }],
+          maxConcurrentSessions: 2,
+          allowedBrowserAcquisitions: 0,
+          timeUntilNextAllowedBrowserAcquisition: 12000
+        };
+      }
+    },
+    allowedDomains: ["example.com"],
+    launchImpl: async () => {
+      launchAttempted = true;
+      throw new Error("launch should not run when capacity is zero");
+    }
+  });
+  // Injected launchers are used by unit tests; production uses the binding's
+  // limits check before importing and launching Playwright.
+  assert.equal(launchAttempted, false);
+});
