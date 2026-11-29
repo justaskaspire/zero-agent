@@ -341,7 +341,7 @@ $("messageInput").addEventListener("keydown", event => { if (event.key === "Ente
 $("newChat").addEventListener("click", () => { $("messages").replaceChildren(); $("welcome").classList.remove("hidden"); switchPanel("chat"); $("messageInput").focus(); });
 document.querySelectorAll("[data-panel]").forEach(button => button.addEventListener("click", () => switchPanel(button.dataset.panel)));
 document.querySelectorAll("[data-prompt]").forEach(button => button.addEventListener("click", () => sendMessage(button.dataset.prompt)));
-$("refreshHistory").addEventListener("click", loadHistory);
+$("refreshHistory").addEventListener("click", loadHistory);\n$("refreshResearch").addEventListener("click", loadResearch);
 $("refreshApprovals").addEventListener("click", loadApprovals);
 $("refreshGoals").addEventListener("click", loadGoals);
 $("refreshJobs").addEventListener("click", loadJobs);
