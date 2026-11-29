@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseAllowedDomains, validateBrowserUrl, parseVisualInput, parseBrowserTaskInput, validateBrowserTaskLink, createBrowserOpenTool, createBrowserVisualTool } from "../browser-tool.js";
+import { parseAllowedDomains, validateBrowserUrl, parseVisualInput, parseBrowserTaskInput, validateBrowserTaskLink, createBrowserOpenTool, createBrowserVisualTool, createBrowserTaskTool } from "../browser-tool.js";
 import { createDefaultToolRegistry } from "../tool-registry.js";
 import { buildEvidenceLedger } from "../evidence-ledger.js";
 
@@ -192,17 +192,28 @@ test("browser task link validation allows only allowlisted HTTP(S) destinations"
 });
 
 
-function makeFakeBrowser({ finalUrl = "https://example.com/research" } = {}) {
+function makeFakeBrowser({ finalUrl = null, clickHref = "/next" } = {}) {
   let routeHandler;
   let closeCount = 0;
+  let currentUrl = "";
   const page = {
     setDefaultNavigationTimeout() {},
     setDefaultTimeout() {},
     async route(_pattern, handler) { routeHandler = handler; },
-    async goto() { return { status: () => 200 }; },
-    url() { return finalUrl; },
+    async goto(url) { currentUrl = finalUrl || url; return { status: () => 200 }; },
+    url() { return currentUrl; },
     async title() { return "Research page"; },
     async screenshot() { return new Uint8Array([1, 2, 3]); },
+    async waitForLoadState() {},
+    async evaluate() {},
+    getByRole() {
+      const link = {
+        first() { return link; },
+        async getAttribute() { return clickHref; },
+        async click() { currentUrl = new URL(clickHref, currentUrl).toString(); }
+      };
+      return link;
+    },
     locator(selector) {
       if (selector === 'meta[name="description"]') return { getAttribute: async () => "A test page." };
       if (selector === "body") return { innerText: async () => "Visible page text." };
@@ -325,5 +336,35 @@ test("browser visual inspection uses a bounded screenshot and closes its browser
   assert.equal(result.observation, "The visible line trends upward.");
   assert.equal(visionRequest.model, "vision-test-model");
   assert.match(visionRequest.request.messages[1].content[1].image_url.url, /^data:image\/png;base64,/);
+  assert.equal(fake.getCloseCount(), 1);
+});
+
+
+test("browser_task performs bounded link navigation, scrolling, extraction and cleanup", async () => {
+  const fake = makeFakeBrowser();
+  const tool = createBrowserTaskTool({
+    browserBinding: {},
+    allowedDomains: [],
+    launchImpl: async (_binding, options) => {
+      assert.deepEqual(options.guardrails.allowedDomains, ["research.example.org", "*.research.example.org"]);
+      return fake.browser;
+    }
+  });
+  const result = await tool(JSON.stringify({
+    url: "https://research.example.org/start",
+    steps: [
+      { action: "click", text: "Next page" },
+      { action: "scroll", direction: "down" },
+      { action: "extract" }
+    ]
+  }), {
+    search: { results: [{ url: "https://research.example.org/start" }] }
+  });
+  assert.equal(result.actions.length, 4);
+  assert.equal(result.actions[1].action, "click");
+  assert.equal(result.actions[1].url, "https://research.example.org/next");
+  assert.equal(result.actions[2].action, "scroll");
+  assert.equal(result.actions[3].action, "extract");
+  assert.equal(result.actions[3].text, "Visible page text.");
   assert.equal(fake.getCloseCount(), 1);
 });
