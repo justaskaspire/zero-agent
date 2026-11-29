@@ -357,7 +357,7 @@ export function createBrowserTaskTool({ browserBinding, allowedDomains } = {}) {
 
 function attachBrowserAbort(browser, signal) {
   if (!signal || typeof signal.addEventListener !== "function") return () => {};
-  const onAbort = () => { Promise.resolve(browser.close()).catch(() => {}); };
+  const onAbort = () => { try { Promise.resolve(browser.close()).catch(() => {}); } catch {} };
   if (signal.aborted) onAbort();
   else signal.addEventListener("abort", onAbort, { once: true });
   return () => signal.removeEventListener("abort", onAbort);
