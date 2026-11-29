@@ -22,6 +22,7 @@ export function createScholarlyResearchTool({ fetchImpl = fetch } = {}) {
     if (!crossref.ok && !europePmc.ok) throw new Error("All scholarly research sources are unavailable.");
     return {
       query,
+      retrieved_at: new Date().toISOString(),
       ...(parsed.filters ? { filters: parsed.filters } : {}),
       scope: "Scholarly metadata and article records only; this is not general web search.",
       sources: [
