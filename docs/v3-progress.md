@@ -364,3 +364,12 @@ Last updated: 2026-11-29
 - Cancellation is currently pending-only: `cancelJob` updates rows only when status is `pending`. Running jobs cannot be cancelled through this store method, and no cancellation signal is propagated to active tool calls. The Android UI/API must not imply that running work can be stopped.
 - No retention/cleanup policy is implemented in the inspected store. History, memories, jobs and approvals have bounded list views, but bounded listing is not deletion/retention. Define and test cleanup before release.
 - D1 schema currently has no unique job-to-approval relation beyond the stable approval ID used by background jobs. Real D1/Cron interruption, recovery, and race tests remain open.
+
+
+### Approval action idempotency and expiry fencing — 2026-11-29
+
+- Approved tool execution now receives a stable execution key derived from the persisted approval ID and approved task ID. The key is passed as execution metadata, not mixed into model-visible task context.
+- The `save_note` action now requires this key and uses a deterministic memory ID with `INSERT ... ON CONFLICT(id) DO NOTHING`. A retry of the same approved action therefore cannot create a second memory row. A replay reports that the note already exists. This is idempotent for this D1 note-write action; it is not a general exactly-once guarantee for arbitrary future side-effect tools.
+- Approval completion now checks both the current claim timestamp and the five-minute bounded claim window. An expired worker cannot finalize the approval merely because a replacement worker has not yet reclaimed it.
+- Regression tests cover missing idempotency metadata, deterministic note IDs, duplicate replay behavior, stale claim fencing, and expiry without a newer claimant.
+- These changes are committed; the exact-head CI result is pending. Live D1/Cron interruption-and-resume testing remains open.
