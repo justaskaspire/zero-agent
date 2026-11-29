@@ -429,3 +429,13 @@ The six remaining workstreams are being advanced in parallel. This section recor
 - Completion is fenced in D1: a worker cannot mark a cancellation-requested job completed or awaiting approval.
 - This is cooperative, not hard interruption: an already-running provider/browser call may finish before the next checkpoint. It does not promise to interrupt arbitrary in-flight external actions.
 - The migration must be applied to the target D1 database before this code is deployed. No production migration or deployment was run.
+
+
+### Restricted no-key search fallback — 2026-11-29
+
+- Added a bounded fallback chain: configured Tavily or no-key DuckDuckGo Lite remains the general-search primary; when it fails, is blocked by a bot-check, or returns no usable hits, ZERO AGENT tries the official English Wikipedia API.
+- The fallback is explicitly labelled `Wikipedia (restricted fallback)`, carries the original provider failure reason, and states that it is not general-web coverage. It is never presented as a second general search engine or as independent corroboration.
+- Cancellation is respected: a task whose signal is already aborted does not start the fallback request.
+- Evidence-ledger provenance now preserves the actual fallback provider instead of incorrectly labelling it Tavily.
+- Added regression tests for provider bot-check fallback, empty-result fallback, cancellation, and source-provider provenance. CI on the exact resulting head is pending.
+- This improves graceful degradation but does **not** establish reliable general web search. No free independent general-search API with verified terms and stable access was confirmed; paid providers/keys were not added.
