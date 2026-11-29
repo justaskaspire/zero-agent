@@ -65,7 +65,7 @@ export function buildEvidenceLedger(tasks, taskResults) {
 
     if (task.tool === "web_search" && Array.isArray(value.results)) {
       for (const item of value.results) candidates.push({
-        provider: value.source === "DuckDuckGo Lite" ? "DuckDuckGo Lite" : "Tavily Web Search",
+        provider: cleanText(value.source, 80) || "Web Search",
         title: item?.title,
         excerpt: item?.extract,
         year: typeof item?.published_date === "string" ? Number.parseInt(item.published_date.slice(0, 4), 10) : undefined,
