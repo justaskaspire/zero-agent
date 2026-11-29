@@ -92,7 +92,7 @@ function renderEvidence(article, records) {
     const title = document.createElement("b");
     title.textContent = record.title;
     const meta = document.createElement("small");
-    meta.textContent = [record.source_id, record.provider, record.year, record.discovery_only === true ? "Discovery only — not claim support" : "Original source"].filter(Boolean).join(" · ");
+    meta.textContent = [record.source_id, record.provider, record.year, record.retrieved_at ? "Retrieved " + new Date(record.retrieved_at).toLocaleString() : null, record.discovery_only === true ? "Discovery only — not claim support" : "Original source"].filter(Boolean).join(" · ");
     item.append(title, meta);
     if (typeof record.excerpt === "string" && record.excerpt) {
       const excerpt = document.createElement("p");
@@ -189,7 +189,7 @@ async function loadResearch() {
       const title = document.createElement("h3");
       title.textContent = record.title;
       const meta = document.createElement("p");
-      meta.textContent = [record.provider, record.year, record.source_id].filter(Boolean).join(" · ");
+      meta.textContent = [record.provider, record.year, record.retrieved_at ? "Retrieved " + new Date(record.retrieved_at).toLocaleString() : null, record.source_id].filter(Boolean).join(" · ");
       const goal = document.createElement("p");
       goal.textContent = "Research task: " + String(record.run_goal || "Saved run");
       card.append(title, meta, goal);
@@ -230,7 +230,7 @@ async function loadBrowser() {
       const title = document.createElement("h3");
       title.textContent = record.title;
       const meta = document.createElement("p");
-      meta.textContent = [record.provider, record.source_id].filter(Boolean).join(" · ");
+      meta.textContent = [record.provider, record.retrieved_at ? "Retrieved " + new Date(record.retrieved_at).toLocaleString() : null, record.source_id].filter(Boolean).join(" · ");
       const goal = document.createElement("p");
       goal.textContent = "Research task: " + String(record.run_goal || "Saved run");
       card.append(title, meta, goal);
