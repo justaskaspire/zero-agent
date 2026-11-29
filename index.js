@@ -683,6 +683,7 @@ async function runAgent(message, env, options = {}) {
       followupRounds += 1;
     }
 
+    if (followupRounds >= 2 && completionStatus === "incomplete") completionStatus = "followup_limit_reached";
     const autonomy = {
       followup_rounds: followupRounds,
       completion_status: completionStatus,
