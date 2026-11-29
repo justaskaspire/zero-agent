@@ -77,14 +77,14 @@ export function createMemoryStore(db) {
     },
     async getJob(id) {
       const row = await db.prepare(
-        "SELECT id, goal, status, result_json, created_at, updated_at, lease_until, attempt_count, max_attempts, last_error, completed_at, checkpoint_json FROM agent_jobs WHERE id = ? LIMIT 1"
+        "SELECT id, goal, status, result_json, created_at, updated_at, lease_until, attempt_count, max_attempts, last_error, completed_at, checkpoint_json, cancel_requested_at FROM agent_jobs WHERE id = ? LIMIT 1"
       ).bind(id).first();
       return row ? {
         id: row.id, goal: row.goal, status: row.status,
         result: parseJson(row.result_json), created_at: row.created_at,
         updated_at: row.updated_at, lease_until: row.lease_until,
         attempt_count: Number(row.attempt_count || 0), max_attempts: Number(row.max_attempts || 3),
-        last_error: row.last_error || null, completed_at: row.completed_at || null, checkpoint: parseJson(row.checkpoint_json)
+        last_error: row.last_error || null, completed_at: row.completed_at || null, checkpoint: parseJson(row.checkpoint_json), cancel_requested_at: row.cancel_requested_at || null
       } : null;
     },
     async listJobs(limit = 20) {
@@ -136,13 +136,13 @@ export function createMemoryStore(db) {
       return job ? { ...job, claim_token: claimToken } : null;
     },
     async finishJob(id, claimToken, status, result, updatedAt = Date.now()) {
-      if (!["completed", "failed", "awaiting_approval"].includes(status)) throw new Error("Invalid job status.");
+      if (!["completed", "failed", "awaiting_approval", "cancelled"].includes(status)) throw new Error("Invalid job status.");
       if (typeof claimToken !== "string" || !claimToken) throw new Error("A valid job claim token is required.");
       const errorMessage = status === "failed" ? String(result?.error || "Job failed.").slice(0, 1000) : null;
       const completedAt = status === "awaiting_approval" ? null : updatedAt;
       const saved = await db.prepare(
-        "UPDATE agent_jobs SET status = ?, result_json = ?, last_error = ?, updated_at = ?, completed_at = ?, lease_until = 0, claim_token = NULL WHERE id = ? AND status = 'running' AND claim_token = ? AND lease_until >= ?"
-      ).bind(status, safeJson(result, 50000), errorMessage, updatedAt, completedAt, id, claimToken, updatedAt).run();
+        "UPDATE agent_jobs SET status = ?, result_json = ?, last_error = ?, updated_at = ?, completed_at = ?, lease_until = 0, claim_token = NULL WHERE id = ? AND status = 'running' AND claim_token = ? AND lease_until >= ? AND (? = 'cancelled' OR cancel_requested_at IS NULL)"
+      ).bind(status, safeJson(result, 50000), errorMessage, updatedAt, completedAt, id, claimToken, updatedAt, status).run();
       return Number(saved.meta?.changes || 0) === 1;
     },
     async resolveAwaitingJob(id, status, result, updatedAt = Date.now()) {
@@ -155,10 +155,17 @@ export function createMemoryStore(db) {
       return Number(saved.meta?.changes || 0) === 1;
     },
     async cancelJob(id, updatedAt = Date.now()) {
-      const cancelled = await db.prepare(
-        "UPDATE agent_jobs SET status = 'cancelled', updated_at = ?, lease_until = 0 WHERE id = ? AND status = 'pending'"
-      ).bind(updatedAt, id).run();
-      return Number(cancelled.meta?.changes || 0) === 1;
+      const pending = await db.prepare(
+        "UPDATE agent_jobs SET status = 'cancelled', updated_at = ?, completed_at = ?, lease_until = 0 WHERE id = ? AND status = 'pending'"
+      ).bind(updatedAt, updatedAt, id).run();
+      if (Number(pending.meta?.changes || 0) === 1) return { cancelled: true, requested: false };
+      const running = await db.prepare(
+        "UPDATE agent_jobs SET cancel_requested_at = COALESCE(cancel_requested_at, ?), updated_at = ? WHERE id = ? AND status = 'running' AND cancel_requested_at IS NULL"
+      ).bind(updatedAt, updatedAt, id).run();
+      if (Number(running.meta?.changes || 0) === 1) return { cancelled: false, requested: true };
+      const current = await createMemoryStore(db).getJob(id);
+      if (current?.status === 'running' && current.cancel_requested_at) return { cancelled: false, requested: true };
+      return null;
     },
     async createApproval({ id, taskId, tool, goal, pendingExecution, jobId = null, createdAt = Date.now() }) {
       await db.prepare(
