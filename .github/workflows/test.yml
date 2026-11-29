@@ -29,5 +29,7 @@ jobs:
         run: npm install
       - name: Check browser application JavaScript syntax
         run: node --check public/app.js
+      - name: Validate isolated preview Worker configuration
+        run: npx wrangler deploy --dry-run --config wrangler.preview.toml
       - name: Run test suite
         run: npm test
