@@ -30,7 +30,7 @@ The first-party Android web workspace's static HTML response receives a restrict
 ## Known limitations (not yet solved)
 
 - No per-user ownership or tenant isolation.
-- Optional Tavily web search and a guarded one-page Browser Run inspector now exist on the development branch. Browser inspection requires an explicit hostname allowlist; DNS rebinding/private-address enforcement is not independently verified, so this is not yet a complete SSRF defense.
+- Optional Tavily web search and guarded Browser Run tools exist on the development branch. Browser inspection requires the Browser Run binding and a hostname allowlist supplied either by static configuration or by prerequisite research/evidence scoped to the current task; DNS rebinding/private-address enforcement is not independently verified, so this is not yet a complete SSRF defense.
 - External search/page content is marked untrusted in planner, reasoning and evidence-review contexts. A model-assisted claim/evidence assessment and citation audit exist, but they are not independent proof of entailment or a complete prompt-injection isolation boundary.
 - Task timeout wrappers may not abort the underlying operation.
 - Running jobs cannot currently be cancelled.
@@ -48,4 +48,4 @@ Browser Run currently supports navigation, scrolling, extraction, and visible-li
 
 ## Browser-specific restriction
 
-`browser_open` is not registered unless the `BROWSER` binding and `BROWSER_ALLOWED_DOMAINS` variable are configured. The allowlist is intentionally explicit and limits each browser session to named hostnames and their subdomains. Obvious IP-literal and local destinations are rejected. DNS rebinding and private-address egress protection remain open security gates; unrestricted arbitrary-domain browsing is not enabled.
+Browser tools are not registered unless the `BROWSER` binding is configured. Each session receives an explicit allowlist: configured static hostnames (with their subdomains) and/or exact hostnames obtained from prerequisite research for that task. Obvious IP-literal and local destinations are rejected. DNS rebinding and private-address egress protection remain open security gates; unrestricted arbitrary-domain browsing is not enabled.
