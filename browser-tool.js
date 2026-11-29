@@ -138,7 +138,10 @@ function isPublicHostname(host) {
   if (!value || value === "localhost" || value.endsWith(".localhost") ||
       value.endsWith(".local") || value.endsWith(".internal") ||
       value.endsWith(".test") || value.endsWith(".invalid") ||
-      value.endsWith(".example") || value === "metadata.google.internal") return false;
+      value.endsWith(".example") || value.endsWith(".arpa") ||
+      value.endsWith(".home") || value.endsWith(".lan") ||
+      value.endsWith(".corp") || value.endsWith(".intranet") ||
+      value.endsWith(".onion") || value === "metadata.google.internal") return false;
   if (value.includes(":")) return false;
   if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(value)) return false;
   if (!value.includes(".") || value.length > 253) return false;
