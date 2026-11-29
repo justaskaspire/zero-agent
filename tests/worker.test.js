@@ -1045,9 +1045,9 @@ test("background jobs API creates, lists, reads, and cancels pending jobs", asyn
             row.checkpoint_json = checkpoint_json; row.updated_at = updated_at; return { meta: { changes: 1 } };
           }
           if (sql.includes("UPDATE agent_jobs SET status = 'cancelled'")) {
-            const row = rows.get(values[1]);
+            const row = rows.get(values[2]);
             if (!row || row.status !== "pending") return { meta: { changes: 0 } };
-            row.status = "cancelled"; row.updated_at = values[0]; return { meta: { changes: 1 } };
+            row.status = "cancelled"; row.updated_at = values[0]; row.completed_at = values[1]; return { meta: { changes: 1 } };
           }
           return { meta: { changes: 1 } };
         },
