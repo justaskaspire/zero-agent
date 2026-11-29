@@ -31,7 +31,7 @@ Last updated: 2026-11-29
 - Added tests that prove per-request routing continues for an allowed subdomain and blocks an unrelated hostname.
 - Added redirect-final-URL rejection and session-close tests.
 - Browser tools now derive task-scoped hostnames from prerequisite research result URLs and evidence records, while retaining optional static configured hostnames.
-- Dynamic hostnames are not persisted globally. If a URL is not in the static list or the task's prior research context, navigation is rejected.
+- Dynamic hostnames are exact-host only and not persisted globally. If a URL is not in the static list or the task's prior research context, navigation is rejected.
 - Existing private/local hostname, IP-literal, unsupported scheme, credential and custom-port checks remain in place.
 
 ## Verification
