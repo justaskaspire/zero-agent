@@ -189,6 +189,7 @@ export function createTavilySearchTool({ apiKey, fetchImpl = fetch } = {}) {
     const results = Array.isArray(payload?.results) ? payload.results : [];
     return {
       source: "Tavily",
+      retrieved_at: new Date().toISOString(),
       source_policy: "General public web search via Tavily basic search; coverage and ranking are provider-dependent, not exhaustive. Treat results as discovery hints and fetch original pages before supporting claims.",
       query,
       results: results.slice(0, 5).map(item => ({
