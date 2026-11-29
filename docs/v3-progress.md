@@ -35,7 +35,8 @@ The branch already contains implementation modules for several planned milestone
 - Tightened evidence verification: a model-generated `supported` status is downgraded to `unclear` if it has no valid source record with a non-empty excerpt.
 - Added parser and evidence regression tests.
 - Browser-task text extraction is now included in the run-scoped evidence ledger, so final synthesis can cite extracted page text.
-- One-page browser inspection now returns metadata for allowlisted images (alt text, URL and natural dimensions); screenshot vision remains the visual interpretation path.\n- Added a Browser Activity workspace view that filters saved evidence records to Browser Run sources.
+- One-page browser inspection now returns metadata for allowlisted images (alt text, URL and natural dimensions); screenshot vision remains the visual interpretation path.
+- Added a Browser Activity workspace view that filters saved evidence records to Browser Run sources.
 
 ## Security changes in this continuation
 
