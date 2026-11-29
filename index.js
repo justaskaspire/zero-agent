@@ -883,6 +883,7 @@ async function generateDirectAnswer(model, env, message, context = "") {
 function classifyFailure(error) {
   const message = error instanceof Error ? error.message : "";
   if (/timeout|time limit/i.test(message)) return "execution_timeout";
+  if (/429|rate limit|quota|capacity unavailable/i.test(message)) return "quota_exceeded";
   if (/unsupported tool|tool input|dependencies|task identifier|plan/i.test(message)) return "invalid_or_unsupported_plan";
   if (/AI|model/i.test(message)) return "model_failure";
   return "tool_or_execution_failure";
