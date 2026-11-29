@@ -1073,8 +1073,10 @@ test("background jobs awaiting approval are not marked completed", async () => {
   const store = createMemoryStore(db);
   assert.equal(await store.finishJob("job-waiting", "claim-token", "awaiting_approval", { action: "approval_required" }, 12345), true);
   assert.match(sqlText, /completed_at = \?/);
+  assert.match(sqlText, /lease_until >= \?/);
   assert.equal(values[3], 12345);
   assert.equal(values[4], null);
+  assert.equal(values[7], 12345);
 });
 
 test("job claims are fenced, retry-limited, and stale workers cannot finish reclaimed jobs", async () => {
@@ -1130,9 +1132,9 @@ test("job claims are fenced, retry-limited, and stale workers cannot finish recl
             return { meta: { changes: 1 } };
           }
           if (sql.includes("SET status = ?") && sql.includes("claim_token = ?")) {
-            const [status, result_json, last_error, updated_at, completed_at, id, token] = v;
+            const [status, result_json, last_error, updated_at, completed_at, id, token, now] = v;
             const row = rows.get(id);
-            if (!row || row.status !== "running" || row.claim_token !== token) return { meta: { changes: 0 } };
+            if (!row || row.status !== "running" || row.claim_token !== token || row.lease_until < now) return { meta: { changes: 0 } };
             Object.assign(row, { status, result_json, last_error, updated_at, completed_at, lease_until: 0, claim_token: null });
             return { meta: { changes: 1 } };
           }
@@ -1157,13 +1159,14 @@ test("job claims are fenced, retry-limited, and stale workers cannot finish recl
   assert.equal(await store.saveJobCheckpoint("job-1", first.claim_token, {
     plan: [], task_results: {}, completed_task_ids: []
   }, 60_201, 60_000), false);
-  assert.equal(await store.finishJob("job-1", "stale-token", "completed", { result: "stale" }), false);
+  assert.equal(await store.finishJob("job-1", first.claim_token, "completed", { result: "late completion" }, 60_201), false);
+  assert.equal(await store.finishJob("job-1", "stale-token", "completed", { result: "stale" }, 60_201), false);
 
   const reclaimed = await store.claimNextJob(checkpointed.lease_until + 1, 60_000);
   assert.equal(reclaimed.attempt_count, 2);
   assert.notEqual(reclaimed.claim_token, first.claim_token);
   assert.equal(await store.finishJob("job-1", first.claim_token, "completed", { result: "old worker" }), false);
-  assert.equal(await store.finishJob("job-1", reclaimed.claim_token, "completed", { result: "correct worker" }), true);
+  assert.equal(await store.finishJob("job-1", reclaimed.claim_token, "completed", { result: "correct worker" }, 70_000), true);
   assert.equal((await store.getJob("job-1")).status, "completed");
 
   await store.createJob({ id: "job-retry", goal: "retry exhaustion", createdAt: 200 });
