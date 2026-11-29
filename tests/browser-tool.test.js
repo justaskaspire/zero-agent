@@ -376,20 +376,22 @@ test("browser_task performs bounded link navigation, scrolling, extraction and c
 
 
 test("browser_limits reports acquisition capacity without exposing session IDs", async () => {
+  const limitsMethod = async () => ({
+    activeSessions: [{ id: "sensitive-session-id" }],
+    maxConcurrentSessions: 2,
+    allowedBrowserAcquisitions: 0,
+    timeUntilNextAllowedBrowserAcquisition: 18000
+  });
+  const historyMethod = async () => [{
+    sessionId: "sensitive-session-id",
+    closeReasonText: "NormalClosure",
+    startTime: 1000,
+    endTime: 2500
+  }];
+  Object.defineProperty(limitsMethod, "bind", { get() { throw new Error("RPC methods cannot be bound."); } });
+  Object.defineProperty(historyMethod, "bind", { get() { throw new Error("RPC methods cannot be bound."); } });
   const tool = createBrowserLimitsTool({
-    browserBinding: {},
-    limitsImpl: async () => ({
-      activeSessions: [{ id: "sensitive-session-id" }],
-      maxConcurrentSessions: 2,
-      allowedBrowserAcquisitions: 0,
-      timeUntilNextAllowedBrowserAcquisition: 18000
-    }),
-    historyImpl: async () => [{
-      sessionId: "sensitive-session-id",
-      closeReasonText: "NormalClosure",
-      startTime: 1000,
-      endTime: 2500
-    }]
+    browserBinding: { limits: limitsMethod, history: historyMethod }
   });
   const result = await tool("");
   assert.equal(result.active_sessions, 1);
