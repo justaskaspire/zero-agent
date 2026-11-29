@@ -6,7 +6,7 @@ Last updated: 2026-11-29
 
 - Repository: `justaskaspire/zero-agent`
 - Development branch: `feature/v3-autonomous-research`
-- Latest reviewed commit: `72f15db463ae64c9a73c3bf223f1d0f7317c535d`
+- Latest reviewed commit: `707f29a19fcecbee422946ce20161252cbafb45e`
 - Production remains on the existing v2.0.0 deployment. This work has not deployed to production and has not changed `main`.
 
 ## Current code audit
@@ -17,18 +17,18 @@ The branch already contains implementation modules for several planned milestone
 |---|---|---|
 | V2.1 Security foundation | CORS no longer grants arbitrary origins; API key and rate limiter checks; bounded inputs; fixed trusted tool registry | Review endpoint consistency, single-operator authorization scope, rate-limit key scope, retention, cancellation, and live behavior |
 | V2.2 General web search | Optional Tavily adapter, normalized result records, evidence-ledger integration, secret-gated registration | Configure `TAVILY_API_KEY` outside source control and run controlled live search; add provider abstraction/fallback if justified |
-| V2.3 Browser foundation | Cloudflare Browser Run binding, Playwright adapter, one-page text/link inspection, hostname allowlist, redirect/final-URL validation, guarded subrequests, bounded multi-step browser task tool (navigate/click/scroll/extract) | Dynamic-page and live Browser Run tests, stronger DNS/network-boundary review, session/navigation recovery, popup/new-tab handling |
+| V2.3 Browser foundation | Cloudflare Browser Run binding, Playwright adapter, one-page text/link inspection, hostname allowlist, redirect/final-URL validation, guarded subrequests, bounded multi-step browser task tool (navigate/click named links/scroll/extract) | Dynamic-page and live Browser Run tests, stronger DNS/network-boundary review, session/navigation recovery, popup/new-tab handling |
 | V2.4 Visual inspection | Single-viewport screenshot analysis through Workers AI vision; page visuals can be queried through browser visual inspection | User uploads, PDF/document parsing, file storage, size limits, page/figure extraction, visual test fixtures |
 | V2.5 Evidence assessment | Evidence ledger, citation-ID audit, model-assisted claim/evidence assessment; supported claims now require at least one known citation with a non-empty excerpt | Independent corroboration, stronger claim-to-excerpt mapping, contradiction handling, calibrated evaluation; model assessment is not proof |
 | V2.6 Autonomous execution | Bounded planner, dependency execution, limited recovery/replanning and completion evaluation | General observe-act-evaluate-replan loop across browser tasks, stronger task budgets and recovery evaluations |
-| V2.7 Durable workflows and memory | D1 history, memories, goals, approvals, jobs and task checkpoints | Evaluate Cloudflare Workflows, cancellation, cleanup/retention, memory retrieval quality and operational verification |
+| V2.7 Durable workflows and memory | D1 history, memories, goals, approvals, jobs and task checkpoints; lexical query-relevance memory ranking | Evaluate Cloudflare Workflows, cancellation, cleanup/retention, semantic retrieval quality and operational verification |
 | V2.8 Research workspace | Existing chat, history, approvals, goals and jobs panels; added a Research Library view that aggregates unique evidence records from saved runs | Dedicated browser activity, file upload/document viewer, live activity and visual artifact previews |
 | V2.9 Reliability and security | Unit tests, bounded execution and request controls | Full adversarial tests, integration tests, concurrency and recovery tests, security review |
 | V3.0 release | Not complete | End-to-end acceptance tests and release gates |
 
 ## Additional implementation in this continuation
 
-- Added `browser_task`, a bounded same-session browser workflow with at most five click visible links by exact accessible name, scroll, and extract steps. It does not execute arbitrary JavaScript, submit forms, or persist cookies between calls.
+- Added `browser_task`, a bounded same-session browser workflow with at most five steps: click visible links by exact accessible name, scroll, and extract. It does not execute arbitrary JavaScript, submit forms, or persist cookies between calls.
 - Registered the tool only when Browser Run and a non-empty explicit hostname allowlist are configured.
 - Updated the planner instructions so it can choose a bounded browser workflow after searching.
 - Added lightweight lexical relevance ranking for explicitly saved memories so the planner receives a smaller, more task-relevant context set instead of the newest ten records regardless of the current goal.
@@ -53,11 +53,11 @@ PDF parsing is intentionally not enabled yet. The current Cloudflare Workers Fre
 ## Verification status
 
 - GitHub accepted the commits listed above on the development branch.
-- Opened draft PR #1 for integration visibility; it has not been merged. The branch contains a large historical delta from default `main` (309 commits reported by GitHub at PR creation), so do not merge until the intended v2.0 base and complete diff are reconciled.
+- Opened PR #1 targeting `experiment/phase-1-usability` (the deployed v2.0.0 branch) for integration review; it is open and unmerged. The current comparison is 67 commits and 27 changed files ahead of the v2.0 branch. Do not merge until the full diff is reviewed and all release gates pass.
 - The available GitHub workflow-run lookup returned no runs for the latest commit. It only exposes pull-request-triggered runs in this integration, so this does **not** establish that push CI passed or failed.
 - GitHub Actions workflow run `46234945003` completed successfully for the branch head at PR-ready checkpoint `054f6cfeda585c73266c91571335022f97cb0189`. Its single job completed dependency installation, browser JavaScript syntax validation, and the full `npm test` suite successfully.
 - GitHub Actions workflow run `46235076281` completed successfully after browser-task extraction was added to the evidence ledger. The job completed dependency installation, browser application syntax validation, and the full test suite.
-- The Research Library UI was added after that run. Its markup and client-side logic were inspected, but the latest frontend changes have not yet received a confirmed fresh CI result.
+- The Research Library UI and query-ranked memory retrieval were added after the last confirmed CI run. Their latest changes have not yet received a confirmed fresh CI result.
 - No live Tavily search, Browser Run session, Workers AI vision request, D1 operation, Cron execution, or production deployment was performed during this continuation.
 - Do not treat the current browser security tests as a complete SSRF guarantee. DNS resolution and provider-side browser isolation still require explicit review and live testing.
 
@@ -69,7 +69,7 @@ PDF parsing is intentionally not enabled yet. The current Cloudflare Workers Fre
 
 ## Next implementation sequence
 
-1. Obtain authoritative CI status through GitHub Actions or a local checkout.
+1. Obtain authoritative CI status for the latest frontend and memory changes through GitHub Actions or a local checkout.
 2. Add integration tests around Browser Run navigation, redirects, request interception, browser closure and failures.
 3. Extend browser capability beyond one-page inspection with bounded, explicit navigation and interaction primitives.
 4. Implement document intake and extraction with strict size/type limits and evidence locators.
