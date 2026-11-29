@@ -61,12 +61,13 @@ export function buildEvidenceLedger(tasks, taskResults) {
 
     if (task.tool === "web_search" && Array.isArray(value.results)) {
       for (const item of value.results) candidates.push({
-        provider: "Tavily Web Search",
+        provider: value.source === "DuckDuckGo Lite" ? "DuckDuckGo Lite" : "Tavily Web Search",
         title: item?.title,
         excerpt: item?.extract,
         year: typeof item?.published_date === "string" ? Number.parseInt(item.published_date.slice(0, 4), 10) : undefined,
         url: item?.url,
-        query: value.query
+        query: value.query,
+        discovery_only: true
       });
     }
 
@@ -105,9 +106,11 @@ export function buildEvidenceLedger(tasks, taskResults) {
         ...(url ? { url } : {}),
         ...(cleanText(candidate.excerpt, MAX_EXCERPT_CHARS) ? { excerpt: cleanText(candidate.excerpt, MAX_EXCERPT_CHARS) } : {}),
         ...(cleanText(candidate.query, 180) ? { query: cleanText(candidate.query, 180) } : {}),
+        ...(candidate.discovery_only === true ? { discovery_only: true } : {}),
         task_id: taskId
       };
       if (existing) {
+        if (candidate.discovery_only !== true) delete existing.discovery_only;
         if (!existing.providers.includes(record.provider)) existing.providers.push(record.provider);
         for (const field of ["authors", "year", "journal", "doi", "url", "excerpt", "query"]) {
           if ((existing[field] === undefined || existing[field] === null || existing[field] === "") && record[field] !== undefined) existing[field] = record[field];
