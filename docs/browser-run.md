@@ -2,7 +2,7 @@
 
 ## What V2.3 currently provides
 
-The optional `browser_open` tool opens one page, extracts its title, meta description, visible text, HTTP status, and a bounded list of links. It uses Cloudflare Browser Run with `@cloudflare/playwright` 1.4.0. The tool is registered only when both the `BROWSER` binding and `BROWSER_ALLOWED_DOMAINS` configuration are present.
+The optional `browser_open` tool opens one page, extracts its title, meta description, visible text, HTTP status, and a bounded list of links. The `browser_visual_inspect` tool captures one viewport screenshot and sends it to the configured Workers AI vision model to describe charts, diagrams, images, tables, or visible UI. Both use Cloudflare Browser Run with `@cloudflare/playwright` 1.4.0. The tool is registered only when both the `BROWSER` binding and `BROWSER_ALLOWED_DOMAINS` configuration are present.
 
 ## Configuration (development branch only)
 
@@ -12,7 +12,7 @@ The optional `browser_open` tool opens one page, extracts its title, meta descri
 4. Each configured base hostname permits that hostname and its subdomains. Do not add broad or untrusted domains.
 5. Keep the development Worker and production Worker separate until the feature passes live tests and receives a release decision.
 
-No Cloudflare API token is embedded in this code. The binding is the supported Worker integration.
+No Cloudflare API token is embedded in this code. The binding is the supported Worker integration. Visual inspection reuses the existing Workers AI binding and may consume Workers AI quota; free usage is limited and not unlimited.
 
 ## Safety controls
 
@@ -20,7 +20,8 @@ No Cloudflare API token is embedded in this code. The binding is the supported W
 - Browser Run session guardrails restrict network requests to configured hostnames and their subdomains.
 - A Playwright request route also rejects requests outside the configured hostnames.
 - Navigation is limited to one page, 15 seconds, 12,000 characters of visible text, and 30 returned links.
-- The page's visible content and links are untrusted data, never agent instructions.
+- The page's visible content, links, and screenshot text are untrusted data, never agent instructions.
+- Visual analysis is model-generated, can misread small text/charts, and must be cross-checked against page text or independent sources for important claims.
 
 ## Important security limitation
 
