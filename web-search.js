@@ -39,7 +39,7 @@ export function createDuckDuckGoSearchTool({ fetchImpl = fetch } = {}) {
           "User-Agent": "Mozilla/5.0 (compatible; ZERO-AGENT/3.0; +https://github.com/justaskaspire/zero-agent)"
         },
         body: new URLSearchParams({ q: query }).toString(),
-        redirect: "follow",
+        redirect: "manual",
         signal: controller.signal
       });
       if (!response || !response.ok) {
