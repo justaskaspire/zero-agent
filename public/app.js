@@ -72,6 +72,13 @@ Tool: ${data.approval.tool || "unknown"}`);
   if (data.execution) pieces.push(`Tasks completed: ${data.execution.completed}/${data.execution.total}`);
   if (data.quality_report) pieces.push(`Quality checks: ${data.quality_report.evidence_records} evidence records · ${data.quality_report.valid_source_citations} valid citations · ${data.quality_report.invalid_source_citations} invalid citations`);
   if (data.evidence_verification?.status === "assessed") pieces.push(`Evidence review: ${data.evidence_verification.claims?.length || 0} claims assessed · ${data.evidence_verification.counts?.supported || 0} supported · ${data.evidence_verification.counts?.partially_supported || 0} partial · ${data.evidence_verification.counts?.unsupported || 0} unsupported · ${data.evidence_verification.counts?.contradicted || 0} contradicted (AI-assisted, not proof)`);
+  if (data.evidence_verification?.status === "assessed" && data.evidence_verification.source_diversity) {
+    const diversity = data.evidence_verification.source_diversity;
+    pieces.push(`Source diversity: ${diversity.distinct_source_urls || 0} original URLs across ${diversity.distinct_hostnames || 0} hostnames (hostname count is not proof of independent sources)`);
+  }
+  if (data.evidence_verification?.status === "assessed" && (data.evidence_verification.counts?.contradicted || 0) > 0) {
+    pieces.push("Warning: the evidence review found claims with conflicting source evidence. Check the cited excerpts before relying on them.");
+  }
   if (data.autonomy) pieces.push(`Autonomy: ${data.autonomy.followup_rounds || 0} follow-up rounds · ${data.autonomy.completion_status || "not evaluated"} · budget ${data.autonomy.task_budget || "n/a"} tasks`);
   if (Array.isArray(data.plan) && data.plan.length) pieces.push("Plan:\n" + data.plan.map(t => `• ${t.id}: ${t.tool} — ${t.status}`).join("\n"));
   return pieces.join("\n\n") || "The agent returned a response without a displayable result.";
