@@ -805,8 +805,31 @@ test("stale approval workers cannot finish an approval reclaimed by a newer work
   assert.equal(await store.claimApproval("approval-fence", 161_001, 60_000), true);
   assert.equal(await store.finishApproval("approval-fence", "approved", 100_000), false);
   assert.equal(row.status, "processing");
-  assert.equal(await store.finishApproval("approval-fence", "approved", 161_001), true);
+  assert.equal(await store.finishApproval("approval-fence", "approved", 161_001, 161_002), true);
   assert.equal(row.status, "approved");
+});
+
+test("expired approval worker cannot finish even before another worker reclaims it", async () => {
+  let row = { id: "approval-expiry", status: "processing", updated_at: 100_000 };
+  let values = [];
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...args) { values = args; return this; },
+        run: async () => {
+          if (!sql.includes("AND updated_at >= ?")) throw new Error("Approval expiry fence missing.");
+          const [status, updatedAt, id, claimAt, notExpiredBefore] = values;
+          if (row.id !== id || row.status !== "processing" || row.updated_at !== claimAt ||
+              row.updated_at < notExpiredBefore) return { meta: { changes: 0 } };
+          row = { ...row, status, updated_at: updatedAt };
+          return { meta: { changes: 1 } };
+        }
+      };
+    }
+  };
+  const store = createMemoryStore(db);
+  assert.equal(await store.finishApproval("approval-expiry", "approved", 100_000, 500_001, 300_000), false);
+  assert.equal(row.status, "processing");
 });
 
 test("v1.0 approvals API is authenticated and requires D1 persistence", async () => {
