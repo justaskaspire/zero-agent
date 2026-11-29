@@ -11,11 +11,13 @@ Baseline: v2.0.0 production source, branched to `feature/v3-autonomous-research`
 - V2.5 Evidence verification: atomic claims, source support checks, corroboration/contradiction handling, traceable citations and uncertainty labels.
 - V2.6 Autonomous execution: bounded observe-act-evaluate-replan loop, alternate-source recovery, explicit completion criteria and budgets.
 - V2.7 Durable workflows/memory: durable orchestration, checkpointing, retry/idempotency design, useful scoped memory.
-- V2.8 Research workspace: mobile-friendly chat, research, browser activity, files, tasks, memory, goals and approvals.
+- V2.8 Android-first research workspace: phone-sized chat, research, browser activity, tasks, memory, goals and approvals; desktop/PC support is out of scope.
 - V2.9 Security/reliability: end-to-end threat review, isolation, retention, resource limits, adversarial and regression evaluations.
 - V3.0 Release: end-to-end acceptance tests and a release report separating verified behavior from remaining limitations.
 
 ## Rules
+
+0. Android phones are the only supported client target for V3.0; do not spend release effort on PC or desktop layouts.
 
 1. Preserve the v2.0 branch and `main`; no direct production deployment from this development branch.
 2. Preserve existing D1 tables and data. Add only forward, additive migrations when necessary.
