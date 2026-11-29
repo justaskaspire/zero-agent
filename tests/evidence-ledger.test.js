@@ -150,12 +150,14 @@ test("web search snippets stay discovery-only until an original page is extracte
     search: {
       source: "DuckDuckGo Lite",
       query: "example research",
+      retrieved_at: "2026-11-29T09:00:00.000Z",
       results: [{ title: "Research page", extract: "Search result snippet.", url }]
     }
   });
   assert.equal(discovery.length, 1);
   assert.equal(discovery[0].discovery_only, true);
   assert.equal(discovery[0].provider, "DuckDuckGo Lite");
+  assert.equal(discovery[0].retrieved_at, "2026-11-29T09:00:00.000Z");
 
   const verified = buildEvidenceLedger(tasks, {
     search: {
@@ -167,12 +169,14 @@ test("web search snippets stay discovery-only until an original page is extracte
       title: "Research page — original",
       text: "The original page contains the full text and primary details for this research topic.",
       url,
-      requested_url: url
+      requested_url: url,
+      retrieved_at: "2026-11-29T09:05:00.000Z"
     }
   });
   assert.equal(verified.length, 1);
   assert.equal("discovery_only" in verified[0], false);
   assert.equal(verified[0].provider, "Browser Run");
   assert.equal(verified[0].excerpt, "The original page contains the full text and primary details for this research topic.");
+  assert.equal(verified[0].retrieved_at, "2026-11-29T09:05:00.000Z");
   assert.deepEqual(verified[0].providers, ["DuckDuckGo Lite", "Browser Run"]);
 });
