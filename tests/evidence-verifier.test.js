@@ -155,3 +155,25 @@ test("one-host evidence is explicitly reported as insufficient for multi-host co
   assert.equal(verify.source_diversity.assessment, "single_hostname_only");
   assert.match(prompt, /only one hostname/);
 });
+
+
+test("evidence review receives retrieval timestamps but does not confuse them with publication dates", async () => {
+  let prompt = "";
+  await verifyEvidenceClaims("A current factual claim.", [{
+    source_id: "ev_recent",
+    provider: "Original source",
+    title: "Current report",
+    excerpt: "The report states the current figure.",
+    year: 2024,
+    retrieved_at: "2026-11-29T10:00:00.000Z",
+    url: "https://example.org/report"
+  }], {
+    AI: { run: async (_model, request) => {
+      prompt = request.messages[1].content;
+      return { response: JSON.stringify({ claims: [] }) };
+    } }
+  });
+  assert.match(prompt, /retrieved_at/);
+  assert.match(prompt, /Do not assume a retrieval timestamp is the publication or last-updated date/);
+  assert.match(prompt, /2026-11-29T10:00:00.000Z/);
+});
