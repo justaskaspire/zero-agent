@@ -6,7 +6,7 @@ Last updated: 2026-11-29
 
 - Repository: `justaskaspire/zero-agent`
 - Development branch: `feature/v3-autonomous-research`
-- Latest reviewed commit: `1dab75fac24cbd5453d8d154ca758e6bf5632e7a`
+- Latest reviewed commit: `200696abe97ba16b9a8aa87a7ef4945681f01751`
 - Production remains on the existing v2.0.0 deployment. This work has not deployed to production and has not changed `main`.
 
 ## Current code audit
@@ -23,7 +23,7 @@ The branch already contains implementation modules for several planned milestone
 | V2.6 Autonomous execution | Bounded planner, dependency execution, limited recovery/replanning and completion evaluation | General observe-act-evaluate-replan loop across browser tasks, stronger task budgets and recovery evaluations |
 | V2.7 Durable workflows and memory | D1 history, memories, goals, approvals, jobs and task checkpoints; lexical query-relevance memory ranking | Evaluate Cloudflare Workflows, cancellation, cleanup/retention, semantic retrieval quality and operational verification |
 | V2.8 Research workspace | Existing chat, history, approvals, goals and jobs panels; added Research Library and Browser Activity views aggregating saved source records from prior runs | Dedicated browser activity, file upload/document viewer, live activity and visual artifact previews |
-| V2.9 Reliability and security | Unit tests, bounded execution and request controls | Full adversarial tests, integration tests, concurrency and recovery tests, security review |
+| V2.9 Reliability and security | Unit tests, bounded execution, request controls; task timeouts now abort a task signal propagated to Browser Run sessions and Tavily fetches | Full adversarial tests, integration tests, concurrency and recovery tests, security review; verify cancellation behavior in Cloudflare runtime |
 | V3.0 release | Not complete | End-to-end acceptance tests and release gates |
 
 ## Additional implementation in this continuation
@@ -33,7 +33,7 @@ The branch already contains implementation modules for several planned milestone
 - Updated the planner instructions so it can choose a bounded browser workflow after searching.
 - Added lightweight lexical relevance ranking for explicitly saved memories so the planner receives a smaller, more task-relevant context set instead of the newest ten records regardless of the current goal.
 - Tightened evidence verification: a model-generated `supported` status is downgraded to `unclear` if it has no valid source record with a non-empty excerpt.
-- Added parser and evidence regression tests.
+- Added parser and evidence regression tests.\n- Task timeout now aborts a per-attempt signal; Browser Run sessions and Tavily requests attach cleanup/cancellation handlers. A regression test asserts the signal is aborted on timeout.
 - Browser-task text extraction is now included in the run-scoped evidence ledger, so final synthesis can cite extracted page text.
 - One-page browser inspection now returns metadata for allowlisted images (alt text, URL and natural dimensions); screenshot vision remains the visual interpretation path.
 - Added a Browser Activity workspace view that filters saved evidence records to Browser Run sources.
