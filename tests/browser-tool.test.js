@@ -550,3 +550,9 @@ test("browser task matches visible anchor text after whitespace normalization", 
   assert.equal(match.href, "https://www.iana.org/domains/example");
   assert.throws(() => matchVisibleBrowserLink([], "Missing link"), /No visible link matched/);
 });
+
+
+test("browser URL validation rejects DNS-to-private hostname services", () => {
+  assert.throws(() => validateBrowserUrl("https://127.0.0.1.nip.io/", ["127.0.0.1.nip.io"]));
+  assert.throws(() => validateBrowserUrl("https://app.localtest.me/", ["app.localtest.me"]));
+});
