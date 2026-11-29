@@ -197,12 +197,13 @@ export function createMemoryStore(db) {
       ).bind(updatedAt, id, staleBefore).run();
       return Number(result.meta?.changes || 0) === 1;
     },
-    async finishApproval(id, status, claimAt, updatedAt = Date.now()) {
+    async finishApproval(id, status, claimAt, updatedAt = Date.now(), leaseMs = 300_000) {
       if (!["approved", "rejected", "failed"].includes(status)) throw new Error("Invalid approval status.");
-      if (!Number.isFinite(claimAt)) throw new Error("A valid approval claim timestamp is required.");
+      if (!Number.isFinite(claimAt) || !Number.isFinite(updatedAt)) throw new Error("Valid approval timestamps are required.");
+      const boundedLease = Math.max(60_000, Math.min(900_000, leaseMs));
       const saved = await db.prepare(
-        "UPDATE agent_approvals SET status = ?, updated_at = ? WHERE id = ? AND status = 'processing' AND updated_at = ?"
-      ).bind(status, updatedAt, id, claimAt).run();
+        "UPDATE agent_approvals SET status = ?, updated_at = ? WHERE id = ? AND status = 'processing' AND updated_at = ? AND updated_at >= ?"
+      ).bind(status, updatedAt, id, claimAt, updatedAt - boundedLease).run();
       return Number(saved.meta?.changes || 0) === 1;
     }
   });
