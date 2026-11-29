@@ -419,3 +419,13 @@ The six remaining workstreams are being advanced in parallel. This section recor
 - Version metadata remains `2.0.0` in Worker/package metadata and must be updated consistently only after acceptance gates pass.
 - Production deployment remains blocked by unresolved DNS-rebinding protection, unreliable no-key search acceptance, live D1/Cron verification, physical Android acceptance, and unverified Cloudflare Access enforcement/service-token setup.
 - The release workflow still requires Cloudflare Access secrets and verifies unauthenticated denial before any deployment. Do not bypass these checks.
+
+
+### Cooperative running-job cancellation implementation
+
+- Added migration `0005_job_cancellation.sql` to persist a cancellation request timestamp for running jobs.
+- DELETE on a pending job still cancels it immediately. DELETE on a running job now records a cancellation request and returns `cancellation_requested`.
+- The background executor checks the durable flag at each task-wave checkpoint and stops before starting another wave. It then persists terminal `cancelled` state.
+- Completion is fenced in D1: a worker cannot mark a cancellation-requested job completed or awaiting approval.
+- This is cooperative, not hard interruption: an already-running provider/browser call may finish before the next checkpoint. It does not promise to interrupt arbitrary in-flight external actions.
+- The migration must be applied to the target D1 database before this code is deployed. No production migration or deployment was run.
