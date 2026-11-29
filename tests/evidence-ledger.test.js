@@ -9,6 +9,7 @@ test("evidence ledger creates stable source IDs without inventing absent metadat
     wiki: { query: "photosynthesis", results: [{
       title: "Photosynthesis", extract: "Plants convert light energy into chemical energy.",
       url: "https://en.wikipedia.org/wiki/Photosynthesis"
+    }], retrieved_at: "2026-11-29T09:00:00.000Z" }
     }] }
   };
   const first = buildEvidenceLedger(tasks, results);
@@ -18,6 +19,7 @@ test("evidence ledger creates stable source IDs without inventing absent metadat
   assert.equal(first[0].source_id, second[0].source_id);
   assert.equal(first[0].title, "Photosynthesis");
   assert.equal(first[0].excerpt, "Plants convert light energy into chemical energy.");
+  assert.equal(first[0].retrieved_at, "2026-11-29T09:00:00.000Z");
   assert.equal("year" in first[0], false);
   assert.equal("authors" in first[0], false);
 });
