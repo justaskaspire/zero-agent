@@ -217,3 +217,47 @@ test("DuckDuckGo Lite challenge pages are reported as provider unavailable", asy
   });
   await assert.rejects(() => search("example search"), /bot-check page/);
 });
+
+
+test("general search falls back to restricted Wikipedia discovery after a provider bot-check", async () => {
+  const calls = [];
+  const search = createWebSearchTool({
+    apiKey: "",
+    fetchImpl: async (url, options = {}) => {
+      calls.push(url);
+      if (url === "https://lite.duckduckgo.com/lite/") {
+        return {
+          ok: true, status: 200, url,
+          headers: new Headers({ "content-type": "text/html" }),
+          body: null,
+          text: async () => '<div id="anomaly-modal">unusual traffic</div>'
+        };
+      }
+      if (url.startsWith("https://en.wikipedia.org/w/api.php?")) {
+        return new Response(JSON.stringify({ query: { pages: [{
+          title: "Autonomous agent",
+          extract: "An autonomous agent is a system that acts toward goals.",
+          fullurl: "https://en.wikipedia.org/wiki/Intelligent_agent"
+        }] } }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      throw new Error("Unexpected provider URL: " + url);
+    }
+  });
+  const result = await search("autonomous agent");
+  assert.deepEqual(calls.map(url => new URL(url).hostname), ["lite.duckduckgo.com", "en.wikipedia.org"]);
+  assert.equal(result.source, "Wikipedia (restricted fallback)");
+  assert.equal(result.results.length, 1);
+  assert.match(result.source_policy, /not general web coverage/);
+  assert.match(result.fallback_from, /bot-check/);
+});
+
+test("general search does not start fallback after task cancellation", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  let calls = 0;
+  const search = createWebSearchTool({
+    fetchImpl: async () => { calls += 1; throw new Error("cancelled"); }
+  });
+  await assert.rejects(() => search("cancelled query", { signal: controller.signal }));
+  assert.equal(calls, 0);
+});
