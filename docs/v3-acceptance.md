@@ -55,13 +55,12 @@ User-uploaded PDF, DOCX, XLSX, PPTX parsing and scanned-document OCR are not req
 - [ ] Workflows are adopted only if they improve reliability within the user's cost constraints.
 
 ## 7. Android-only workspace
-- [ ] Primary acceptance device is an Android phone; no PC/desktop client is required.
+- [ ] Android phones are the only supported client target; PC/desktop support is out of scope.
 - [ ] Portrait and landscape layouts remain usable at narrow phone widths (including 360 CSS px).
 - [ ] Navigation, approval controls and primary actions are touch-friendly (target size at least 44 CSS px where practical).
 - [ ] Soft keyboard does not hide the message composer or the active input.
 - [ ] Safe-area insets, browser viewport changes, refresh and temporary network loss are handled without losing the current visible state.
 - [ ] Chat, history, Research Library, goals, jobs and approvals work on Android.
-- [ ] Chat, history, Research Library, goals, jobs and approvals work on Android; desktop/PC support is explicitly out of scope.
 - [ ] Evidence source cards expose readable excerpts and safe external links.
 - [ ] Browser activity and screenshot observations are visible where supported.
 - [ ] Errors, pending approvals, partial completion and quota failures are understandable.
