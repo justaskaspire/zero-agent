@@ -7,7 +7,7 @@ Baseline: v2.0.0 production source, branched to `feature/v3-autonomous-research`
 - V2.1 Foundation/security: harden cross-origin defaults, document the single-operator security model, preserve trusted tools, add regression coverage, reconcile release documentation.
 - V2.2 General web research: provider adapters, multi-query search, ranking/deduplication, page extraction and source metadata.
 - V2.3 Browser engine: controlled Playwright sessions, navigation/inspection/click/type/screenshot, SSRF and redirect protections, prompt-injection boundaries.
-- V2.4 Visual and document intelligence: safe uploads, PDF/text and office-document extraction, image/screenshot analysis, object storage.
+- V2.4 Visual inspection: webpage screenshot, chart, diagram and image analysis; PDF/office-document upload parsing is deferred beyond V3.0 unless a bounded free client-side path is implemented and tested.
 - V2.5 Evidence verification: atomic claims, source support checks, corroboration/contradiction handling, traceable citations and uncertainty labels.
 - V2.6 Autonomous execution: bounded observe-act-evaluate-replan loop, alternate-source recovery, explicit completion criteria and budgets.
 - V2.7 Durable workflows/memory: durable orchestration, checkpointing, retry/idempotency design, useful scoped memory.
