@@ -273,3 +273,5 @@ Last updated: 2026-11-29
 - Updated planner, recovery, and completion-evaluation instructions to seek two independent original sources for substantive factual research when tools and task budgets permit; syndicated copies and search snippets do not count as independent source evidence. Source conflicts and single-source limitations must be surfaced.
 - Added a regression assertion for the source-corroboration planning instruction. Added Android UI contract tests are pending CI.
 - These are code-level changes only. Physical Android testing for portrait/landscape, soft keyboard, network interruption, and real touch interaction remains unverified.
+
+- The Android UI contract tests are now included in the candidate; the next isolated preview run will verify the complete candidate test suite and existing live research/browser smoke tests.
