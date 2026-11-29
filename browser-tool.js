@@ -35,6 +35,9 @@ export function validateBrowserUrl(value, allowedDomains) {
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
     throw new Error("Only public HTTP or HTTPS URLs without embedded credentials are allowed.");
   }
+  if (url.port) {
+    throw new Error("Non-standard browser ports are blocked; use the hostname's default HTTP or HTTPS port.");
+  }
   const host = url.hostname.toLowerCase();
   if (!isPublicHostname(host)) throw new Error("Private, local, and IP-literal browser destinations are blocked.");
   if (!allowedDomains.some(domain => host === domain || host.endsWith("." + domain))) {
