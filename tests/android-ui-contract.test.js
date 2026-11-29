@@ -25,3 +25,9 @@ test("mobile navigation exposes state and supports Escape to close", () => {
   assert.match(app, /event\.key === "Escape"/);
   assert.match(app, /classList\.remove\("open"\)/);
 });
+
+
+test("Android research summary labels hostname diversity as a heuristic and warns about contradictions", () => {
+  assert.match(app, /hostname count is not proof of independent sources/);
+  assert.match(app, /conflicting source evidence/);
+});
