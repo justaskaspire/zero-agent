@@ -306,7 +306,7 @@ export function matchVisibleBrowserLink(anchors, requestedText) {
       String(requestedText).slice(0, 100) +
       "; available visible links: " + (available.length ? available.join(" | ") : "(none)"));
   }
-  return { index: match.index, href: match.href };
+  return { index: match.index, href: match.href, text: String(match.text ?? "") };
 }
 
 export function validateBrowserTaskLink(href, currentUrl, allowedDomains) {
