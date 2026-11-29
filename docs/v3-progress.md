@@ -201,3 +201,12 @@ Last updated: 2026-11-29
 - Verified one real `Browser Run + Workers AI vision` evidence source from screenshot inspection.
 - Both agent requests returned `action: autonomous`, completed all 3 planned tasks, and reported completion status `complete`. This is a successful integration test, not independent proof of factual correctness.
 - Strengthened the next preview gate to inspect actual task results: click + extract actions, final IANA hostname, extracted text, and a non-empty visual observation mentioning the page.
+
+
+### No-key general web search added
+
+- `web_search` is now always registered. It uses Tavily when `TAVILY_API_KEY` is configured and DuckDuckGo Lite when no key is present.
+- DuckDuckGo Lite results are parsed into title, snippet and original URL fields; sponsored links, private/IP destinations, local hostnames and DuckDuckGo redirect URLs are excluded from the final source list.
+- Search-result records are marked `discovery_only:true`. The claim verifier excludes them from factual support; a fetched original page must supply the excerpt used to support a claim.
+- Readiness reports the active search provider. No paid search key is required for the DuckDuckGo fallback.
+- Unit tests and Wrangler preview dry-run passed. The next live preview includes a real no-key search request to verify the provider can be reached from the Worker runtime.
