@@ -106,7 +106,7 @@ export function createBrowserOpenTool({ browserBinding, allowedDomains, launchIm
       guardrails: {
         allowedDomains: browserGuardrailDomains(requestDomains)
       }
-    });
+    }, context.signal);
     const detachAbort = attachBrowserAbort(browser, context.signal);
 
     try {
@@ -222,7 +222,7 @@ export function createBrowserVisualTool({ browserBinding, allowedDomains, AI, mo
       guardrails: {
         allowedDomains: browserGuardrailDomains(requestDomains)
       }
-    });
+    }, context.signal);
     const detachAbort = attachBrowserAbort(browser, context.signal);
     try {
       const page = await browser.newPage();
@@ -343,7 +343,7 @@ export function createBrowserTaskTool({ browserBinding, allowedDomains, launchIm
     const initialUrl = validateBrowserUrl(task.url, requestDomains);
     const browser = await launchIsolatedBrowser(browserBinding, launchImpl, {
       guardrails: { allowedDomains: browserGuardrailDomains(requestDomains) }
-    });
+    }, context.signal);
     const detachAbort = attachBrowserAbort(browser, context.signal);
     const actions = [];
     try {
@@ -460,16 +460,51 @@ function resolveAllowedDomains(context, configuredDomains) {
   return [...configured, ...dynamic].slice(0, 50);
 }
 
-async function launchIsolatedBrowser(browserBinding, launchImpl, options) {
+function waitForBrowserCapacity(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error("Task was cancelled while waiting for Browser Run capacity."));
+      return;
+    }
+    const cleanup = () => signal?.removeEventListener("abort", onAbort);
+    const timer = setTimeout(() => {
+      cleanup();
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      cleanup();
+      reject(new Error("Task was cancelled while waiting for Browser Run capacity."));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+async function launchIsolatedBrowser(browserBinding, launchImpl, options, signal = null) {
   if (typeof browserBinding.limits === "function") {
     try {
-      const limits = await browserBinding.limits();
-      const active = Array.isArray(limits.activeSessions) ? limits.activeSessions.length : null;
-      const maximum = Number.isFinite(limits.maxConcurrentSessions) ? limits.maxConcurrentSessions : null;
-      const allowed = Number.isFinite(limits.allowedBrowserAcquisitions) ? limits.allowedBrowserAcquisitions : null;
-      const waitMs = Number.isFinite(limits.timeUntilNextAllowedBrowserAcquisition)
+      let limits = await browserBinding.limits();
+      let active = Array.isArray(limits.activeSessions) ? limits.activeSessions.length : null;
+      let maximum = Number.isFinite(limits.maxConcurrentSessions) ? limits.maxConcurrentSessions : null;
+      let allowed = Number.isFinite(limits.allowedBrowserAcquisitions) ? limits.allowedBrowserAcquisitions : null;
+      let waitMs = Number.isFinite(limits.timeUntilNextAllowedBrowserAcquisition)
         ? limits.timeUntilNextAllowedBrowserAcquisition
         : null;
+
+      // Cloudflare rate-limits new acquisitions. If the only blocker is a short
+      // acquisition interval and a concurrent slot is free, wait once and recheck.
+      if (allowed === 0 && active !== null && maximum !== null && active < maximum &&
+          waitMs !== null && waitMs > 0 && waitMs <= 20_000) {
+        await waitForBrowserCapacity(waitMs + 250, signal);
+        limits = await browserBinding.limits();
+        active = Array.isArray(limits.activeSessions) ? limits.activeSessions.length : null;
+        maximum = Number.isFinite(limits.maxConcurrentSessions) ? limits.maxConcurrentSessions : null;
+        allowed = Number.isFinite(limits.allowedBrowserAcquisitions) ? limits.allowedBrowserAcquisitions : null;
+        waitMs = Number.isFinite(limits.timeUntilNextAllowedBrowserAcquisition)
+          ? limits.timeUntilNextAllowedBrowserAcquisition
+          : null;
+      }
+
       if (allowed === 0 || (active !== null && maximum !== null && active >= maximum)) {
         throw new Error("Browser Run capacity unavailable: " +
           (active === null ? "active sessions unknown" : active + "/" + maximum + " sessions active") +
@@ -478,6 +513,7 @@ async function launchIsolatedBrowser(browserBinding, launchImpl, options) {
       }
     } catch (error) {
       if (error instanceof Error && error.message.startsWith("Browser Run capacity unavailable:")) throw error;
+      if (error instanceof Error && error.message.includes("cancelled while waiting")) throw error;
       // The limits endpoint is diagnostic; if it is temporarily unavailable,
       // let the actual launch report the authoritative error.
     }
