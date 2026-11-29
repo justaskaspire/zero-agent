@@ -5,6 +5,7 @@
 
 import { createWikipediaResearchTool } from "./research-tool.js";
 import { createScholarlyResearchTool } from "./scholarly-research-tool.js";
+import { createTavilySearchTool } from "./web-search.js";
 import { createMemoryStore } from "./memory-store.js";
 
 const PERMISSIONS = new Set(["automatic", "approval_required", "blocked"]);
@@ -61,7 +62,7 @@ function formatToolContext(context) {
     if (value && typeof value === "object" && Array.isArray(value.results)) {
       const results = value.results.slice(0, 5).map(item => ({
         title: item.title,
-        extract: item.extract || item.abstract || undefined,
+        extract: item.extract || item.content || item.abstract || undefined,
         year: item.year,
         journal: item.journal,
         url: item.url
@@ -125,6 +126,15 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = f
     inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 160 },
     handler: createScholarlyResearchTool({ fetchImpl })
   });
+  if (typeof env.TAVILY_API_KEY === "string" && env.TAVILY_API_KEY.trim()) {
+    registry.register({
+      name: "web_search",
+      description: "Search the general public web through Tavily and return up to five source excerpts with URLs.",
+      permission: "automatic",
+      inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 200 },
+      handler: createTavilySearchTool({ apiKey: env.TAVILY_API_KEY, fetchImpl })
+    });
+  }
   registry.register({
     name: "think",
     description: "Reason, summarize, or write using general knowledge and prerequisite results.",
