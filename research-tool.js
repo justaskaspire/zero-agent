@@ -59,6 +59,7 @@ export function createWikipediaResearchTool({ fetchImpl = fetch } = {}) {
     const pages = Array.isArray(payload?.query?.pages) ? payload.query.pages : [];
     return {
       source: "Wikipedia",
+      retrieved_at: new Date().toISOString(),
       source_policy: "Searches the English Wikipedia public API only; this is not a general web search.",
       query,
       results: pages.slice(0, 5).map(page => ({
