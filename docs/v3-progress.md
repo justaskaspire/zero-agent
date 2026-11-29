@@ -275,3 +275,4 @@ Last updated: 2026-11-29
 - These are code-level changes only. Physical Android testing for portrait/landscape, soft keyboard, network interruption, and real touch interaction remains unverified.
 
 - The Android UI contract tests are now included in the candidate; the next isolated preview run will verify the complete candidate test suite and existing live research/browser smoke tests.
+- Added normalized retrieval timestamps to search, scholarly, Wikipedia, browser-page and visual-inspection results; the evidence ledger preserves them and prefers the original-page inspection time when merging a discovery record. Android Research Library and source cards now display the retrieval time. Regression tests cover timestamp preservation and discovery-to-original-source merging.
