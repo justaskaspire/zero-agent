@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseAllowedDomains, validateBrowserUrl, parseVisualInput, parseBrowserTaskInput, validateBrowserTaskLink, createBrowserOpenTool, createBrowserVisualTool, createBrowserTaskTool } from "../browser-tool.js";
+import { parseAllowedDomains, validateBrowserUrl, parseVisualInput, parseBrowserTaskInput, validateBrowserTaskLink, createBrowserOpenTool, createBrowserVisualTool, createBrowserTaskTool, createBrowserLimitsTool } from "../browser-tool.js";
 import { createDefaultToolRegistry } from "../tool-registry.js";
 import { buildEvidenceLedger } from "../evidence-ledger.js";
 
@@ -79,6 +79,7 @@ test("browser_open is registered only with Browser Run; research results can sup
   assert.equal(disabled.has("browser_open"), false);
   assert.equal(enabled.has("browser_open"), true);
   assert.equal(dynamic.has("browser_open"), true);
+  assert.equal(dynamic.has("browser_limits"), true);
 });
 
 test("browser page output becomes a traceable evidence record", () => {
@@ -371,4 +372,31 @@ test("browser_task performs bounded link navigation, scrolling, extraction and c
   assert.equal(result.actions[3].action, "extract");
   assert.equal(result.actions[3].text, "Visible page text.");
   assert.equal(fake.getCloseCount(), 1);
+});
+
+
+test("browser_limits reports acquisition capacity without exposing session IDs", async () => {
+  const tool = createBrowserLimitsTool({
+    browserBinding: {},
+    limitsImpl: async () => ({
+      activeSessions: [{ id: "sensitive-session-id" }],
+      maxConcurrentSessions: 2,
+      allowedBrowserAcquisitions: 0,
+      timeUntilNextAllowedBrowserAcquisition: 18000
+    }),
+    historyImpl: async () => [{
+      sessionId: "sensitive-session-id",
+      closeReasonText: "NormalClosure",
+      startTime: 1000,
+      endTime: 2500
+    }]
+  });
+  const result = await tool("");
+  assert.equal(result.active_sessions, 1);
+  assert.equal(result.max_concurrent_sessions, 2);
+  assert.equal(result.allowed_browser_acquisitions, 0);
+  assert.equal(result.time_until_next_acquisition_ms, 18000);
+  assert.deepEqual(result.recent_close_reasons, [{ close_reason: "NormalClosure", duration_ms: 1500 }]);
+  assert.equal(JSON.stringify(result).includes("sensitive-session-id"), false);
+  await assert.rejects(() => tool("unexpected"), /empty string/);
 });
