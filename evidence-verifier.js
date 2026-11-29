@@ -56,14 +56,23 @@ export async function verifyEvidenceClaims(answer, evidenceLedger, {
     const known = new Set(evidenceLedger.map(item => item?.source_id).filter(id => typeof id === "string"));
     const claims = parsed.claims.slice(0, MAX_CLAIMS).filter(item =>
       item && typeof item.claim === "string" && item.claim.trim()
-    ).map(item => ({
-      claim: item.claim.trim().slice(0, 500),
-      status: ALLOWED_STATUSES.has(item.status) ? item.status : "unclear",
-      supporting_source_ids: Array.isArray(item.supporting_source_ids)
+    ).map(item => {
+      const supportingSourceIds = Array.isArray(item.supporting_source_ids)
         ? [...new Set(item.supporting_source_ids.filter(id => typeof id === "string" && known.has(id)))].slice(0, 10)
-        : [],
-      explanation: typeof item.explanation === "string" ? item.explanation.trim().slice(0, 400) : ""
-    }));
+        : [];
+      const citedRecords = supportingSourceIds
+        .map(id => evidenceLedger.find(record => record?.source_id === id))
+        .filter(record => typeof record?.excerpt === "string" && record.excerpt.trim().length > 0);
+      let status = ALLOWED_STATUSES.has(item.status) ? item.status : "unclear";
+      // Do not label a claim supported solely by a title or an empty citation.
+      if (status === "supported" && citedRecords.length === 0) status = "unclear";
+      return {
+        claim: item.claim.trim().slice(0, 500),
+        status,
+        supporting_source_ids: citedRecords.map(record => record.source_id).slice(0, 10),
+        explanation: typeof item.explanation === "string" ? item.explanation.trim().slice(0, 400) : ""
+      };
+    });
 
     const counts = Object.fromEntries([...ALLOWED_STATUSES].map(status =>
       [status, claims.filter(item => item.status === status).length]
