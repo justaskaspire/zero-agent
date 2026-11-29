@@ -13,6 +13,7 @@ export async function executePlan(plan, registry, {
   initialResults = {},
   completedTaskIds = [],
   approvedTaskIds = [],
+  executionId = null,
   onCheckpoint = null
 } = {}) {
   if (!plan || !Array.isArray(plan.tasks) || plan.tasks.length < 1 || plan.tasks.length > MAX_PLAN_TASKS) {
@@ -122,7 +123,10 @@ export async function executePlan(plan, registry, {
           const controller = new AbortController();
           const taskContext = { ...context, signal: controller.signal };
           const value = await withTimeout(
-            registry.execute(task.tool, task.input, taskContext, { approved: approvedSet.has(task.id) }),
+            registry.execute(task.tool, task.input, taskContext, {
+              approved: approvedSet.has(task.id),
+              idempotencyKey: executionId ? `${executionId}:${task.id}` : null
+            }),
             Math.min(taskTimeoutMs, remainingTime),
             () => controller.abort(new Error("Task execution time limit exceeded."))
           );
