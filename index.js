@@ -870,7 +870,8 @@ async function resumeAgent(approval, env) {
   }, registry, {
     initialResults: approval.task_results,
     completedTaskIds: approval.completed_task_ids,
-    approvedTaskIds: [approval.task_id]
+    approvedTaskIds: [approval.task_id],
+    executionId: approval.id
   });
 }
 
