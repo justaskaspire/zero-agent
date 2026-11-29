@@ -180,3 +180,23 @@ test("web search snippets stay discovery-only until an original page is extracte
   assert.equal(verified[0].retrieved_at, "2026-11-29T09:05:00.000Z");
   assert.deepEqual(verified[0].providers, ["DuckDuckGo Lite", "Browser Run"]);
 });
+
+
+test("evidence ledger preserves restricted fallback provider identity", () => {
+  const ledger = buildEvidenceLedger(
+    [{ id: "search", tool: "web_search" }],
+    { search: {
+      source: "Wikipedia (restricted fallback)",
+      query: "autonomous agents",
+      retrieved_at: "2026-11-29T10:00:00.000Z",
+      results: [{
+        title: "Intelligent agent",
+        extract: "An autonomous agent is a system that acts toward goals.",
+        url: "https://en.wikipedia.org/wiki/Intelligent_agent"
+      }]
+    } }
+  );
+  assert.equal(ledger.length, 1);
+  assert.equal(ledger[0].provider, "Wikipedia (restricted fallback)");
+  assert.equal(ledger[0].discovery_only, true);
+});
