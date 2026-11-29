@@ -349,3 +349,9 @@ Last updated: 2026-11-29
 - Job completion now also requires the claim lease to be valid at the completion timestamp. This matches checkpoint writes: expired workers cannot renew progress or finalize work.
 - Added regression coverage for an expired worker attempting late completion, and verified a currently leased worker can still finish.
 - CI status for the latest code commit must be checked before treating this change as verified. Live D1/cron recovery remains outstanding.
+
+### Durable-job fencing validation trigger — 2026-11-29
+
+- The latest candidate includes both checkpoint lease renewal and strict lease validation on completion.
+- Unit tests now cover expired checkpoint rejection, expired completion rejection, stale claim-token rejection, and completion by the currently leased worker.
+- A fresh CI run is required on this exact candidate before these code changes can be called verified. No production deployment or production database change is authorized by this work.
