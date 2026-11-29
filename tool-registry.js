@@ -6,7 +6,7 @@
 import { createWikipediaResearchTool } from "./research-tool.js";
 import { createScholarlyResearchTool } from "./scholarly-research-tool.js";
 import { createTavilySearchTool } from "./web-search.js";
-import { createBrowserOpenTool, createBrowserVisualTool, createBrowserTaskTool, parseAllowedDomains, parseVisualInput, parseBrowserTaskInput } from "./browser-tool.js";
+import { createBrowserOpenTool, createBrowserVisualTool, createBrowserTaskTool, createBrowserLimitsTool, parseAllowedDomains, parseVisualInput, parseBrowserTaskInput } from "./browser-tool.js";
 import { createMemoryStore } from "./memory-store.js";
 
 const PERMISSIONS = new Set(["automatic", "approval_required", "blocked"]);
@@ -150,6 +150,13 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = f
   // With no static list, browser access is limited to public hostnames present
   // in prior trusted research results; configured hostnames remain available too.
   if (env.BROWSER && browserConfigValid) {
+    registry.register({
+      name: "browser_limits",
+      description: "Check Browser Run active sessions and acquisition limits without launching a browser. Input is an empty string.",
+      permission: "automatic",
+      inputSchema: { validate: value => typeof value === "string" && value.length === 0 },
+      handler: createBrowserLimitsTool({ browserBinding: env.BROWSER })
+    });
     registry.register({
       name: "browser_open",
       description: "Inspect a page on a configured or research-derived public host. Input is a URL string, e.g. https://example.com.",
