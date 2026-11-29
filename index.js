@@ -5,6 +5,7 @@ import { executePlan, MAX_PLAN_TASKS } from "./agent-core.js";
 import { evaluateGoalCompletion } from "./completion-planner.js";
 import { createDefaultToolRegistry } from "./tool-registry.js";
 import { createMemoryStore } from "./memory-store.js";
+import { selectRelevantMemories } from "./memory-retrieval.js";
 import { handleTelegramWebhook } from "./telegram.js";
 
 /**
@@ -559,7 +560,7 @@ async function runAgent(message, env, options = {}) {
   if (env.AGENT_DB && typeof env.AGENT_DB.prepare === "function") {
     try {
       const memories = await createMemoryStore(env.AGENT_DB).listMemories(50);
-      savedMemories = [...memories.filter(item => item.category === "goal"), ...memories.filter(item => item.category !== "goal")].slice(0, 10);
+      savedMemories = selectRelevantMemories(memories, message, 10);
     }
     catch (error) { console.error("ZERO AGENT memory retrieval failed:", error); }
   }
