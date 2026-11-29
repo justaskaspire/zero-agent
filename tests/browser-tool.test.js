@@ -32,6 +32,31 @@ test("browser URL validation blocks local and IP-literal destinations", () => {
   }
 });
 
+test("browser URL validation blocks alternate numeric encodings of loopback and private IPv4", () => {
+  const allowed = ["example.com"];
+  for (const value of [
+    "http://2130706433/",
+    "http://0x7f000001/",
+    "http://0177.0.0.1/",
+    "http://0xA9FEA9FE/",
+    "http://2852039166/"
+  ]) {
+    assert.throws(() => validateBrowserUrl(value, allowed));
+  }
+});
+
+test("browser URL validation blocks IPv6, trailing-dot host tricks, and non-allowlisted ports by hostname", () => {
+  const allowed = ["example.com"];
+  for (const value of [
+    "http://[::1]/",
+    "http://[::ffff:127.0.0.1]/",
+    "https://example.com./",
+    "https://example.com.evil.test/"
+  ]) {
+    assert.throws(() => validateBrowserUrl(value, allowed));
+  }
+});
+
 test("browser URL validation rejects credentials and unsupported schemes", () => {
   assert.throws(() => validateBrowserUrl("https://user:pass@example.com/", ["example.com"]), /without embedded credentials/);
   assert.throws(() => validateBrowserUrl("ftp://example.com/", ["example.com"]), /HTTP or HTTPS/);
