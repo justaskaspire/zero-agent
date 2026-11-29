@@ -22,7 +22,7 @@ Last updated: 2026-11-29
 | Evidence | Run-scoped ledger, citation-ID audit, excerpt-backed supported-claim rule, model-assisted claim review | Stronger corroboration and contradiction handling; model review remains an aid, not proof |
 | Autonomy | Bounded planner, dependency waves, checkpoints, one bounded failure-recovery replan, up to two completion-evaluation follow-up rounds | Real-world end-to-end tasks, better recovery and stop-state evaluations |
 | Memory/workflows | D1 memories, goals, history, approvals, jobs, checkpoints; lexical relevance ranking | Running-job cancellation, retention/cleanup, D1/Cron live tests, evaluate Workflows only if useful within free limits |
-| Workspace | Chat, history, approvals, goals, jobs, Research Library, Browser Activity | File intake/document viewer, live activity/artifact previews, Android and desktop acceptance |
+| Workspace | Chat, history, approvals, goals, jobs, Research Library, Browser Activity | File intake/document viewer, live activity/artifact previews, Android-only acceptance |
 | Documents | PDF parsing intentionally deferred because Free Worker CPU limits make server-side parsing unreliable | Bounded client-side text extraction or separately approved compute path; no PDF claim until tested |
 
 ## Recent browser reliability work
@@ -253,7 +253,7 @@ Last updated: 2026-11-29
 - Code review found that the no-key DuckDuckGo Lite adapter used automatic HTTP redirect following. Although it validated the final response URL afterward, the redirect target had already been contacted. The adapter now uses manual redirect handling and fails closed on non-2xx responses; a regression test verifies a redirect to a loopback URL is not followed.
 - This hardens the fixed-provider search request path. It does not resolve the separate Browser Run DNS-rebinding/private-address limitation.
 - Re-run the complete test suite and isolated preview acceptance workflow after this change; do not treat the change as verified until CI completes.
-- Production remains on v2.0.0. V3.0 remains unreleased; the current branch still has open acceptance gates for document intake, chart/diagram fixtures, cross-source contradiction handling, live D1/Cron checks, mobile/desktop acceptance, and private-access deployment configuration.
+- Production remains on v2.0.0. V3.0 remains unreleased; the current branch still has open acceptance gates for chart/diagram visual fixtures, cross-source contradiction handling, live D1/Cron checks, Android-only workspace acceptance, and private-access deployment configuration.
 
 
 ### Post-audit hardening and CI checkpoint — 2026-11-29
@@ -263,3 +263,13 @@ Last updated: 2026-11-29
 - The production deployment workflow now requires Cloudflare Access service-token secrets, verifies that unauthenticated health requests are blocked, and uses the service token for pre/post-deployment health and readiness checks.
 - Cloudflare Access itself and the two GitHub service-token secrets still need to be configured in the account/repository. Production deployment remains blocked until that gate is proven.
 - The previous live preview success (`46245456344`) predates the redirect change. Re-run the isolated preview against this candidate before relying on the updated search adapter.
+
+
+### Android-only client scope and research quality — 2026-11-29
+
+- V3.0 client scope is Android phones only. PC/desktop UI and desktop acceptance are explicitly out of scope.
+- Added mobile viewport and safe-area refinements, 44 CSS-pixel minimum touch targets for primary mobile controls, smaller-phone spacing, and keyboard-aware composer sizing.
+- Improved the mobile navigation button's accessible expanded state and Escape-key close behavior.
+- Updated planner, recovery, and completion-evaluation instructions to seek two independent original sources for substantive factual research when tools and task budgets permit; syndicated copies and search snippets do not count as independent source evidence. Source conflicts and single-source limitations must be surfaced.
+- Added a regression assertion for the source-corroboration planning instruction. Added Android UI contract tests are pending CI.
+- These are code-level changes only. Physical Android testing for portrait/landscape, soft keyboard, network interruption, and real touch interaction remains unverified.
