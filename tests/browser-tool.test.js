@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseAllowedDomains, validateBrowserUrl, parseVisualInput, parseBrowserTaskInput, validateBrowserTaskLink } from "../browser-tool.js";
+import { parseAllowedDomains, validateBrowserUrl, parseVisualInput, parseBrowserTaskInput, validateBrowserTaskLink, createBrowserOpenTool } from "../browser-tool.js";
 import { createDefaultToolRegistry } from "../tool-registry.js";
 import { buildEvidenceLedger } from "../evidence-ledger.js";
 
@@ -179,4 +179,76 @@ test("browser task link validation allows only allowlisted HTTP(S) destinations"
   assert.throws(() => validateBrowserTaskLink("http://2130706433/", "https://example.com/", allowed));
   assert.throws(() => validateBrowserTaskLink("https://example.com:8443/", "https://example.com/", allowed));
   assert.throws(() => validateBrowserTaskLink("", "https://example.com/", allowed));
+});
+
+
+function makeFakeBrowser({ finalUrl = "https://example.com/research" } = {}) {
+  let routeHandler;
+  let closeCount = 0;
+  const page = {
+    setDefaultNavigationTimeout() {},
+    setDefaultTimeout() {},
+    async route(_pattern, handler) { routeHandler = handler; },
+    async goto() { return { status: () => 200 }; },
+    url() { return finalUrl; },
+    async title() { return "Research page"; },
+    locator(selector) {
+      if (selector === 'meta[name="description"]') return { getAttribute: async () => "A test page." };
+      if (selector === "body") return { innerText: async () => "Visible page text." };
+      if (selector === "a[href]" || selector === "img[src]") return { evaluateAll: async () => [] };
+      throw new Error("Unexpected locator: " + selector);
+    }
+  };
+  const browser = {
+    async newPage() { return page; },
+    async close() { closeCount += 1; }
+  };
+  return {
+    browser,
+    getRouteHandler: () => routeHandler,
+    getCloseCount: () => closeCount
+  };
+}
+
+test("browser_open applies request allowlist and closes the browser after inspection", async () => {
+  const fake = makeFakeBrowser();
+  const tool = createBrowserOpenTool({
+    browserBinding: {},
+    allowedDomains: ["example.com"],
+    launchImpl: async (_binding, options) => {
+      assert.deepEqual(options.guardrails.allowedDomains, ["example.com", "*.example.com"]);
+      return fake.browser;
+    }
+  });
+  const result = await tool("https://example.com/research");
+  assert.equal(result.status, 200);
+  assert.equal(result.text, "Visible page text.");
+  assert.equal(fake.getCloseCount(), 1);
+
+  let allowedAction = "";
+  await fake.getRouteHandler()({
+    request: () => ({ url: () => "https://docs.example.com/script.js" }),
+    continue: async () => { allowedAction = "continue"; },
+    abort: async () => { allowedAction = "abort"; }
+  });
+  assert.equal(allowedAction, "continue");
+
+  let blockedAction = "";
+  await fake.getRouteHandler()({
+    request: () => ({ url: () => "https://evil.example.net/collect" }),
+    continue: async () => { blockedAction = "continue"; },
+    abort: async () => { blockedAction = "abort"; }
+  });
+  assert.equal(blockedAction, "abort");
+});
+
+test("browser_open closes the browser when a redirect leaves the configured allowlist", async () => {
+  const fake = makeFakeBrowser({ finalUrl: "https://outside.example.net/redirected" });
+  const tool = createBrowserOpenTool({
+    browserBinding: {},
+    allowedDomains: ["example.com"],
+    launchImpl: async () => fake.browser
+  });
+  await assert.rejects(() => tool("https://example.com/start"), /not in BROWSER_ALLOWED_DOMAINS/);
+  assert.equal(fake.getCloseCount(), 1);
 });
