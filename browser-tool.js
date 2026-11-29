@@ -55,12 +55,16 @@ export function createBrowserLimitsTool({ browserBinding, limitsImpl = null, his
     if (typeof input !== "string" || input.length !== 0) {
       throw new Error("Browser limits input must be an empty string.");
     }
-    const getLimits = limitsImpl || browserBinding.limits?.bind(browserBinding);
+    const getLimits = limitsImpl || (typeof browserBinding.limits === "function"
+      ? () => browserBinding.limits()
+      : null);
     if (typeof getLimits !== "function") {
       throw new Error("Browser Run limits API is unavailable in this runtime.");
     }
     const limits = await getLimits();
-    const getHistory = historyImpl || browserBinding.history?.bind(browserBinding);
+    const getHistory = historyImpl || (typeof browserBinding.history === "function"
+      ? () => browserBinding.history()
+      : null);
     let recentCloseReasons = [];
     if (typeof getHistory === "function") {
       try {
