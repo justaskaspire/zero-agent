@@ -13,13 +13,16 @@ Never commit API keys or paste secrets into source files or chat.
 
 ## Optional general web search
 
-The `web_search` tool is registered only when `TAVILY_API_KEY` exists.
+The `web_search` tool is always registered:
 
-Configure it as a Worker secret in Cloudflare settings or with Wrangler's secret command. Never place the key in `wrangler.toml`, GitHub commits, or chat.
+- If `TAVILY_API_KEY` exists, it uses Tavily basic search.
+- Without the key, it uses DuckDuckGo Lite HTML search; no API key is required.
 
-Without it, the agent continues to use English Wikipedia and scholarly search through Crossref and Europe PMC. It must state that general web search is unavailable rather than pretending it searched the wider web.
+Configure Tavily as a Worker secret in Cloudflare settings or with Wrangler's secret command. Never place the key in `wrangler.toml`, GitHub commits, or chat.
 
-Tavily usage is quota-limited. Monitor the provider's current free allowance and do not enable paid usage without explicit approval.
+Search results from either provider are discovery hints only. The Evidence Ledger marks them `discovery_only:true`, and the claim verifier excludes them from factual support. Fetch original pages before relying on claims.
+
+Tavily usage is quota-limited. DuckDuckGo Lite may rate-limit or change its HTML format. Do not enable paid usage without explicit approval.
 
 ## Browser hostname policy
 
