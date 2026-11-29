@@ -36,6 +36,8 @@ example.org, docs.example.org, www.example.net
 - A direct URL with no matching static or prerequisite research hostname is rejected.
 - Private/local targets, IP literals, unsupported schemes, credentials and non-default ports remain blocked.
 
+The read-only `browser_limits` tool exposes account session capacity and acquisition delay. Browser tools check limits before launching and may wait once for a short acquisition interval (up to 20 seconds) when a concurrent slot is free.
+
 The hostname policy is a conservative browser boundary, not a proven DNS/IP egress firewall. DNS rebinding and provider-side private-address protections still need live verification. Do not claim unrestricted browsing is security-certified.
 
 ## Optional model selection
