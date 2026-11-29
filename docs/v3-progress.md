@@ -176,3 +176,11 @@ Last updated: 2026-11-29
 - Corrected the normalization test to include an actual newline/whitespace sequence rather than a literal backslash sequence.
 - The current full CI suite and Wrangler preview dry-run passed on `0889afdea3a1e5c28bffe3343b3d13a50381ff7d`.
 - Starting the next live preview to verify the visible-anchor click, destination allowlist check, extraction, and screenshot-based visual inspection.
+
+
+### Live link-selector diagnostics
+
+- The latest preview confirmed Browser Run launch, navigation, and the task-level capacity checks. The normalized anchor matcher still found no matching visible link on the loaded page.
+- The error now includes the current page URL and up to ten bounded visible-link labels, allowing the next run to distinguish a changed test page, interstitial, or selector issue without another manual browser session.
+- Full CI and Wrangler preview-config validation passed on `b4e7cf01cfdff0344d87192cbde472ad2eaf4c95`.
+- Repeating the isolated preview with the expanded selector diagnostics before proceeding to screenshot inspection.
