@@ -142,11 +142,28 @@ jobs:
           });
           const data = await response.json();
           const browserEvidence = (data.evidence_ledger || []).filter(item => item.provider === "Browser Run");
-          if (!response.ok || data.action !== "autonomous" || !browserEvidence.length) {
-            console.error(JSON.stringify({ status: response.status, code: data.code, failure_reason: data.failure_reason, debug: data.debug, action: data.action, error: data.error, plan: data.plan, evidence: data.evidence_ledger }, null, 2));
+          const browserResult = Object.values(data.task_results || {}).find(value =>
+            value && value.source === "Browser Run" && Array.isArray(value.actions)
+          );
+          const actions = browserResult?.actions || [];
+          const finalHost = browserResult?.url ? new URL(browserResult.url).hostname : "";
+          if (!response.ok || data.action !== "autonomous" || !browserEvidence.length ||
+              !actions.some(action => action.action === "click") ||
+              !actions.some(action => action.action === "extract") ||
+              typeof browserResult?.text !== "string" || browserResult.text.trim().length < 50 ||
+              !finalHost.endsWith("iana.org")) {
+            console.error(JSON.stringify({ status: response.status, code: data.code, failure_reason: data.failure_reason, debug: data.debug, action: data.action, error: data.error, plan: data.plan, task_results: data.task_results, evidence: data.evidence_ledger }, null, 2));
             process.exit(1);
           }
-          console.log(JSON.stringify({ action: data.action, execution: data.execution, browser_sources: browserEvidence.length, autonomy: data.autonomy }, null, 2));
+          console.log(JSON.stringify({
+            action: data.action,
+            execution: data.execution,
+            browser_sources: browserEvidence.length,
+            actions: actions.map(action => action.action),
+            final_host: finalHost,
+            extracted_excerpt: browserResult.text.slice(0, 240),
+            autonomy: data.autonomy
+          }, null, 2));
           NODE
 
       - name: Verify screenshot-based visual inspection
@@ -167,11 +184,23 @@ jobs:
           });
           const data = await response.json();
           const visualEvidence = (data.evidence_ledger || []).filter(item => item.provider === "Browser Run + Workers AI vision");
-          if (!response.ok || data.action !== "autonomous" || !visualEvidence.length) {
-            console.error(JSON.stringify({ status: response.status, action: data.action, error: data.error, plan: data.plan, evidence: data.evidence_ledger }, null, 2));
+          const visualResult = Object.values(data.task_results || {}).find(value =>
+            value && value.source === "Browser Run + Workers AI vision" && typeof value.observation === "string"
+          );
+          const observation = visualResult?.observation || "";
+          if (!response.ok || data.action !== "autonomous" || !visualEvidence.length ||
+              observation.trim().length < 40 ||
+              !/(example|domain|learn more)/i.test(observation)) {
+            console.error(JSON.stringify({ status: response.status, action: data.action, error: data.error, plan: data.plan, task_results: data.task_results, evidence: data.evidence_ledger }, null, 2));
             process.exit(1);
           }
-          console.log(JSON.stringify({ action: data.action, execution: data.execution, visual_sources: visualEvidence.length, autonomy: data.autonomy }, null, 2));
+          console.log(JSON.stringify({
+            action: data.action,
+            execution: data.execution,
+            visual_sources: visualEvidence.length,
+            visual_observation: observation.slice(0, 500),
+            autonomy: data.autonomy
+          }, null, 2));
           NODE
 
       - name: Fail clearly when Browser Run capacity is unavailable
