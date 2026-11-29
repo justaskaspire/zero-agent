@@ -145,3 +145,10 @@ Last updated: 2026-11-29
 - `/ready` now runs a read-only `SELECT 1 AS ok` probe against the configured D1 binding and exposes persistence readiness only when the query succeeds.
 - The production deployment workflow inspects the remote `zero-agent-memory` migration list before deployment; it does not apply migrations. V3 currently adds no D1 schema migration.
 - The post-deployment readiness gate requires both Browser Run and D1 persistence bindings to be operational.
+
+
+### Live preview retry candidate
+
+- Full automated CI and Wrangler preview-config dry-run passed on the current D1-readiness candidate.
+- Production release now includes a read-only remote D1 migration inspection and a live D1 `SELECT 1` readiness probe; no migration is applied.
+- Starting another isolated preview run with the RPC-safe Browser Run limits tool and the one-retry HTTP 429 handler. Production remains untouched.
