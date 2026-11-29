@@ -1,5 +1,6 @@
 import { buildQualityReport } from "./quality-report.js";
 import { auditAndAppendSources } from "./source-attribution.js";
+import { verifyEvidenceClaims } from "./evidence-verifier.js";
 import { executePlan } from "./agent-core.js";
 import { createDefaultToolRegistry } from "./tool-registry.js";
 import { createMemoryStore } from "./memory-store.js";
@@ -624,7 +625,16 @@ async function runAgent(message, env, options = {}) {
     if (execution.action !== "autonomous") return { ...execution, quality_report: buildQualityReport(execution) };
     if (finalTask?.tool === "think") {
       const attributed = auditAndAppendSources(execution.result, execution.evidence_ledger);
-      return { ...execution, result: attributed.result, citation_audit: attributed.citation_audit, quality_report: buildQualityReport(execution, attributed.citation_audit) };
+      const evidenceVerification = await verifyEvidenceClaims(attributed.result, execution.evidence_ledger, {
+        AI: env.AI, model: env.VERIFIER_MODEL || model
+      });
+      return {
+        ...execution,
+        result: attributed.result,
+        citation_audit: attributed.citation_audit,
+        evidence_verification: evidenceVerification,
+        quality_report: buildQualityReport(execution, attributed.citation_audit, evidenceVerification)
+      };
     }
     const synthesized = await generateDirectAnswer(
       model, env, message,
@@ -632,7 +642,17 @@ async function runAgent(message, env, options = {}) {
         JSON.stringify({ task_results: execution.task_results, evidence_ledger: execution.evidence_ledger || [] }).slice(0, 16000)
     );
     const attributed = auditAndAppendSources(synthesized, execution.evidence_ledger);
-    return { ...execution, result: attributed.result, citation_audit: attributed.citation_audit, quality_report: buildQualityReport(execution, attributed.citation_audit), answer_synthesized: true };
+    const evidenceVerification = await verifyEvidenceClaims(attributed.result, execution.evidence_ledger, {
+      AI: env.AI, model: env.VERIFIER_MODEL || model
+    });
+    return {
+      ...execution,
+      result: attributed.result,
+      citation_audit: attributed.citation_audit,
+      evidence_verification: evidenceVerification,
+      quality_report: buildQualityReport(execution, attributed.citation_audit, evidenceVerification),
+      answer_synthesized: true
+    };
   }
 
   // Backward-compatible handling for the v0.2 single-action response shape.
