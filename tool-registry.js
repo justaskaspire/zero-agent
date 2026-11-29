@@ -6,7 +6,7 @@
 import { createWikipediaResearchTool } from "./research-tool.js";
 import { createScholarlyResearchTool } from "./scholarly-research-tool.js";
 import { createTavilySearchTool } from "./web-search.js";
-import { createBrowserOpenTool, createBrowserVisualTool, parseAllowedDomains, parseVisualInput } from "./browser-tool.js";
+import { createBrowserOpenTool, createBrowserVisualTool, createBrowserTaskTool, parseAllowedDomains, parseVisualInput, parseBrowserTaskInput } from "./browser-tool.js";
 import { createMemoryStore } from "./memory-store.js";
 
 const PERMISSIONS = new Set(["automatic", "approval_required", "blocked"]);
@@ -150,6 +150,18 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = f
       permission: "automatic",
       inputSchema: { validate: value => value.trim().length >= 8 && value.length <= 1200 },
       handler: createBrowserOpenTool({ browserBinding: env.BROWSER, allowedDomains: browserDomains })
+    });
+  }
+  if (env.BROWSER && browserDomains.length) {
+    registry.register({
+      name: "browser_task",
+      description: "Perform a bounded multi-step browser task: navigate, click visible exact text, scroll, and extract page text within configured allowed hostnames.",
+      permission: "automatic",
+      inputSchema: { validate: value => {
+        try { parseBrowserTaskInput(value); return value.length <= 2000; }
+        catch { return false; }
+      } },
+      handler: createBrowserTaskTool({ browserBinding: env.BROWSER, allowedDomains: browserDomains })
     });
   }
   if (env.BROWSER && browserDomains.length && env.AI && typeof env.AI.run === "function") {
