@@ -13,11 +13,15 @@ export async function verifyEvidenceClaims(answer, evidenceLedger, {
   if (typeof answer !== "string" || !answer.trim() || !Array.isArray(evidenceLedger) || !evidenceLedger.length) {
     return { status: "skipped", reason: "No answer or source evidence was available.", claims: [] };
   }
+  const originalPageEvidence = evidenceLedger.filter(item => item && item.discovery_only !== true);
+  if (!originalPageEvidence.length) {
+    return { status: "skipped", reason: "Only search discovery snippets were available; no original page evidence was verified.", claims: [] };
+  }
   if (!AI || typeof AI.run !== "function") {
     return { status: "unavailable", reason: "Workers AI is not configured.", claims: [] };
   }
 
-  const evidence = evidenceLedger.slice(0, 20).map(item => ({
+  const evidence = originalPageEvidence.slice(0, 20).map(item => ({
     source_id: item.source_id,
     provider: item.provider,
     title: item.title,
