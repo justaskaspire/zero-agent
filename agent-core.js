@@ -230,6 +230,7 @@ function safeError(error) {
 async function persistCheckpoint(callback, getState) {
   try { await callback(getState()); }
   catch (error) {
+    if (error?.code === "JOB_CANCELLED") throw error;
     const failure = new Error("Could not persist the background task checkpoint.");
     failure.code = "CHECKPOINT_PERSIST_FAILED";
     throw failure;
