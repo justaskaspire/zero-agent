@@ -86,10 +86,14 @@ jobs:
             console.error(JSON.stringify({ status: response.status, action: data.action, error: data.error, debug: data.debug, task_results: data.task_results }, null, 2));
             process.exit(1);
           }
-          const available = limits.allowed_browser_acquisitions > 0 &&
-            Number.isFinite(limits.active_sessions) &&
+          const slotAvailable = Number.isFinite(limits.active_sessions) &&
             Number.isFinite(limits.max_concurrent_sessions) &&
             limits.active_sessions < limits.max_concurrent_sessions;
+          const acquisitionReady = limits.allowed_browser_acquisitions > 0 ||
+            (Number.isFinite(limits.time_until_next_acquisition_ms) &&
+              limits.time_until_next_acquisition_ms > 0 &&
+              limits.time_until_next_acquisition_ms <= 20000);
+          const available = slotAvailable && acquisitionReady;
           console.log(JSON.stringify(limits, null, 2));
           console.log("Browser Run available: " + available);
           const fs = await import("node:fs");
