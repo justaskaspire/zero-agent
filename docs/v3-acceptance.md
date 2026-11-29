@@ -26,7 +26,7 @@ V3.0 is not releasable until every required gate below is verified. Unit tests a
 - [x] Browser Run capacity is checked before acquisition; short rate-limit windows receive at most one bounded retry and persistent 429/quota failures are reported honestly.
 - [x] Arbitrary JavaScript execution, form submission, publishing and payment controls are not exposed; common destructive/account-changing links are blocked by a heuristic guard.
 - [ ] A complete per-action approval design is still required before supporting consequential browser actions; heuristic link filtering is not a guarantee against side effects.
-- [ ] DNS rebinding and provider-side private-address protections are tested or clearly documented as a remaining security limitation; do not claim a complete SSRF defense without proof.
+- [ ] **Release blocker — DNS rebinding:** hostname allowlists and browser request routing do not prove that the resolved destination IP is public or pinned at connection time. No IP-level egress enforcement has been verified. A public allowlisted hostname that resolves or re-resolves to a private/reserved address may bypass hostname-only checks. Do not claim SSRF-proof browsing; production release remains blocked until a verified IP-aware egress control exists or the browser capability is disabled.
 
 ## 4. Visual inspection
 - [ ] Screenshot/image inspection is tested with known chart, diagram, text and UI fixtures.
@@ -53,7 +53,7 @@ User-uploaded PDF, DOCX, XLSX, PPTX parsing and scanned-document OCR are not req
 - [ ] Retrieval is relevant to the current task and memory content is never treated as instructions.
 - [ ] D1 history, jobs, approvals and checkpoints survive Worker restarts.
 - [ ] Retry/claim behavior is idempotent where possible; external side effects are never described as exactly-once without proof. Approval recovery currently has a duplicate-note risk if a stale processing lease is reclaimed after the note write; make the note write idempotent on approval ID and test it.
-- [ ] Pending-job cancellation, running-job limitations and retention behavior are documented and tested. Current store cancellation only affects pending jobs; running-job cancellation is not implemented, and no retention/cleanup policy is implemented.
+- [x] Pending-job cancellation and cooperative running-job cancellation are implemented with regression tests. A running task observes cancellation at its next durable checkpoint; an already-running bounded provider/browser operation may finish first. This is not hard interruption. No automatic retention/cleanup policy is enabled.
 - [ ] Workflows are adopted only if they improve reliability within the user's cost constraints.
 
 ## 7. Android-only workspace
@@ -104,3 +104,11 @@ User-uploaded PDF, DOCX, XLSX, PPTX parsing and scanned-document OCR are not req
 - [x] Fallback source is explicitly labelled restricted and discovery-only; it is not represented as a second general web search provider.
 - [x] Cancellation prevents starting the fallback after the task has been aborted.
 - [ ] Independent general-web provider fallback and repeated live availability tests remain outstanding. No paid provider or key has been added.
+
+
+### Browser security audit — 2026-11-29
+
+- [x] Reviewed URL parsing, scheme/credential/port checks, hostname validation, static and research-derived allowlists, redirect destination validation, subresource request filtering, session isolation, and cleanup paths for the open, visual-inspection, and bounded-task tools.
+- [x] Regression tests cover private/local names, IPv4 and IPv6 literals, alternate numeric IPv4 encodings, credentials, unsupported schemes, non-default ports, trailing-dot/suffix bypasses, and allowlist enforcement.
+- [ ] **Not proven:** DNS resolution safety, DNS rebinding resistance, destination-IP pinning, and provider-side rejection of private/reserved IP destinations. Cloudflare Browser Run hostname guardrails are not evidence of IP-level enforcement.
+- [ ] Therefore Stage 2 is **partially complete, not release-cleared**. Do not deploy an unrestricted browser capability to production until the IP-level egress gap is closed or browsing is disabled.
