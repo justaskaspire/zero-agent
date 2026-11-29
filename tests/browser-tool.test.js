@@ -463,3 +463,27 @@ test("browser launch waits once for a short acquisition window when a slot is fr
   assert.equal(launched, true);
   assert.equal(fake.getCloseCount(), 1);
 });
+
+
+test("browser launch honors Retry-After once for an HTTP 429 response", async () => {
+  let attempts = 0;
+  const fake = makeFakeBrowser();
+  const tool = createBrowserOpenTool({
+    browserBinding: {},
+    allowedDomains: ["example.com"],
+    launchImpl: async () => {
+      attempts += 1;
+      if (attempts === 1) {
+        const error = new Error("Too many requests");
+        error.status = 429;
+        error.headers = { get: name => name === "Retry-After" ? "1" : null };
+        throw error;
+      }
+      return fake.browser;
+    }
+  });
+  const result = await tool("https://example.com");
+  assert.equal(result.status, 200);
+  assert.equal(attempts, 2);
+  assert.equal(fake.getCloseCount(), 1);
+});
