@@ -261,3 +261,26 @@ test("general search does not start fallback after task cancellation", async () 
   await assert.rejects(() => search("cancelled query", { signal: controller.signal }));
   assert.equal(calls, 0);
 });
+
+
+test("general search falls back when the primary provider returns no usable hits", async () => {
+  const search = createWebSearchTool({
+    fetchImpl: async url => {
+      if (url === "https://lite.duckduckgo.com/lite/") {
+        return { ok: true, status: 200, url, headers: new Headers({ "content-type": "text/html" }), body: null, text: async () => "<html><body>No organic results</body></html>" };
+      }
+      if (url.startsWith("https://en.wikipedia.org/w/api.php?")) {
+        return new Response(JSON.stringify({ query: { pages: [{
+          title: "Agent",
+          extract: "An agent is an entity that perceives and acts.",
+          fullurl: "https://en.wikipedia.org/wiki/Intelligent_agent"
+        }] } }), { status: 200 });
+      }
+      throw new Error("Unexpected URL");
+    }
+  });
+  const result = await search("agent systems");
+  assert.equal(result.source, "Wikipedia (restricted fallback)");
+  assert.equal(result.results.length, 1);
+  assert.match(result.fallback_from, /no usable results/);
+});
