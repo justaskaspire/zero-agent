@@ -103,7 +103,7 @@ test("web search results become traceable evidence records", () => {
 test("DuckDuckGo Lite fallback parses organic results and unwraps redirect URLs", async () => {
   const html = `
     <table>
-      <tr><td><a class="result-link" rel="nofollow" href="https://example.com/article">Example &amp; Test</a></td></tr>
+      <tr><td><a rel="nofollow" href="https://example.com/article" class='result-link'>Example &amp; Test</a></td></tr>
       <tr><td class="result-snippet">An <b>example</b> snippet.</td></tr>
       <tr><td><a class="result-link" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.org%2Fguide">Example Guide</a></td></tr>
       <tr><td class="result-snippet">Second useful result.</td></tr>
@@ -117,7 +117,7 @@ test("DuckDuckGo Lite fallback parses organic results and unwraps redirect URLs"
       assert.equal(options.method, "POST");
       assert.equal(options.redirect, "follow");
       assert.ok(options.signal);
-      assert.match(options.body, /q=example\\+topic/);
+      assert.match(options.body, /q=example\+topic/);
       return {
         ok: true,
         status: 200,
