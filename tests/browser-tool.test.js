@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseAllowedDomains, validateBrowserUrl, parseVisualInput, parseBrowserTaskInput, validateBrowserTaskLink, matchVisibleBrowserLink, createBrowserOpenTool, createBrowserVisualTool, createBrowserTaskTool, createBrowserLimitsTool } from "../browser-tool.js";
+import { parseAllowedDomains, validateBrowserUrl, parseVisualInput, parseBrowserTaskInput, validateBrowserTaskLink, matchVisibleBrowserLink, isPotentiallyDestructiveBrowserLink, createBrowserOpenTool, createBrowserVisualTool, createBrowserTaskTool, createBrowserLimitsTool } from "../browser-tool.js";
 import { createDefaultToolRegistry } from "../tool-registry.js";
 import { buildEvidenceLedger } from "../evidence-ledger.js";
 
@@ -539,6 +539,19 @@ test("browser launch uses updated binding limits when a 429 omits Retry-After", 
   assert.equal(fake.getCloseCount(), 1);
 });
 
+
+test("browser task blocks obvious destructive and account-changing link actions", () => {
+  for (const [label, url] of [
+    ["Delete account", "https://example.com/settings"],
+    ["Continue", "https://example.com/account/delete?confirm=1"],
+    ["Pay now", "https://example.com/checkout"],
+    ["Next", "https://example.com/action?operation=transfer-funds"]
+  ]) {
+    assert.equal(isPotentiallyDestructiveBrowserLink(label, new URL(url)), true);
+  }
+  assert.equal(isPotentiallyDestructiveBrowserLink("Read the research", new URL("https://example.com/articles/research")), false);
+  assert.equal(isPotentiallyDestructiveBrowserLink("Learn more", new URL("https://example.com/help")), false);
+});
 
 test("browser task matches visible anchor text after whitespace normalization", () => {
   const match = matchVisibleBrowserLink([
