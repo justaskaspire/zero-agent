@@ -297,7 +297,7 @@ export function createBrowserTaskTool({ browserBinding, allowedDomains } = {}) {
 
       for (const step of task.steps) {
         if (step.action === "click") {
-          const target = page.getByText(step.text, { exact: true }).first();
+          const target = page.getByRole("link", { name: step.text, exact: true }).first();
           await target.click({ timeout: 5_000 });
           await page.waitForLoadState("domcontentloaded", { timeout: 5_000 }).catch(() => {});
           const safeUrl = validateBrowserUrl(page.url(), allowedDomains);
