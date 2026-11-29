@@ -6,7 +6,7 @@
 import { createWikipediaResearchTool } from "./research-tool.js";
 import { createScholarlyResearchTool } from "./scholarly-research-tool.js";
 import { createTavilySearchTool } from "./web-search.js";
-import { createBrowserOpenTool, parseAllowedDomains } from "./browser-tool.js";
+import { createBrowserOpenTool, createBrowserVisualTool, parseAllowedDomains, parseVisualInput } from "./browser-tool.js";
 import { createMemoryStore } from "./memory-store.js";
 
 const PERMISSIONS = new Set(["automatic", "approval_required", "blocked"]);
@@ -150,6 +150,23 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = f
       permission: "automatic",
       inputSchema: { validate: value => value.trim().length >= 8 && value.length <= 1200 },
       handler: createBrowserOpenTool({ browserBinding: env.BROWSER, allowedDomains: browserDomains })
+    });
+  }
+  if (env.BROWSER && browserDomains.length && env.AI && typeof env.AI.run === "function") {
+    registry.register({
+      name: "browser_visual_inspect",
+      description: "Take a guarded page screenshot and use the configured vision model to inspect charts, diagrams, images, tables, or visible UI.",
+      permission: "automatic",
+      inputSchema: { validate: value => {
+        try { parseVisualInput(value); return value.length <= 1800; }
+        catch { return false; }
+      } },
+      handler: createBrowserVisualTool({
+        browserBinding: env.BROWSER,
+        allowedDomains: browserDomains,
+        AI: env.AI,
+        model: env.VISION_MODEL || model
+      })
     });
   }
   registry.register({
