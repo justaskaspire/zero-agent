@@ -6,8 +6,7 @@ Last updated: 2026-11-29
 
 - Repository: `justaskaspire/zero-agent`
 - Development branch: `feature/v3-autonomous-research`
-- Latest known commit before this documentation update: `0f9293ff689f7ddfdccc21c2a35f5519b21011ab`
-- PR #1 targets the deployed v2.0.0 branch `experiment/phase-1-usability`; it remains open and unmerged.
+- Latest verified development head at the time of this update: `1377cc80a5509b8436c483849767960d7d4e23de`.\n- PR #1 targets the deployed v2.0.0 branch `experiment/phase-1-usability`; it remains open and unmerged.
 - `main` and the production branch have not been modified by this V3 work.
 - The user has now explicitly authorized continuing through V3.0 production deployment. No production merge, D1 migration, or deployment has yet occurred.
 
@@ -17,7 +16,7 @@ Last updated: 2026-11-29
 |---|---|---|
 | Security foundation | API key checks, rate limiting, bounded inputs, no wildcard CORS grant, fixed trusted tool registry | Endpoint-by-endpoint review, live auth/rate-limit tests, DNS-boundary verification, retention policy |
 | Web research | Wikipedia, Crossref, Europe PMC, optional Tavily adapter, normalized records and evidence integration | Configure/test Tavily in Cloudflare; provider outage and quota tests |
-| Browser | One-page inspection, bounded five-step navigate/click/scroll/extract task, screenshot vision, image metadata, request filtering, redirect validation, session cleanup | Live Cloudflare Browser Run tests, DNS rebinding/private-address verification, popup/new-tab handling |
+| Browser | One-page inspection, bounded five-step navigate/click/scroll/extract task, screenshot vision, image metadata, request filtering, redirect validation, session cleanup | DNS rebinding/private-address verification, popup/new-tab handling |
 | Browser host policy | Optional static `BROWSER_ALLOWED_DOMAINS` plus task-scoped hostnames derived from prerequisite research result URLs | Live provider guardrail verification; do not call this a complete SSRF defense |
 | Evidence | Run-scoped ledger, citation-ID audit, excerpt-backed supported-claim rule, model-assisted claim review | Stronger corroboration and contradiction handling; model review remains an aid, not proof |
 | Autonomy | Bounded planner, dependency waves, checkpoints, one bounded failure-recovery replan, up to two completion-evaluation follow-up rounds | Real-world end-to-end tasks, better recovery and stop-state evaluations |
@@ -39,7 +38,7 @@ Last updated: 2026-11-29
 - GitHub Actions run `46236341793` passed on commit `0f9293ff689f7ddfdccc21c2a35f5519b21011ab`. The job completed dependency installation, frontend JavaScript syntax validation, and the full `npm test` suite.
 - That suite includes 125 tests; the earlier intermediate commits `aef8649` and `a561abe` failed due to a temporary regression in URL validation. The bug was fixed in `07047f1`; subsequent CI passed.
 - Mocked Browser Run tests are not live Cloudflare Browser Run tests.
-- No live Tavily search, Browser Run session, Workers AI vision call, D1 operation, Cron execution, or production deployment has been performed in this continuation.
+- The isolated preview has now verified a no-key DuckDuckGo Lite search request, Browser Run navigation/click/extraction, and Workers AI screenshot inspection. No production D1 operation, Cron execution, or production deployment has been performed in this continuation.
 - No production D1 migration is currently planned; existing migrations `0001` through `0004` are the known baseline and must be checked remotely before any migration decision.
 - Package and Worker version strings remain `2.0.0`; the V3 release version must be changed only after acceptance gates pass.
 
@@ -66,7 +65,7 @@ Last updated: 2026-11-29
 - Added `wrangler.preview.toml` for a separate `zero-agent-v3-preview` Worker. It uses the Browser Run binding, a separate rate-limit namespace, static `example.com`/ `iana.org` test hosts, and no production D1 database.
 - Added a gated GitHub Actions workflow that runs the full test suite, deploys only the preview Worker, creates a random preview-only API key, and tests bounded browser navigation plus screenshot-based visual inspection.
 - The preview workflow is intentionally separate from production deployment and only runs when a commit includes `[preview-v3]`.
-- Initial live-preview run is being started from the current V3 candidate. No production deployment or production D1 change is part of this preview.
+- The isolated preview workflow is separate from production deployment and uses no production D1 database. No production deployment or production D1 change is part of this preview.
 
 
 ### First live-preview result
