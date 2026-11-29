@@ -232,12 +232,15 @@ function safeWebUrl(value) {
     const url = new URL(value);
     const host = url.hostname.toLowerCase();
     const localSuffixes = [".localhost", ".local", ".internal", ".lan", ".home"];
+    const privateMappingDomains = ["nip.io", "sslip.io", "xip.io", "localtest.me", "lvh.me", "traefik.me"];
     const privateV4 = /^(?:10\.|127\.|169\.254\.|192\.168\.|172\.(?:1[6-9]|2[0-9]|3[01])\.)/;
     const isIpLiteral = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":");
+    const defaultPort = url.protocol === "https:" ? "443" : "80";
     if (!["https:", "http:"].includes(url.protocol) || url.username || url.password ||
-        (url.port && !["80", "443"].includes(url.port)) || isIpLiteral || !host.includes(".") ||
+        (url.port && url.port !== defaultPort) || isIpLiteral || !host.includes(".") ||
         host === "localhost" || host === "duckduckgo.com" || host.endsWith(".duckduckgo.com") ||
         host.endsWith(".onion") || localSuffixes.some(suffix => host.endsWith(suffix)) ||
+        privateMappingDomains.some(domain => host === domain || host.endsWith("." + domain)) ||
         privateV4.test(host)) return null;
     return url.toString();
   } catch { return null; }
