@@ -16,7 +16,7 @@
       <button class="new-chat" id="newChat">＋ <span>New chat</span></button>
       <div class="side-label">WORKSPACE</div>
       <button class="nav-item active" data-panel="chat"><span>◈</span> Chat</button>
-      <button class="nav-item" data-panel="history"><span>◷</span> History</button>
+      <button class="nav-item" data-panel="history"><span>◷</span> History</button>\n      <button class="nav-item" data-panel="research"><span>⌕</span> Research library</button>
       <button class="nav-item" data-panel="goals"><span>◎</span> Goals</button>
       <button class="nav-item" data-panel="jobs"><span>▣</span> Background jobs</button>
       <button class="nav-item" data-panel="approvals"><span>◇</span> Approvals <span class="nav-count" id="approvalCount"></span></button>
@@ -56,7 +56,7 @@
       </section>
 
       <section class="view list-view hidden" id="historyView"><div class="section-heading"><div><p class="eyebrow">YOUR WORK</p><h1>History</h1><p>Previous agent runs saved to your workspace.</p></div><button class="subtle-button" id="refreshHistory">↻ Refresh</button></div><div id="historyList" class="card-list"></div></section>
-      <section class="view list-view hidden" id="approvalsView"><div class="section-heading"><div><p class="eyebrow">YOUR CONTROL</p><h1>Approvals</h1><p>Review actions that need your permission.</p></div><button class="subtle-button" id="refreshApprovals">↻ Refresh</button></div><div id="approvalsList" class="card-list"></div></section>
+      <section class="view list-view hidden" id="researchView"><div class="section-heading"><div><p class="eyebrow">SOURCE LIBRARY</p><h1>Research</h1><p>Evidence records collected by your saved agent runs.</p></div><button class="subtle-button" id="refreshResearch">↻ Refresh</button></div><div id="researchList" class="card-list"></div></section>\n      <section class="view list-view hidden" id="approvalsView"><div class="section-heading"><div><p class="eyebrow">YOUR CONTROL</p><h1>Approvals</h1><p>Review actions that need your permission.</p></div><button class="subtle-button" id="refreshApprovals">↻ Refresh</button></div><div id="approvalsList" class="card-list"></div></section>
       <section class="view list-view hidden" id="jobsView"><div class="section-heading"><div><p class="eyebrow">ASYNC EXECUTION</p><h1>Background jobs</h1><p>Queue longer tasks and check their saved results.</p></div><button class="subtle-button" id="refreshJobs">↻ Refresh</button></div><form class="job-form" id="jobForm"><textarea id="jobMessage" rows="3" maxlength="4000" placeholder="Describe a task to run in the background…" aria-label="Background task" required></textarea><button class="primary-button" type="submit">Queue task <span>＋</span></button></form><div id="jobsList" class="card-list"></div></section>
       <section class="view list-view hidden" id="goalsView"><div class="section-heading"><div><p class="eyebrow">LONG-TERM CONTEXT</p><h1>Goals</h1><p>Save goals that ZERO AGENT can consider as context. You control their status.</p></div><button class="subtle-button" id="refreshGoals">↻ Refresh</button></div><form class="goal-form" id="goalForm"><input id="goalTitle" maxlength="100" placeholder="Goal title" aria-label="Goal title" required><textarea id="goalDescription" maxlength="1000" rows="2" placeholder="Optional description" aria-label="Goal description"></textarea><button class="primary-button" type="submit">Add goal <span>＋</span></button></form><div id="goalsList" class="card-list"></div></section>
     </main>
