@@ -67,3 +67,12 @@ Last updated: 2026-11-29
 - Added a gated GitHub Actions workflow that runs the full test suite, deploys only the preview Worker, creates a random preview-only API key, and tests bounded browser navigation plus screenshot-based visual inspection.
 - The preview workflow is intentionally separate from production deployment and only runs when a commit includes `[preview-v3]`.
 - Initial live-preview run is being started from the current V3 candidate. No production deployment or production D1 change is part of this preview.
+
+
+### First live-preview result
+
+- The isolated preview Worker deployed successfully and Cloudflare reported the `BROWSER`, `AI`, rate-limit and static-assets bindings.
+- The preview-only API secret was created and the `/ready` check confirmed the Browser Run binding is present.
+- The first authenticated browser-task request returned HTTP 500 with the Worker's generic safe error response. This is a real integration failure, not a passing browser test.
+- The initial workflow exposed its generated preview key in runner environment logs. The key is being rotated; the workflow now masks the generated value before publishing it to later steps.
+- Added a temporary preview Worker log-tail step and expanded failure diagnostics so the next run can identify the actual runtime exception. No production Worker or production D1 resource was touched.
