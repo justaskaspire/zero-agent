@@ -10,7 +10,6 @@ test("evidence ledger creates stable source IDs without inventing absent metadat
       title: "Photosynthesis", extract: "Plants convert light energy into chemical energy.",
       url: "https://en.wikipedia.org/wiki/Photosynthesis"
     }], retrieved_at: "2026-11-29T09:00:00.000Z" }
-    }] }
   };
   const first = buildEvidenceLedger(tasks, results);
   const second = buildEvidenceLedger(tasks, results);
