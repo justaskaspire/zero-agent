@@ -6,7 +6,7 @@ Last updated: 2026-11-29
 
 - Repository: `justaskaspire/zero-agent`
 - Development branch: `feature/v3-autonomous-research`
-- Latest reviewed commit: `1dcccc133de761908a9a1f0f9e008673ccb9c391`
+- Latest reviewed commit: `1dab75fac24cbd5453d8d154ca758e6bf5632e7a`
 - Production remains on the existing v2.0.0 deployment. This work has not deployed to production and has not changed `main`.
 
 ## Current code audit
@@ -43,7 +43,7 @@ The branch already contains implementation modules for several planned milestone
 - Added regression cases for IPv6 literals, trailing-dot hostnames and hostname-suffix lookalikes.
 - Browser navigation now rejects explicit non-default ports.
 - Browser subresource routing applies the same non-default-port restriction, not just the initial navigation.
-- The browser remains disabled unless both the Browser Run binding and an explicit hostname allowlist are configured. Autonomous link clicks are restricted to accessible-name-matched links; the tool does not click arbitrary buttons or submit forms.
+- The browser remains disabled unless both the Browser Run binding and an explicit hostname allowlist are configured. Autonomous link clicks are restricted to accessible-name-matched links whose resolved destinations pass the HTTP/HTTPS hostname allowlist; JavaScript links, unsafe schemes, off-allowlist hosts and non-default ports are rejected. The tool does not click arbitrary buttons or submit forms.
 
 The port restriction is intentionally conservative: browser destinations must use the default HTTP or HTTPS port. If a legitimate target requires a custom port, it should not be silently allowed; the policy needs an explicit reviewed change.
 
