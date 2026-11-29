@@ -137,3 +137,41 @@ test("task timeout aborts the handler signal", async () => {
   assert.equal(result.action, "failed");
   assert.equal(aborted, true);
 });
+
+
+test("web search snippets stay discovery-only until an original page is extracted", () => {
+  const tasks = [
+    { id: "search", tool: "web_search" },
+    { id: "page", tool: "browser_open" }
+  ];
+  const url = "https://example.com/research";
+  const discovery = buildEvidenceLedger(tasks, {
+    search: {
+      source: "DuckDuckGo Lite",
+      query: "example research",
+      results: [{ title: "Research page", extract: "Search result snippet.", url }]
+    }
+  });
+  assert.equal(discovery.length, 1);
+  assert.equal(discovery[0].discovery_only, true);
+  assert.equal(discovery[0].provider, "DuckDuckGo Lite");
+
+  const verified = buildEvidenceLedger(tasks, {
+    search: {
+      source: "DuckDuckGo Lite",
+      query: "example research",
+      results: [{ title: "Research page", extract: "Search result snippet.", url }]
+    },
+    page: {
+      title: "Research page — original",
+      text: "The original page contains the full text and primary details for this research topic.",
+      url,
+      requested_url: url
+    }
+  });
+  assert.equal(verified.length, 1);
+  assert.equal("discovery_only" in verified[0], false);
+  assert.equal(verified[0].provider, "Browser Run");
+  assert.equal(verified[0].excerpt, "The original page contains the full text and primary details for this research topic.");
+  assert.deepEqual(verified[0].providers, ["DuckDuckGo Lite", "Browser Run"]);
+});
