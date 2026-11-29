@@ -24,7 +24,7 @@ V3.0 is not releasable until every required gate below is verified. Unit tests a
 - [x] Page content and screenshot text are treated as untrusted data in planner/reasoner/evidence-review prompts; prompt-injection boundary regressions pass.
 - [x] Browser sessions close on success and failure in tests and the live preview; timeout cleanup is covered by cancellation tests.
 - [x] Browser Run capacity is checked before acquisition; short rate-limit windows receive at most one bounded retry and persistent 429/quota failures are reported honestly.
-- [ ] No arbitrary JavaScript execution, form submission, publishing, payment or destructive clicks without an explicit approval design.
+- [x] Arbitrary JavaScript execution, form submission, publishing and payment controls are not exposed; common destructive/account-changing links are blocked by a heuristic guard.\n- [ ] A complete per-action approval design is still required before supporting consequential browser actions; heuristic link filtering is not a guarantee against side effects.
 - [ ] DNS rebinding and provider-side private-address protections are tested or clearly documented as a remaining security limitation; do not claim a complete SSRF defense without proof.
 
 ## 4. Visual inspection
