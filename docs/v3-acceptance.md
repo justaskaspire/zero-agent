@@ -88,3 +88,10 @@ User-uploaded PDF, DOCX, XLSX, PPTX parsing and scanned-document OCR are not req
 
 - [x] GitHub Actions run [46255111993](https://github.com/justaskaspire/zero-agent/actions/runs/46255111993) passed on exact head `4142640f4228f75e2e9a3ac27e8e081bc748be4c`, including the full Node test suite, browser-app syntax validation, and isolated-preview Wrangler configuration validation.
 - [ ] Live D1/Cron interruption-and-resume, approval idempotency, running-job cancellation, and retention/cleanup remain unverified or unimplemented.
+
+
+### Approval idempotency hardening — 2026-11-29
+
+- [x] Approved `save_note` writes use a stable approval/task idempotency key and a deterministic D1 primary key with conflict-ignore semantics; replay cannot create a duplicate note row.
+- [x] Approval completion is fenced by both the current claim timestamp and its bounded lease window.
+- [ ] Exact-head CI and live D1/Cron interruption-and-resume still required. This narrow idempotency guarantee must not be generalized to future side-effect tools without their own idempotency design.
