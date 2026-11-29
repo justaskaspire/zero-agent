@@ -285,7 +285,7 @@ function bytesToBase64(bytes) {
  * no cookies or session state are persisted between calls.
  */
 export function matchVisibleBrowserLink(anchors, requestedText) {
-  const normalize = value => String(value ?? "").replace(/\\s+/g, " ").trim().toLowerCase();
+  const normalize = value => String(value ?? "").replace(/\s+/g, " ").trim().toLowerCase();
   const target = normalize(requestedText);
   if (!Array.isArray(anchors) || !target) {
     throw new Error("Browser task link text is invalid.");
