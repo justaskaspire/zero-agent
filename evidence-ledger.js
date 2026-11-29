@@ -124,9 +124,10 @@ export function buildEvidenceLedger(tasks, taskResults) {
           if (record.title) existing.title = record.title;
           if (record.url) existing.url = record.url;
           if (record.excerpt) existing.excerpt = record.excerpt;
+          if (record.retrieved_at) existing.retrieved_at = record.retrieved_at;
         }
         if (!existing.providers.includes(record.provider)) existing.providers.push(record.provider);
-        for (const field of ["authors", "year", "journal", "doi", "url", "excerpt", "query"]) {
+        for (const field of ["authors", "year", "journal", "doi", "url", "excerpt", "query", "retrieved_at"]) {
           if ((existing[field] === undefined || existing[field] === null || existing[field] === "") && record[field] !== undefined) existing[field] = record[field];
         }
       } else if (records.size < MAX_RECORDS) {
