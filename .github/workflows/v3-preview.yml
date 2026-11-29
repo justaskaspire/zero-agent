@@ -99,7 +99,7 @@ jobs:
           } catch (error) {
             console.error("General web-search acceptance check errored:", error instanceof Error ? error.message : String(error));
           }
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, "available=" + String(available) + "\\n");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "available=" + String(available) + "\n");
           console.log("General web-search provider available: " + available);
           NODE
 
