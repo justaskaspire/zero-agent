@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseAllowedDomains, validateBrowserUrl } from "../browser-tool.js";
+import { createDefaultToolRegistry } from "../tool-registry.js";
+import { buildEvidenceLedger } from "../evidence-ledger.js";
 
 test("browser allowlist accepts plain public hostnames", () => {
   assert.deepEqual(parseAllowedDomains("example.com, docs.example.org"), ["example.com", "docs.example.org"]);
@@ -33,4 +35,34 @@ test("browser URL validation blocks local and IP-literal destinations", () => {
 test("browser URL validation rejects credentials and unsupported schemes", () => {
   assert.throws(() => validateBrowserUrl("https://user:pass@example.com/", ["example.com"]), /without embedded credentials/);
   assert.throws(() => validateBrowserUrl("ftp://example.com/", ["example.com"]), /HTTP or HTTPS/);
+});
+
+test("browser_open is registered only with a Browser Run binding and explicit allowlist", () => {
+  const base = { AI: { run: async () => ({ response: "ok" }) } };
+  const disabled = createDefaultToolRegistry({ env: base, model: "test", calculate: value => value });
+  const enabled = createDefaultToolRegistry({
+    env: { ...base, BROWSER: {}, BROWSER_ALLOWED_DOMAINS: "example.com" },
+    model: "test",
+    calculate: value => value
+  });
+  assert.equal(disabled.has("browser_open"), false);
+  assert.equal(enabled.has("browser_open"), true);
+});
+
+test("browser page output becomes a traceable evidence record", () => {
+  const ledger = buildEvidenceLedger(
+    [{ id: "page_1", tool: "browser_open" }],
+    {
+      page_1: {
+        title: "Research page",
+        url: "https://example.com/research",
+        requested_url: "https://example.com/research",
+        text: "A visible page excerpt."
+      }
+    }
+  );
+  assert.equal(ledger.length, 1);
+  assert.equal(ledger[0].provider, "Browser Run");
+  assert.equal(ledger[0].excerpt, "A visible page excerpt.");
+  assert.match(ledger[0].source_id, /^ev_/);
 });
