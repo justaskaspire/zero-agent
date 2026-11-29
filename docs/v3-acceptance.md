@@ -39,10 +39,10 @@ User-uploaded PDF, DOCX, XLSX, PPTX parsing and scanned-document OCR are not req
 
 ## 5. Evidence and citations
 - [ ] Every source record has a stable source ID, title, URL/provider and retrieval metadata where available.
-- [ ] Citations only reference source IDs in the run evidence ledger.
-- [ ] A supported claim requires excerpt-backed evidence.
+- [x] Citations only reference original-page source IDs in the run evidence ledger; discovery-only and excerptless IDs are removed.
+- [x] A supported claim requires excerpt-backed original-page evidence.
 - [ ] Contradictory, weak, missing and outdated evidence is surfaced.
-- [ ] Model-assisted assessment is labelled as an aid, not proof.
+- [x] Model-assisted assessment is labelled as an aid, not proof.
 - [ ] Unsupported claims are not presented as verified facts.
 
 ## 6. Memory and durable work
