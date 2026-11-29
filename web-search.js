@@ -1,11 +1,126 @@
 /**
- * ZERO AGENT V2.2 — optional Tavily-backed public web search.
- * Calls one fixed HTTPS API endpoint; it does not fetch user-supplied URLs.
+ * ZERO AGENT V2.2 — public web search with Tavily or a no-key DuckDuckGo Lite fallback.
+ * Search endpoints are fixed; user-supplied URLs are never fetched by this module.
  */
 const API_ENDPOINT = "https://api.tavily.com/search";
+const DDG_ENDPOINT = "https://lite.duckduckgo.com/lite/";
 const MAX_QUERY_LENGTH = 200;
 const MAX_RESPONSE_CHARS = 300_000;
 const TIMEOUT_MS = 8_000;
+
+export function createWebSearchTool({ apiKey = "", fetchImpl = fetch } = {}) {
+  return typeof apiKey === "string" && apiKey.trim()
+    ? createTavilySearchTool({ apiKey, fetchImpl })
+    : createDuckDuckGoSearchTool({ fetchImpl });
+}
+
+export function createDuckDuckGoSearchTool({ fetchImpl = fetch } = {}) {
+  return async function webSearch(input, context = {}) {
+    const query = typeof input === "string" ? input.trim() : "";
+    if (query.length < 3 || query.length > MAX_QUERY_LENGTH) {
+      throw new Error("Web search query must be between 3 and 200 characters.");
+    }
+
+    const url = new URL(DDG_ENDPOINT);
+    url.searchParams.set("q", query);
+    const controller = new AbortController();
+    const externalSignal = context?.signal;
+    const onAbort = () => controller.abort(externalSignal?.reason);
+    if (externalSignal?.aborted) onAbort();
+    else externalSignal?.addEventListener?.("abort", onAbort, { once: true });
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    let html;
+    try {
+      const response = await fetchImpl(url.toString(), {
+        method: "GET",
+        headers: { "Accept": "text/html,application/xhtml+xml" },
+        redirect: "follow",
+        signal: controller.signal
+      });
+      if (!response || !response.ok) {
+        throw new Error(response?.status === 429
+          ? "DuckDuckGo search is rate-limited; retry later."
+          : "DuckDuckGo search provider is unavailable.");
+      }
+      if (response.url) {
+        const finalUrl = new URL(response.url);
+        if (!["duckduckgo.com", "lite.duckduckgo.com"].includes(finalUrl.hostname)) {
+          throw new Error("DuckDuckGo search redirected outside its fixed provider host.");
+        }
+      }
+      const declared = Number(response.headers?.get?.("content-length") || 0);
+      if (declared > MAX_RESPONSE_CHARS) throw new Error("Web search response exceeded the size limit.");
+      html = await readLimited(response, MAX_RESPONSE_CHARS);
+    } finally {
+      clearTimeout(timer);
+      externalSignal?.removeEventListener?.("abort", onAbort);
+    }
+
+    const results = parseDuckDuckGoLite(html).slice(0, 5);
+    return {
+      source: "DuckDuckGo Lite",
+      source_policy: "No-key public web search. Results and snippets are discovery hints, not verified evidence; fetch original pages before supporting claims.",
+      query,
+      retrieved_at: new Date().toISOString(),
+      results
+    };
+  };
+}
+
+function parseDuckDuckGoLite(html) {
+  if (typeof html !== "string" || !html) return [];
+  const rows = html.match(/<tr\\b[\\s\\S]*?<\\/tr>/gi) || [];
+  const results = [];
+  let current = null;
+
+  for (const row of rows) {
+    const anchors = [...row.matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi)];
+    const link = anchors.find(match => /class\\s*=\\s*["'][^"']*\\bresult-link\\b/i.test(match[1]));
+    if (link) {
+      if (current) results.push(current);
+      const hrefMatch = link[1].match(/href\\s*=\\s*["']([^"']+)["']/i);
+      const title = decodeHtml(stripTags(link[2]));
+      const url = hrefMatch ? unwrapDuckDuckGoUrl(decodeHtml(hrefMatch[1])) : null;
+      current = title && url && !/sponsored link/i.test(title)
+        ? { title: title.slice(0, 300), extract: "", url }
+        : null;
+    }
+
+    const snippetMatch = row.match(/<td\\b([^>]*)>([\\s\\S]*?)<\\/td>/i);
+    if (current && snippetMatch && /class\\s*=\\s*["'][^"']*\\bresult-snippet\\b/i.test(snippetMatch[1])) {
+      current.extract = decodeHtml(stripTags(snippetMatch[2])).slice(0, 1800);
+    }
+  }
+  if (current) results.push(current);
+  return results.filter(item => item.title && item.url);
+}
+
+function unwrapDuckDuckGoUrl(value) {
+  if (typeof value !== "string" || value.length > 2000) return null;
+  try {
+    const url = new URL(value, "https://duckduckgo.com/");
+    if (url.hostname === "duckduckgo.com" && url.pathname === "/l/") {
+      const target = url.searchParams.get("uddg");
+      return target ? safeWebUrl(target) : null;
+    }
+    return safeWebUrl(url.toString());
+  } catch { return null; }
+}
+
+function stripTags(value) {
+  return String(value ?? "").replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim();
+}
+
+function decodeHtml(value) {
+  return String(value ?? "")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&#(\\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+}
 
 export function createTavilySearchTool({ apiKey, fetchImpl = fetch } = {}) {
   if (typeof apiKey !== "string" || !apiKey.trim()) {
@@ -111,8 +226,14 @@ function safeWebUrl(value) {
   if (typeof value !== "string" || value.length > 1000) return null;
   try {
     const url = new URL(value);
-    return ["https:", "http:"].includes(url.protocol) && !url.username && !url.password
-      ? url.toString()
-      : null;
+    const host = url.hostname.toLowerCase();
+    const localSuffixes = [".localhost", ".local", ".internal", ".lan", ".home"];
+    const privateV4 = /^(?:10\\.|127\\.|169\\.254\\.|192\\.168\\.|172\\.(?:1[6-9]|2[0-9]|3[01])\\.)/;
+    const isIpLiteral = /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host) || host.includes(":");
+    if (!["https:", "http:"].includes(url.protocol) || url.username || url.password ||
+        (url.port && !["80", "443"].includes(url.port)) || isIpLiteral ||
+        host === "localhost" || localSuffixes.some(suffix => host.endsWith(suffix)) ||
+        privateV4.test(host)) return null;
+    return url.toString();
   } catch { return null; }
 }
