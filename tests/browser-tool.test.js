@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseAllowedDomains, validateBrowserUrl, parseVisualInput, parseBrowserTaskInput, validateBrowserTaskLink, createBrowserOpenTool, createBrowserVisualTool, createBrowserTaskTool, createBrowserLimitsTool } from "../browser-tool.js";
+import { parseAllowedDomains, validateBrowserUrl, parseVisualInput, parseBrowserTaskInput, validateBrowserTaskLink, matchVisibleBrowserLink, createBrowserOpenTool, createBrowserVisualTool, createBrowserTaskTool, createBrowserLimitsTool } from "../browser-tool.js";
 import { createDefaultToolRegistry } from "../tool-registry.js";
 import { buildEvidenceLedger } from "../evidence-ledger.js";
 
@@ -521,4 +521,16 @@ test("browser launch uses updated binding limits when a 429 omits Retry-After", 
   assert.equal(limitsCalls, 2);
   assert.equal(launchCalls, 2);
   assert.equal(fake.getCloseCount(), 1);
+});
+
+
+test("browser task matches visible anchor text after whitespace normalization", () => {
+  const match = matchVisibleBrowserLink([
+    { index: 0, text: "Hidden link", href: "https://example.com/hidden", visible: false },
+    { index: 1, text: "  More\\n information...  ", href: "https://www.iana.org/domains/example", visible: true },
+    { index: 2, text: "More information...", href: "javascript:alert(1)", visible: true }
+  ], "More information...");
+  assert.equal(match.index, 1);
+  assert.equal(match.href, "https://www.iana.org/domains/example");
+  assert.throws(() => matchVisibleBrowserLink([], "Missing link"), /No visible link matched/);
 });
