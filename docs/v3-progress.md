@@ -138,3 +138,10 @@ Last updated: 2026-11-29
 - The full CI suite and preview Wrangler dry-run passed on `6fd0321c0828ff5e47694fa69f84c6df19ccab1e`.
 - The retry tests cover both a numeric `Retry-After` header and a fresh Browser Run limits response when the header is absent.
 - The live preview is being rerun with the RPC-safe limits tool and one bounded 429 retry. Browser capacity is still not considered verified until the live multi-step and visual tests pass.
+
+
+### D1 and release readiness hardening
+
+- `/ready` now runs a read-only `SELECT 1 AS ok` probe against the configured D1 binding and exposes persistence readiness only when the query succeeds.
+- The production deployment workflow inspects the remote `zero-agent-memory` migration list before deployment; it does not apply migrations. V3 currently adds no D1 schema migration.
+- The post-deployment readiness gate requires both Browser Run and D1 persistence bindings to be operational.
