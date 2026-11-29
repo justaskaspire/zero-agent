@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseAllowedDomains, validateBrowserUrl, parseVisualInput, parseBrowserTaskInput, validateBrowserTaskLink, createBrowserOpenTool } from "../browser-tool.js";
+import { parseAllowedDomains, validateBrowserUrl, parseVisualInput, parseBrowserTaskInput, validateBrowserTaskLink, createBrowserOpenTool, createBrowserVisualTool } from "../browser-tool.js";
 import { createDefaultToolRegistry } from "../tool-registry.js";
 import { buildEvidenceLedger } from "../evidence-ledger.js";
 
@@ -202,6 +202,7 @@ function makeFakeBrowser({ finalUrl = "https://example.com/research" } = {}) {
     async goto() { return { status: () => 200 }; },
     url() { return finalUrl; },
     async title() { return "Research page"; },
+    async screenshot() { return new Uint8Array([1, 2, 3]); },
     locator(selector) {
       if (selector === 'meta[name="description"]') return { getAttribute: async () => "A test page." };
       if (selector === "body") return { innerText: async () => "Visible page text." };
@@ -294,4 +295,35 @@ test("browser_open derives a per-run allowlist from prior research results", asy
     }),
     /Private, local, and IP-literal/
   );
+});
+
+
+test("browser visual inspection uses a bounded screenshot and closes its browser session", async () => {
+  const fake = makeFakeBrowser({ finalUrl: "https://charts.example.org/report" });
+  let visionRequest;
+  const tool = createBrowserVisualTool({
+    browserBinding: {},
+    allowedDomains: [],
+    AI: {
+      async run(model, request) {
+        visionRequest = { model, request };
+        return { response: "The visible line trends upward." };
+      }
+    },
+    model: "vision-test-model",
+    launchImpl: async (_binding, options) => {
+      assert.deepEqual(options.guardrails.allowedDomains, ["charts.example.org", "*.charts.example.org"]);
+      return fake.browser;
+    }
+  });
+  const result = await tool(JSON.stringify({
+    url: "https://charts.example.org/report",
+    question: "What trend is visible in the chart?"
+  }), {
+    prior_search: { results: [{ url: "https://charts.example.org/report" }] }
+  });
+  assert.equal(result.observation, "The visible line trends upward.");
+  assert.equal(visionRequest.model, "vision-test-model");
+  assert.match(visionRequest.request.messages[1].content[1].image_url.url, /^data:image\/png;base64,/);
+  assert.equal(fake.getCloseCount(), 1);
 });
