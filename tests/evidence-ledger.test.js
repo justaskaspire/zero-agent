@@ -77,3 +77,23 @@ test("reasoning tasks receive the run evidence ledger in addition to direct depe
   assert.equal(result.evidence_ledger.length, 1);
   assert.deepEqual(result.plan[1].depends_on, ["research"]);
 });
+
+test("evidence ledger indexes browser_task extraction steps", () => {
+  const ledger = buildEvidenceLedger(
+    [{ id: "browse", tool: "browser_task" }],
+    {
+      browse: {
+        url: "https://example.com/start",
+        title: "Research page",
+        actions: [
+          { action: "click", text: "Articles", url: "https://example.com/articles" },
+          { action: "extract", url: "https://example.com/articles", text: "The page states that the project began in 2024." }
+        ]
+      }
+    }
+  );
+  assert.equal(ledger.length, 1);
+  assert.equal(ledger[0].provider, "Browser Run");
+  assert.equal(ledger[0].url, "https://example.com/articles");
+  assert.equal(ledger[0].excerpt, "The page states that the project began in 2024.");
+});
