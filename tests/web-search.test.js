@@ -63,7 +63,7 @@ test("Tavily adapter requires a configured secret", () => {
   assert.throws(() => createTavilySearchTool({ apiKey: "" }), /TAVILY_API_KEY/);
 });
 
-test("web_search is registered only when its provider secret exists", () => {
+test("web_search is registered with DuckDuckGo fallback and Tavily override", () => {
   const base = { AI: { run: async () => ({ response: "ok" }) } };
   const withoutKey = createDefaultToolRegistry({ env: base, model: "test", calculate: value => value });
   const withKey = createDefaultToolRegistry({
@@ -71,7 +71,7 @@ test("web_search is registered only when its provider secret exists", () => {
     model: "test",
     calculate: value => value
   });
-  assert.equal(withoutKey.has("web_search"), false);
+  assert.equal(withoutKey.has("web_search"), true);
   assert.equal(withKey.has("web_search"), true);
 });
 
