@@ -108,7 +108,7 @@ export function createBrowserOpenTool({ browserBinding, allowedDomains, launchIm
       );
       return {
         source: "Browser Run",
-        source_policy: "One page inspected in a guarded Browser Run session. Only configured hostnames and their subdomains are permitted; external subresources outside the allowlist are blocked.",
+        source_policy: "One page inspected in a guarded Browser Run session. Static configured hostnames permit subdomains; research-derived hostnames are exact-host only. External requests outside the task allowlist are blocked.",
         requested_url: url.toString(),
         url: finalUrl.toString(),
         title,
@@ -227,7 +227,7 @@ export function createBrowserVisualTool({ browserBinding, allowedDomains, AI, mo
       }
       return {
         source: "Browser Run + Workers AI vision",
-        source_policy: "Single viewport screenshot of a page on a configured hostname. Visual interpretation is model-generated and may miss or misread details.",
+        source_policy: "Single viewport screenshot of a page on a configured or prerequisite-research hostname. Static configured domains permit subdomains; research-derived domains are exact-host only. Visual interpretation is model-generated and may miss or misread details.",
         requested_url: url.toString(),
         url: finalUrl.toString(),
         title,
