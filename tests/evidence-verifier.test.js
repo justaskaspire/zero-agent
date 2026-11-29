@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { verifyEvidenceClaims } from "../evidence-verifier.js";
+import { verifyEvidenceClaims, summarizeSourceDiversity } from "../evidence-verifier.js";
 
 const evidence = [{
   source_id: "ev_known1",
@@ -105,4 +105,36 @@ test("evidence verifier never treats search discovery snippets as claim support"
   assert.equal(verify.status, "skipped");
   assert.match(verify.reason, /Only search discovery snippets/);
   assert.equal(modelCalls, 0);
+});
+
+
+test("source diversity counts original hostnames without claiming independent ownership", () => {
+  const summary = summarizeSourceDiversity([
+    ...evidence,
+    { source_id: "ev_same_host", url: "https://example.com/another-report", excerpt: "Another page." },
+    { source_id: "ev_second_host", url: "https://research.example.org/report", excerpt: "A separate page." },
+    { source_id: "ev_discovery", url: "https://discovery.example.net/", discovery_only: true }
+  ]);
+  assert.equal(summary.original_page_records, 3);
+  assert.equal(summary.distinct_source_urls, 3);
+  assert.equal(summary.distinct_hostnames, 2);
+  assert.equal(summary.assessment, "multiple_hostnames_heuristic_only");
+  assert.match(summary.limitation, /does not establish independent ownership/);
+});
+
+test("evidence review prompt warns that multiple hostnames do not prove independent corroboration", async () => {
+  let prompt = "";
+  const verify = await verifyEvidenceClaims("Claim.", [
+    ...evidence,
+    { source_id: "ev_second", provider: "Another site", title: "Another report", excerpt: "A different excerpt.", url: "https://research.example.org/report" }
+  ], {
+    AI: { run: async (_model, request) => {
+      prompt = request.messages[1].content;
+      return { response: JSON.stringify({ claims: [] }) };
+    } }
+  });
+  assert.equal(verify.status, "assessed");
+  assert.match(prompt, /Different hostnames are only a discovery clue/);
+  assert.match(prompt, /not proof of independent ownership/);
+  assert.equal(verify.source_diversity.distinct_hostnames, 2);
 });
