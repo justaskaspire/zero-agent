@@ -32,17 +32,17 @@ jobs:
       - name: Run unit and integration suite
         run: npm test
 
+      - name: Deploy isolated V3 preview Worker
+        run: npx wrangler deploy --config wrangler.preview.toml
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
       - name: Generate isolated preview API key
         run: echo "PREVIEW_AGENT_API_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
 
       - name: Configure preview-only API secret
         run: printf '%s' "$PREVIEW_AGENT_API_KEY" | npx wrangler secret put AGENT_API_KEY --config wrangler.preview.toml
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-      - name: Deploy isolated V3 preview Worker
-        run: npx wrangler deploy --config wrangler.preview.toml
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
