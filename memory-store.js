@@ -34,6 +34,17 @@ export function createMemoryStore(db) {
         "INSERT INTO agent_memories (id, category, content, created_at) VALUES (?, ?, ?, ?)"
       ).bind(id, safeCategory, content.trim(), createdAt).run();
     },
+    async rememberOnce({ id, category = "note", content, createdAt = Date.now() }) {
+      if (typeof content !== "string" || !content.trim() || content.length > MAX_MEMORY_CHARS) {
+        throw new Error("Memory content must be between 1 and 1200 characters.");
+      }
+      if (typeof id !== "string" || !id || id.length > 240) throw new Error("A valid idempotency ID is required.");
+      const safeCategory = typeof category === "string" && /^[a-z0-9_-]{1,24}$/i.test(category) ? category : "note";
+      const result = await db.prepare(
+        "INSERT INTO agent_memories (id, category, content, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING"
+      ).bind(id, safeCategory, content.trim(), createdAt).run();
+      return Number(result.meta?.changes || 0) === 1;
+    },
     async updateMemory({ id, category = "note", content }) {
       if (typeof content !== "string" || !content.trim() || content.length > MAX_MEMORY_CHARS) {
         throw new Error("Memory content must be between 1 and 1200 characters.");
