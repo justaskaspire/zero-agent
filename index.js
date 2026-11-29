@@ -194,10 +194,10 @@ export default {
           const job = await store.getJob(id);
           return job ? json({ ok: true, job }) : json({ ok: false, error: "Job not found." }, 404);
         }
-        const cancelled = await store.cancelJob(id);
-        return cancelled
-          ? json({ ok: true, status: "cancelled" })
-          : json({ ok: false, error: "Job is not pending or does not exist." }, 409);
+        const cancellation = await store.cancelJob(id);
+        return cancellation
+          ? json({ ok: true, status: cancellation.cancelled ? "cancelled" : "cancellation_requested" })
+          : json({ ok: false, error: "Job is not cancellable or does not exist." }, 409);
       } catch (error) {
         if (error instanceof RequestBodyTooLargeError) return json({ ok: false, error: "Job request is too large." }, 413);
         if (error instanceof SyntaxError) return json({ ok: false, error: "Body must be valid JSON." }, 400);
@@ -454,6 +454,12 @@ async function processNextJob(env) {
   if (!job) return;
   try {
     const onCheckpoint = async checkpoint => {
+      const current = await store.getJob(job.id);
+      if (current?.cancel_requested_at) {
+        const cancelled = new Error("Job cancellation requested.");
+        cancelled.code = "JOB_CANCELLED";
+        throw cancelled;
+      }
       const persisted = await store.saveJobCheckpoint(job.id, job.claim_token, checkpoint);
       if (!persisted) throw new Error("Job checkpoint lease was lost.");
     };
@@ -491,6 +497,18 @@ async function processNextJob(env) {
     });
     if (!saved) console.error("ZERO AGENT job lease was lost before completion:", job.id);
   } catch (error) {
+    if (error?.code === "JOB_CANCELLED") {
+      try {
+        const saved = await store.finishJob(job.id, job.claim_token, "cancelled", {
+          action: "cancelled",
+          message: "Cancellation was requested; no further tasks will be started."
+        });
+        if (!saved) console.error("ZERO AGENT could not finalize job cancellation:", job.id);
+      } catch (saveError) {
+        console.error("ZERO AGENT could not persist job cancellation:", saveError);
+      }
+      return;
+    }
     console.error("ZERO AGENT background job failed:", error);
     if (error?.code === "CHECKPOINT_PERSIST_FAILED") {
       // Leave the lease to expire. The next attempt resumes from the last durable checkpoint.
