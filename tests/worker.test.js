@@ -59,9 +59,12 @@ test("ready reports missing bindings", async () => {
   assert.deepEqual((await response.json()).missing, ["AGENT_API_KEY", "AI binding", "AGENT_RATE_LIMITER binding"]);
 });
 
-test("ready succeeds when required bindings exist", async () => {
+test("ready succeeds with built-in DuckDuckGo search when Tavily is not configured", async () => {
   const response = await worker.fetch(makeRequest("/ready"), makeEnv());
+  const data = await response.json();
   assert.equal(response.status, 200);
+  assert.equal(data.features.general_web_search, true);
+  assert.equal(data.providers.web_search, "DuckDuckGo Lite");
 });
 
 test("ready reports optional V3 runtime capabilities without exposing secrets", async () => {
