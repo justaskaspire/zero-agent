@@ -22,6 +22,34 @@ test("source attribution removes fabricated IDs and reports them", () => {
   assert.deepEqual(output.citation_audit.valid_ids, ["ev_abc123"]);
 });
 
+test("source attribution rejects discovery-only and excerptless citation IDs", () => {
+  const records = [
+    ...ledger,
+    {
+      source_id: "ev_discovery1",
+      provider: "DuckDuckGo Lite",
+      title: "Search snippet",
+      excerpt: "A search snippet is not original page evidence.",
+      url: "https://example.org/"
+      ,discovery_only: true
+    },
+    {
+      source_id: "ev_titleonly1",
+      provider: "Test",
+      title: "Title only",
+      url: "https://example.net/"
+    }
+  ];
+  const output = auditAndAppendSources(
+    "Claim [ev_discovery1] and title-only [ev_titleonly1], with source [ev_abc123].",
+    records
+  );
+  assert.deepEqual(output.citation_audit.invalid_ids, ["ev_discovery1", "ev_titleonly1"]);
+  assert.deepEqual(output.citation_audit.valid_ids, ["ev_abc123"]);
+  assert.doesNotMatch(output.result, /\\[ev_discovery1\\]|\\[ev_titleonly1\\]/);
+  assert.match(output.result, /discovery only — not verified/);
+});
+
 test("source attribution reports available records when answer has no citations", () => {
   const output = auditAndAppendSources("A short answer.", ledger);
   assert.deepEqual(output.citation_audit.cited_ids, []);
