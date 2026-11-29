@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseAllowedDomains, validateBrowserUrl, parseVisualInput, parseBrowserTaskInput } from "../browser-tool.js";
+import { parseAllowedDomains, validateBrowserUrl, parseVisualInput, parseBrowserTaskInput, validateBrowserTaskLink } from "../browser-tool.js";
 import { createDefaultToolRegistry } from "../tool-registry.js";
 import { buildEvidenceLedger } from "../evidence-ledger.js";
 
@@ -166,4 +166,17 @@ test("browser_task is registered only with Browser Run and explicit allowlist", 
   });
   assert.equal(disabled.has("browser_task"), false);
   assert.equal(enabled.has("browser_task"), true);
+});
+
+test("browser task link validation allows only allowlisted HTTP(S) destinations", () => {
+  const allowed = ["example.com"];
+  assert.equal(
+    validateBrowserTaskLink("/research", "https://example.com/start", allowed).toString(),
+    "https://example.com/research"
+  );
+  assert.throws(() => validateBrowserTaskLink("javascript:alert(1)", "https://example.com/", allowed));
+  assert.throws(() => validateBrowserTaskLink("https://evil.test/", "https://example.com/", allowed));
+  assert.throws(() => validateBrowserTaskLink("http://2130706433/", "https://example.com/", allowed));
+  assert.throws(() => validateBrowserTaskLink("https://example.com:8443/", "https://example.com/", allowed));
+  assert.throws(() => validateBrowserTaskLink("", "https://example.com/", allowed));
 });
