@@ -22,5 +22,10 @@ binding = "ASSETS"
 [browser]
 binding = "BROWSER"
 
+[observability]
+enabled = true
+head_sampling_rate = 1
+
 [vars]
 BROWSER_ALLOWED_DOMAINS = "example.com,iana.org"
+DEBUG_AGENT_ERRORS = "true"
