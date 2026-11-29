@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseAllowedDomains, validateBrowserUrl } from "../browser-tool.js";
+import { parseAllowedDomains, validateBrowserUrl, parseVisualInput } from "../browser-tool.js";
 import { createDefaultToolRegistry } from "../tool-registry.js";
 import { buildEvidenceLedger } from "../evidence-ledger.js";
 
@@ -65,4 +65,45 @@ test("browser page output becomes a traceable evidence record", () => {
   assert.equal(ledger[0].provider, "Browser Run");
   assert.equal(ledger[0].excerpt, "A visible page excerpt.");
   assert.match(ledger[0].source_id, /^ev_/);
+});
+
+test("visual inspection input requires a URL and a focused question", () => {
+  assert.deepEqual(parseVisualInput('{"url":"https://example.com","question":"What does this chart show?"}'), {
+    url: "https://example.com",
+    question: "What does this chart show?"
+  });
+  assert.throws(() => parseVisualInput('{"url":"https://example.com"}'), /must be JSON/);
+});
+
+test("browser visual tool is registered only when browser, allowlist, and AI are available", () => {
+  const base = { AI: { run: async () => ({ response: "ok" }) } };
+  const withoutBrowser = createDefaultToolRegistry({
+    env: { ...base, BROWSER_ALLOWED_DOMAINS: "example.com" },
+    model: "test",
+    calculate: value => value
+  });
+  const withBrowser = createDefaultToolRegistry({
+    env: { ...base, BROWSER: {}, BROWSER_ALLOWED_DOMAINS: "example.com" },
+    model: "test",
+    calculate: value => value
+  });
+  assert.equal(withoutBrowser.has("browser_visual_inspect"), false);
+  assert.equal(withBrowser.has("browser_visual_inspect"), true);
+});
+
+test("visual observations become traceable evidence records", () => {
+  const ledger = buildEvidenceLedger(
+    [{ id: "visual_1", tool: "browser_visual_inspect" }],
+    {
+      visual_1: {
+        title: "Chart page",
+        url: "https://example.com/chart",
+        question: "Explain the chart",
+        observation: "The line rises over the displayed period."
+      }
+    }
+  );
+  assert.equal(ledger.length, 1);
+  assert.equal(ledger[0].provider, "Browser Run + Workers AI vision");
+  assert.equal(ledger[0].excerpt, "The line rises over the displayed period.");
 });
