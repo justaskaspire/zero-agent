@@ -168,3 +168,11 @@ Last updated: 2026-11-29
 - The browser navigated to `https://example.com`; the test then failed because Playwright's exact accessible-role locator did not resolve the page's visible link within 5 seconds. This is now a selector compatibility issue, not a Browser Run quota failure.
 - Replaced the click lookup with a read-only DOM scan that matches visible anchor text after whitespace/case normalization, then validates the resolved href against the task-scoped host allowlist before clicking.
 - Added regression coverage for normalized text, hidden links, and safe destination selection. The next preview run will repeat multi-step navigation and then screenshot inspection.
+
+
+### Selector regression tests
+
+- Updated the browser-task fake page to model visible anchor enumeration and clicking.
+- Corrected the normalization test to include an actual newline/whitespace sequence rather than a literal backslash sequence.
+- The current full CI suite and Wrangler preview dry-run passed on `0889afdea3a1e5c28bffe3343b3d13a50381ff7d`.
+- Starting the next live preview to verify the visible-anchor click, destination allowlist check, extraction, and screenshot-based visual inspection.
