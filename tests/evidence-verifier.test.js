@@ -138,3 +138,20 @@ test("evidence review prompt warns that multiple hostnames do not prove independ
   assert.match(prompt, /not proof of independent ownership/);
   assert.equal(verify.source_diversity.distinct_hostnames, 2);
 });
+
+
+test("one-host evidence is explicitly reported as insufficient for multi-host corroboration", async () => {
+  let prompt = "";
+  const verify = await verifyEvidenceClaims("Claim.", [
+    { source_id: "ev_a", provider: "Publisher", title: "Article A", excerpt: "Evidence A.", url: "https://publisher.example/a" },
+    { source_id: "ev_b", provider: "Publisher", title: "Article B", excerpt: "Evidence B.", url: "https://publisher.example/b" }
+  ], {
+    AI: { run: async (_model, request) => {
+      prompt = request.messages[1].content;
+      return { response: JSON.stringify({ claims: [] }) };
+    } }
+  });
+  assert.equal(verify.source_diversity.distinct_hostnames, 1);
+  assert.equal(verify.source_diversity.assessment, "single_hostname_only");
+  assert.match(prompt, /only one hostname/);
+});
