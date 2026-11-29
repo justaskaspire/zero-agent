@@ -57,9 +57,9 @@ jobs:
       - name: Start preview Worker diagnostic tail
         continue-on-error: true
         run: |
-          npx wrangler tail --config wrangler.preview.toml --format json > /tmp/preview-worker-tail.log 2>&1 &
+          npx wrangler tail zero-agent-v3-preview --config wrangler.preview.toml --format json > /tmp/preview-worker-tail.log 2>&1 &
           echo $! > /tmp/preview-tail.pid
-          sleep 4
+          sleep 8
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -82,7 +82,7 @@ jobs:
           const data = await response.json();
           const browserEvidence = (data.evidence_ledger || []).filter(item => item.provider === "Browser Run");
           if (!response.ok || data.action !== "autonomous" || !browserEvidence.length) {
-            console.error(JSON.stringify({ status: response.status, code: data.code, failure_reason: data.failure_reason, action: data.action, error: data.error, plan: data.plan, evidence: data.evidence_ledger }, null, 2));
+            console.error(JSON.stringify({ status: response.status, code: data.code, failure_reason: data.failure_reason, debug: data.debug, action: data.action, error: data.error, plan: data.plan, evidence: data.evidence_ledger }, null, 2));
             process.exit(1);
           }
           console.log(JSON.stringify({ action: data.action, execution: data.execution, browser_sources: browserEvidence.length, autonomy: data.autonomy }, null, 2));
