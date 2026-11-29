@@ -355,3 +355,12 @@ Last updated: 2026-11-29
 - The latest candidate includes both checkpoint lease renewal and strict lease validation on completion.
 - Unit tests now cover expired checkpoint rejection, expired completion rejection, stale claim-token rejection, and completion by the currently leased worker.
 - A fresh CI run is required on this exact candidate before these code changes can be called verified. No production deployment or production database change is authorized by this work.
+
+
+### Durable-job CI and approval-recovery audit — 2026-11-29
+
+- Exact current head `4142640f4228f75e2e9a3ac27e8e081bc748be4c` passed GitHub Actions run `46255111993` (workflow job completed successfully). The run checked out this exact SHA, installed dependencies, passed browser-app JavaScript syntax validation, passed the isolated-preview Wrangler configuration check, and passed the full Node test suite. This closes the missing-CI evidence gap for the checkpoint lease-renewal and strict completion-fencing commits; it does not replace live D1/Cron testing.
+- Additional approval-recovery review found a remaining at-least-once side-effect risk: an approval processing lease can expire and be reclaimed while the original handler is still running. The claim timestamp prevents the stale handler from changing the final approval status, but `save_note` currently generates a fresh random memory ID on each execution. If the first handler writes the note and then loses its approval claim before recording completion, a retry can create a duplicate note. Do not describe approval actions as exactly-once until the note write is idempotent on the approval ID and covered by regression tests.
+- Cancellation is currently pending-only: `cancelJob` updates rows only when status is `pending`. Running jobs cannot be cancelled through this store method, and no cancellation signal is propagated to active tool calls. The Android UI/API must not imply that running work can be stopped.
+- No retention/cleanup policy is implemented in the inspected store. History, memories, jobs and approvals have bounded list views, but bounded listing is not deletion/retention. Define and test cleanup before release.
+- D1 schema currently has no unique job-to-approval relation beyond the stable approval ID used by background jobs. Real D1/Cron interruption, recovery, and race tests remain open.
