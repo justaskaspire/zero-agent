@@ -553,6 +553,22 @@ test("browser task blocks obvious destructive and account-changing link actions"
   assert.equal(isPotentiallyDestructiveBrowserLink("Learn more", new URL("https://example.com/help")), false);
 });
 
+test("browser_task refuses a potentially destructive link before clicking it", async () => {
+  const fake = makeFakeBrowser({ clickText: "Delete account", clickHref: "/settings" });
+  const tool = createBrowserTaskTool({
+    browserBinding: {},
+    allowedDomains: [],
+    launchImpl: async () => fake.browser
+  });
+  await assert.rejects(() => tool(JSON.stringify({
+    url: "https://research.example.org/start",
+    steps: [{ action: "click", text: "Delete account" }]
+  }), {
+    search: { results: [{ url: "https://research.example.org/start" }] }
+  }), /potentially destructive or account-changing link/);
+  assert.equal(fake.getCloseCount(), 1);
+});
+
 test("browser task matches visible anchor text after whitespace normalization", () => {
   const match = matchVisibleBrowserLink([
     { index: 0, text: "Hidden link", href: "https://example.com/hidden", visible: false },
