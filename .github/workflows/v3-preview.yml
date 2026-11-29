@@ -136,7 +136,7 @@ jobs:
               "Authorization": "Bearer " + process.env.PREVIEW_AGENT_API_KEY
             },
             body: JSON.stringify({
-              message: "Use browser_task to open https://example.com, click the visible link with exact text 'More information...', extract the resulting page text, and summarize the result."
+              message: "Use browser_task to open https://example.com, click the visible link with exact text 'learn more', extract the resulting page text, and summarize the result."
             }),
             signal: AbortSignal.timeout(150000)
           });
