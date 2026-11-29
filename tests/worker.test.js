@@ -244,8 +244,8 @@ test("autonomous planner executes independent tasks in parallel waves and synthe
       }
     }
   });
-  assert.ok(plannerPrompt.includes("at least two independent original sources"));
   const response = await post("Calculate two expressions and summarize them.", env);
+  assert.ok(plannerPrompt.includes("at least two independent original sources"));
   assert.equal(response.status, 200);
   const payload = await response.json();
   assert.equal(payload.version, "2.0.0");
