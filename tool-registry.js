@@ -47,7 +47,7 @@ export function createToolRegistry() {
       error.tool = name;
       throw error;
     }
-    return tool.handler(input, context);
+    return tool.handler(input, context, { idempotencyKey: options.idempotencyKey || null });
   }
 
   return Object.freeze({ register, describe, execute, has: name => tools.has(name) });
@@ -229,14 +229,19 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = f
           parsed.content.trim().length > 0 && parsed.content.length <= 1200;
       } catch { return false; }
     } },
-    handler: async input => {
+    handler: async (input, context, execution = {}) => {
       if (!env.AGENT_DB || typeof env.AGENT_DB.prepare !== "function") {
         throw new Error("Persistent notes require the AGENT_DB D1 binding.");
       }
+      if (typeof execution.idempotencyKey !== "string" || !execution.idempotencyKey) {
+        throw new Error("Approved note execution requires a stable idempotency key.");
+      }
       const { content } = JSON.parse(input);
-      const id = crypto.randomUUID();
-      await createMemoryStore(env.AGENT_DB).remember({ id, category: "note", content });
-      return { saved: true, id, category: "note" };
+      const id = "approved_note_" + execution.idempotencyKey;
+      const inserted = await createMemoryStore(env.AGENT_DB).rememberOnce({
+        id, category: "note", content
+      });
+      return { saved: true, id, category: "note", idempotent_replay: !inserted };
     }
   });
   return registry;
