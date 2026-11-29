@@ -318,7 +318,7 @@ export function createBrowserTaskTool({ browserBinding, allowedDomains } = {}) {
           await target.click({ timeout: 5_000 });
           await page.waitForLoadState("domcontentloaded", { timeout: 5_000 }).catch(() => {});
           const safeUrl = validateBrowserUrl(page.url(), allowedDomains);
-          actions.push({ action: "click", text: step.text, url: safeUrl.toString() });
+          actions.push({ action: "click", text: step.text, requested_destination: destination.toString(), url: safeUrl.toString() });
         } else if (step.action === "scroll") {
           await page.evaluate(direction => window.scrollBy(0, direction === "down" ? Math.max(400, window.innerHeight * 0.8) : -Math.max(400, window.innerHeight * 0.8)), step.direction);
           actions.push({ action: "scroll", direction: step.direction });
