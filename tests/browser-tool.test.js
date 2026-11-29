@@ -45,13 +45,14 @@ test("browser URL validation blocks alternate numeric encodings of loopback and 
   }
 });
 
-test("browser URL validation blocks IPv6, trailing-dot host tricks, and non-allowlisted ports by hostname", () => {
+test("browser URL validation blocks IPv6 and hostname suffix or trailing-dot bypasses", () => {
   const allowed = ["example.com"];
   for (const value of [
     "http://[::1]/",
     "http://[::ffff:127.0.0.1]/",
     "https://example.com./",
-    "https://example.com.evil.test/"
+    "https://example.com.evil.test/",
+    "https://example.com:8443/private-service/"
   ]) {
     assert.throws(() => validateBrowserUrl(value, allowed));
   }
