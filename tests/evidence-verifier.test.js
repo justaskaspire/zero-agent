@@ -66,6 +66,30 @@ test("evidence verifier downgrades supported claims without excerpt-backed citat
 });
 
 
+test("evidence verifier cannot cite a discovery-only snippet when original evidence also exists", async () => {
+  const records = [
+    ...evidence,
+    {
+      source_id: "ev_discovery_only",
+      provider: "DuckDuckGo Lite",
+      title: "Search result snippet",
+      excerpt: "A search snippet that repeats the claim.",
+      url: "https://example.org/result",
+      discovery_only: true
+    }
+  ];
+  const verify = await verifyEvidenceClaims("Claim.", records, {
+    AI: { run: async () => ({ response: JSON.stringify({ claims: [{
+      claim: "A claim attributed only to a search snippet.",
+      status: "supported",
+      supporting_source_ids: ["ev_discovery_only"]
+    }] }) }) }
+  });
+  assert.equal(verify.status, "assessed");
+  assert.equal(verify.claims[0].status, "unclear");
+  assert.deepEqual(verify.claims[0].supporting_source_ids, []);
+});
+
 test("evidence verifier never treats search discovery snippets as claim support", async () => {
   let modelCalls = 0;
   const verify = await verifyEvidenceClaims("A factual claim from a search snippet.", [{
