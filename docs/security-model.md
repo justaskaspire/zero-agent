@@ -8,6 +8,10 @@ ZERO AGENT v2.0 is a single-operator service protected by one Worker secret (`AG
 
 The first-party interface is served by the same Worker origin as its API. V2.1 removes the wildcard `Access-Control-Allow-Origin: *` grant. No arbitrary origin is authorized. Same-origin browser requests continue to work without CORS. A separately hosted frontend must not be enabled by weakening this default; implement and test an exact origin allowlist before such a deployment.
 
+## Android workspace browser protections
+
+The first-party Android web workspace's static HTML response receives a restrictive Content Security Policy: scripts, styles, connections and form submissions are limited to the same origin; objects and framing are blocked; images/fonts are limited to same-origin and data URLs. Responses also set `X-Content-Type-Options: nosniff`, a strict referrer policy, and disable camera, microphone and geolocation. This reduces browser attack surface but does not replace output encoding, dependency review, API authentication, or Cloudflare Access.
+
 ## Authentication and rate limits
 
 - Protected API routes require the configured Bearer API key.
