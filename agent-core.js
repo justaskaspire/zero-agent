@@ -46,7 +46,7 @@ export async function executePlan(plan, registry, {
   const finalTask = normalizedTasks[normalizedTasks.length - 1];
   if (finalTask?.tool === "think") {
     const researchIds = normalizedTasks
-      .filter(task => task.tool === "wikipedia_search" || task.tool === "scholarly_search" || task.tool === "web_search" || task.tool === "browser_open" || task.tool === "browser_visual_inspect")
+      .filter(task => task.tool === "wikipedia_search" || task.tool === "scholarly_search" || task.tool === "web_search" || task.tool === "browser_open" || task.tool === "browser_task" || task.tool === "browser_visual_inspect")
       .map(task => task.id)
       .filter(id => id !== finalTask.id);
     const dependencies = Array.isArray(finalTask.depends_on) ? finalTask.depends_on : [];
