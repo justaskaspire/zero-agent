@@ -6,7 +6,8 @@ Last updated: 2026-11-29
 
 - Repository: `justaskaspire/zero-agent`
 - Development branch: `feature/v3-autonomous-research`
-- Latest verified development head at the time of this update: `1377cc80a5509b8436c483849767960d7d4e23de`.\n- PR #1 targets the deployed v2.0.0 branch `experiment/phase-1-usability`; it remains open and unmerged.
+- Development head is tracked by the branch ref; check the GitHub branch for the exact current SHA.
+- PR #1 targets the deployed v2.0.0 branch `experiment/phase-1-usability`; it remains open and unmerged.
 - `main` and the production branch have not been modified by this V3 work.
 - The user has now explicitly authorized continuing through V3.0 production deployment. No production merge, D1 migration, or deployment has yet occurred.
 
@@ -215,7 +216,7 @@ Last updated: 2026-11-29
 
 - Full automated CI passed on the current DuckDuckGo fallback, evidence-ledger, verifier, quality-report and UI changes.
 - Search snippets are excluded from factual claim verification and visibly labelled as discovery-only in the Research Library.
-- Starting the isolated preview's live DuckDuckGo Lite request. If the provider blocks Worker egress or changes its markup, the tool will report that failure rather than fabricating results.
+- The isolated preview's live no-key DuckDuckGo Lite request has now passed against the Worker runtime; provider bot-check/unavailable states still fail closed rather than fabricating results.
 
 
 ### DuckDuckGo Lite live-provider adjustment
@@ -224,4 +225,11 @@ Last updated: 2026-11-29
 - Updated the adapter to POST URL-encoded query data, identify result anchors independent of attribute order/quote style, pair snippets by document position, and recognize current direct result URLs as well as legacy redirect-wrapped URLs.
 - Added explicit bot-check/CAPTCHA detection so a blocked response is reported as provider-unavailable instead of an empty or fabricated result set.
 - Added tests for current markup, legacy redirect URLs, sponsored-link filtering, private/DNS-to-private URL rejection, and challenge pages. Full CI passed on the latest code.
-- Re-running the live no-key search preview against the updated provider adapter.
+- The updated adapter passed live no-key search verification in the isolated preview workflow.
+
+
+### Browser action safety update
+
+- Added a pre-click heuristic that blocks common destructive/account-changing labels and URL action patterns.
+- Added unit coverage for label-based and URL-based blocking and a task-level assertion that the browser closes without clicking a blocked link.
+- This is defense in depth, not a full action-approval system. Arbitrary JavaScript, forms, payment and publishing controls remain unavailable; a robust per-action approval flow is still a release gate for consequential actions.
