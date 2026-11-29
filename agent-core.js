@@ -2,7 +2,7 @@ import { buildEvidenceLedger } from "./evidence-ledger.js";
 /**
  * ZERO AGENT v1.0 — bounded, failure-aware, resumable plan execution.
  */
-export const MAX_PLAN_TASKS = 6;
+export const MAX_PLAN_TASKS = 12;
 export const MAX_TASK_RETRIES = 1;
 export const DEFAULT_TASK_TIMEOUT_MS = 45_000;
 export const DEFAULT_PLAN_TIMEOUT_MS = 110_000;
@@ -16,7 +16,7 @@ export async function executePlan(plan, registry, {
   onCheckpoint = null
 } = {}) {
   if (!plan || !Array.isArray(plan.tasks) || plan.tasks.length < 1 || plan.tasks.length > MAX_PLAN_TASKS) {
-    throw new Error("Plan must contain between 1 and 6 tasks.");
+    throw new Error("Plan must contain between 1 and 12 tasks.");
   }
   if (!Number.isFinite(taskTimeoutMs) || taskTimeoutMs < 100 || taskTimeoutMs > 60_000) throw new Error("Invalid task timeout.");
   if (!Number.isFinite(planTimeoutMs) || planTimeoutMs < 100 || planTimeoutMs > 120_000) throw new Error("Invalid plan timeout.");
@@ -46,7 +46,7 @@ export async function executePlan(plan, registry, {
   const finalTask = normalizedTasks[normalizedTasks.length - 1];
   if (finalTask?.tool === "think") {
     const researchIds = normalizedTasks
-      .filter(task => task.tool === "wikipedia_search" || task.tool === "scholarly_search")
+      .filter(task => task.tool === "wikipedia_search" || task.tool === "scholarly_search" || task.tool === "web_search" || task.tool === "browser_open" || task.tool === "browser_visual_inspect")
       .map(task => task.id)
       .filter(id => id !== finalTask.id);
     const dependencies = Array.isArray(finalTask.depends_on) ? finalTask.depends_on : [];
