@@ -30,9 +30,9 @@ example.org, docs.example.org, www.example.net
 ```
 
 - Use plain public hostnames only; no schemes, ports, paths, credentials, or wildcards.
-- Each configured base hostname permits that hostname and its subdomains.
+- Each configured static base hostname permits that hostname and its subdomains.
 - When static hostnames are absent, browser tools can derive a per-task hostname allowlist from URLs returned by prerequisite research tools and recorded in the run evidence context.
-- Dynamic hostnames are scoped to that task, not saved as global configuration.
+- Research-derived hostnames are exact-host only (no wildcard subdomains), scoped to that task, and not saved as global configuration.
 - A direct URL with no matching static or prerequisite research hostname is rejected.
 - Private/local targets, IP literals, unsupported schemes, credentials and non-default ports remain blocked.
 
