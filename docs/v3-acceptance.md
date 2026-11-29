@@ -62,6 +62,7 @@ User-uploaded PDF, DOCX, XLSX, PPTX parsing and scanned-document OCR are not req
 - [ ] Navigation, approval controls and primary actions are touch-friendly (target size at least 44 CSS px where practical).
 - [ ] Soft keyboard does not hide the message composer or the active input.
 - [ ] Safe-area insets, browser viewport changes, refresh and temporary network loss are handled without losing the current visible state.
+- [x] First-party workspace HTML applies restrictive CSP and browser security headers; a Worker regression test verifies the policy and response preservation.
 - [ ] Chat, history, Research Library, goals, jobs and approvals work on Android.
 - [ ] Evidence source cards expose readable excerpts and safe external links.
 - [ ] Browser activity and screenshot observations are visible where supported.
