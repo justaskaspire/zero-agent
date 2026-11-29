@@ -9,7 +9,7 @@ const MAX_RESPONSE_CHARS = 500_000;
 const REQUEST_TIMEOUT_MS = 8_000;
 
 export function createWikipediaResearchTool({ fetchImpl = fetch } = {}) {
-  return async function wikipediaSearch(input) {
+  return async function wikipediaSearch(input, context = {}) {
     const query = input.trim();
     if (query.length < 3 || query.length > MAX_QUERY_LENGTH) {
       throw new Error("Research query must be between 3 and 180 characters.");
@@ -30,6 +30,10 @@ export function createWikipediaResearchTool({ fetchImpl = fetch } = {}) {
     url.searchParams.set("formatversion", "2");
 
     const controller = new AbortController();
+    const externalSignal = context?.signal;
+    const onAbort = () => controller.abort(externalSignal?.reason);
+    if (externalSignal?.aborted) onAbort();
+    else externalSignal?.addEventListener?.("abort", onAbort, { once: true });
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     let raw;
     try {
@@ -45,6 +49,7 @@ export function createWikipediaResearchTool({ fetchImpl = fetch } = {}) {
       raw = await readResponseLimited(response, MAX_RESPONSE_CHARS);
     } finally {
       clearTimeout(timeout);
+      externalSignal?.removeEventListener?.("abort", onAbort);
     }
 
     let payload;
