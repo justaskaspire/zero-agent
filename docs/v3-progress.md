@@ -44,7 +44,7 @@ The port restriction is intentionally conservative: browser destinations must us
 - No live Tavily search, Browser Run session, Workers AI vision request, D1 operation, Cron execution, or production deployment was performed during this continuation.
 - Do not treat the current browser security tests as a complete SSRF guarantee. DNS resolution and provider-side browser isolation still require explicit review and live testing.
 
-## Next implementation sequence
+## Additional release engineering\n\n- Added `docs/v3-acceptance.md` with explicit, testable V3.0 gates covering autonomy, research, browser safety, visual/document handling, evidence, memory, workspace, security and release. The release is intentionally marked NOT READY until the gates are proven.\n\n## Next implementation sequence
 
 1. Obtain authoritative CI status through GitHub Actions or a local checkout.
 2. Add integration tests around Browser Run navigation, redirects, request interception, browser closure and failures.
