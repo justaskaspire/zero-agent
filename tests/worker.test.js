@@ -474,13 +474,21 @@ test("default save_note tool pauses for approval and persists only after approva
     error => error.code === "APPROVAL_REQUIRED"
   );
   assert.equal(calls.length, 0);
-  const saved = await registry.execute("save_note", input, {}, { approved: true });
+  await assert.rejects(
+    () => registry.execute("save_note", input, {}, { approved: true }),
+    /stable idempotency key/
+  );
+  const saved = await registry.execute("save_note", input, {}, {
+    approved: true, idempotencyKey: "approval-test:save_user_note"
+  });
   assert.equal(saved.saved, true);
   assert.equal(saved.category, "note");
   assert.equal(calls.length, 1);
   assert.match(calls[0].sql, /INSERT INTO agent_memories/);
   assert.equal(calls[0].values[1], "note");
   assert.equal(calls[0].values[2], "Remember this release decision.");
+  assert.equal(calls[0].values[0], "approved_note_approval-test:save_user_note");
+  assert.match(calls[0].sql, /ON CONFLICT\(id\) DO NOTHING/);
 });
 
 test("executePlan pauses a protected note action and resumes only after approval", async () => {
@@ -489,7 +497,10 @@ test("executePlan pauses a protected note action and resumes only after approval
     prepare(sql) {
       return {
         bind(...values) {
-          return { run: async () => { writes.push({ sql, values }); return { meta: { changes: 1 } }; } };
+          return { run: async () => {
+            writes.push({ sql, values });
+            return { meta: { changes: writes.length === 1 ? 1 : 0 } };
+          } };
         }
       };
     }
@@ -508,12 +519,26 @@ test("executePlan pauses a protected note action and resumes only after approval
   const resumed = await executePlan({ tasks: paused.pending_execution.plan }, registry, {
     initialResults: paused.pending_execution.task_results,
     completedTaskIds: paused.pending_execution.completed_task_ids,
-    approvedTaskIds: [paused.pending_execution.task_id]
+    approvedTaskIds: [paused.pending_execution.task_id],
+    executionId: "approval-stable-123"
   });
   assert.equal(resumed.action, "autonomous");
   assert.equal(resumed.result.saved, true);
+  assert.equal(resumed.result.idempotent_replay, false);
   assert.equal(writes.length, 1);
+  assert.equal(writes[0].values[0], "approved_note_approval-stable-123:save_user_note");
   assert.equal(writes[0].values[2], "Only save this after approval.");
+
+  const replay = await executePlan({ tasks: paused.pending_execution.plan }, registry, {
+    initialResults: paused.pending_execution.task_results,
+    completedTaskIds: paused.pending_execution.completed_task_ids,
+    approvedTaskIds: [paused.pending_execution.task_id],
+    executionId: "approval-stable-123"
+  });
+  assert.equal(replay.action, "autonomous");
+  assert.equal(replay.result.idempotent_replay, true);
+  assert.equal(writes.length, 2);
+  assert.equal(writes[1].values[0], writes[0].values[0]);
 });
 
 test("Wikipedia research tool returns bounded source summaries from the fixed official API", async () => {
