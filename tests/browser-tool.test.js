@@ -26,6 +26,10 @@ test("browser URL validation blocks local and IP-literal destinations", () => {
     "http://169.254.169.254/latest/meta-data/",
     "http://localhost/",
     "http://service.internal/",
+    "http://router.home/",
+    "http://intranet.corp/",
+    "http://service.lan/",
+    "http://hidden.onion/",
     "file:///etc/passwd"
   ]) {
     assert.throws(() => validateBrowserUrl(value, allowed));
