@@ -10,6 +10,7 @@ export function buildQualityReport(execution, citationAudit = null, evidenceVeri
   const discoveryOnlyCount = ledger.filter(item => item?.discovery_only === true).length;
   const originalEvidenceCount = evidenceCount - discoveryOnlyCount;
   const invalidCitations = Array.isArray(citationAudit?.invalid_ids) ? citationAudit.invalid_ids.length : 0;
+  const sourceDiversity = evidenceVerification?.source_diversity || null;
   const validCitations = Array.isArray(citationAudit?.valid_ids) ? citationAudit.valid_ids.length : 0;
   return {
     execution_complete: execution?.action === "autonomous",
@@ -22,13 +23,15 @@ export function buildQualityReport(execution, citationAudit = null, evidenceVeri
     invalid_source_citations: invalidCitations,
     evidence_verification_status: evidenceVerification?.status || "not_run",
     evidence_claims_assessed: Array.isArray(evidenceVerification?.claims) ? evidenceVerification.claims.length : 0,
+    source_diversity: sourceDiversity,
     recovery_attempted: Boolean(execution?.recovery_attempted),
     recovery_succeeded: Boolean(execution?.recovery_succeeded),
     limits: [
       "Source IDs are checked against retrieved records.",
       "Search discovery snippets are not claim-supporting evidence; original page excerpts are required.",
       "Citation validation does not independently prove factual claims.",
-      "Live model accuracy requires separate human evaluation."
+      "Live model accuracy requires separate human evaluation.",
+      "Distinct hostnames are a discovery heuristic, not proof of independent sources."
     ]
   };
 }
