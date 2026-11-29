@@ -487,3 +487,46 @@ test("browser launch honors Retry-After once for an HTTP 429 response", async ()
   assert.equal(attempts, 2);
   assert.equal(fake.getCloseCount(), 1);
 });
+
+
+test("browser launch uses updated binding limits when a 429 omits Retry-After", async () => {
+  let limitsCalls = 0;
+  let launchCalls = 0;
+  const fake = makeFakeBrowser();
+  const tool = createBrowserOpenTool({
+    browserBinding: {
+      async limits() {
+        limitsCalls += 1;
+        if (limitsCalls === 1 || limitsCalls === 3) {
+          return {
+            activeSessions: [],
+            maxConcurrentSessions: 2,
+            allowedBrowserAcquisitions: 1,
+            timeUntilNextAllowedBrowserAcquisition: 0
+          };
+        }
+        return {
+          activeSessions: [],
+          maxConcurrentSessions: 2,
+          allowedBrowserAcquisitions: 0,
+          timeUntilNextAllowedBrowserAcquisition: 1
+        };
+      }
+    },
+    allowedDomains: ["example.com"],
+    launchImpl: async () => {
+      launchCalls += 1;
+      if (launchCalls === 1) {
+        const error = new Error("Unable to create new browser: code: 429: message: Rate limit exceeded");
+        error.status = 429;
+        throw error;
+      }
+      return fake.browser;
+    }
+  });
+  const result = await tool("https://example.com");
+  assert.equal(result.status, 200);
+  assert.equal(limitsCalls, 3);
+  assert.equal(launchCalls, 2);
+  assert.equal(fake.getCloseCount(), 1);
+});
