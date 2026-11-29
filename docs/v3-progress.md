@@ -76,3 +76,10 @@ Last updated: 2026-11-29
 - The first authenticated browser-task request returned HTTP 500 with the Worker's generic safe error response. This is a real integration failure, not a passing browser test.
 - The initial workflow exposed its generated preview key in runner environment logs. The key is being rotated; the workflow now masks the generated value before publishing it to later steps.
 - Added a temporary preview Worker log-tail step and expanded failure diagnostics so the next run can identify the actual runtime exception. No production Worker or production D1 resource was touched.
+
+
+### Preview diagnostics follow-up
+
+- Enabled Cloudflare observability only in the isolated preview configuration.
+- Added a preview-only `DEBUG_AGENT_ERRORS` flag that returns a redacted error name/message for authenticated diagnostic requests; production keeps this disabled.
+- Updated the workflow to rotate and mask the preview key, attach a live Worker log tail, and print the sanitized failure detail if the next browser test fails.
