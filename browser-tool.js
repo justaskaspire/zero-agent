@@ -536,6 +536,11 @@ async function launchIsolatedBrowser(browserBinding, launchImpl, options, signal
         if (active !== null && maximum !== null && active < maximum &&
             allowed === 0 && waitMs !== null && waitMs > 0 && waitMs <= 20_000) {
           retryAfterMs = waitMs + 250;
+        } else if (active !== null && maximum !== null && active < maximum &&
+            allowed > 0 && waitMs === 0) {
+          // A 429 can race a stale limits snapshot. Use the documented
+          // free-tier acquisition interval once when capacity otherwise looks free.
+          retryAfterMs = 20_000;
         }
       } catch {}
     }
