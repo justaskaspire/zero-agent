@@ -44,6 +44,7 @@ User-uploaded PDF, DOCX, XLSX, PPTX parsing and scanned-document OCR are not req
 - [ ] Contradictory, weak, missing and outdated evidence is surfaced.
 - [x] Model-assisted assessment is labelled as an aid, not proof.
 - [ ] Unsupported claims are not presented as verified facts.
+- [ ] Substantive factual research uses at least two independent original sources when feasible; source conflicts and single-source limitations are made explicit.
 
 ## 6. Memory and durable work
 - [ ] Only user-approved memory is stored.
