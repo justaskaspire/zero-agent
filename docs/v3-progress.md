@@ -315,3 +315,14 @@ Last updated: 2026-11-29
 - The isolated live-preview run `46251051589` deployed the preview Worker and passed readiness/Browser Run binding checks, but its no-key DuckDuckGo Lite search smoke test received a provider bot-check page. The workflow stopped before UI and browser acceptance steps; this is a provider availability failure, not a Worker startup or unit-test failure.
 - Updated the preview workflow to record search-provider availability and continue collecting UI, Browser Run and visual-inspection results before reporting the search gate as failed. This avoids losing all downstream diagnostics when the public search provider temporarily blocks the runner.
 - No-key general web-search live availability remains unverified for this candidate; no paid provider key was added.
+
+### Current-head live-preview acceptance — 2026-11-29
+
+- Current-head CI run `46252696961` passed all 164 tests; browser application JavaScript syntax validation and isolated-preview Wrangler configuration validation also passed.
+- Current-head isolated live-preview run `46252697020` completed successfully on commit `1983451373461a599a7214ab5c6691f52190ad93`.
+- The preview deployed the isolated `zero-agent-v3-preview` Worker, verified readiness and the Browser Run binding, authenticated API behavior, and UI/static asset delivery.
+- The no-key DuckDuckGo Lite search smoke test passed and returned public results. This verifies availability for this run only; it does not guarantee ongoing provider availability.
+- Browser Run account capacity was available. A bounded multi-step browser task completed, and screenshot-based visual inspection returned a description of the controlled `example.com` page. This is a narrow live integration check, not proof of robust complex multi-site research or general visual accuracy.
+- The preview job and all required steps completed successfully. Its final diagnostic tail did include two Browser Run WebSocket `ErrorEvent` log entries even though the tested requests returned HTTP 200 and the workflow acceptance steps passed. Investigate this cleanup/transport noise before treating browser lifecycle diagnostics as clean.
+- The workflow's conditional “fail clearly when Browser Run capacity is unavailable” step was skipped because capacity was available; this is expected, not a failure.
+- No production Worker, production D1 database, or production secrets were changed. The candidate is still not releasable: DNS rebinding/private-address egress, Access enforcement, durable-job/cancellation/retention behavior, broader Android device acceptance, complex research quality, and other unchecked gates remain open.
