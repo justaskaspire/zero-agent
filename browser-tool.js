@@ -523,9 +523,41 @@ async function launchIsolatedBrowser(browserBinding, launchImpl, options, signal
     }
   }
 
-  if (typeof launchImpl === "function") return launchImpl(browserBinding, options);
-  const launch = (await import("@cloudflare/playwright")).launch;
-  return launch(browserBinding, options);
+  const launch = typeof launchImpl === "function"
+    ? launchImpl
+    : (await import("@cloudflare/playwright")).launch;
+  const acquire = () => launch(browserBinding, options);
+
+  try {
+    return await acquire();
+  } catch (error) {
+    const status = Number(error?.status) ||
+      (/(?:code:\\s*|status\\s*)429\\b/.test(error instanceof Error ? error.message : "") ? 429 : 0);
+    const retryHeader = error?.headers?.get?.("Retry-After") ??
+      error?.response?.headers?.get?.("Retry-After") ??
+      null;
+    const retryAfterSeconds = Number(retryHeader);
+    const retryAfterMs = retryAfterSeconds * 1000;
+
+    if (status === 429 && Number.isFinite(retryAfterMs) &&
+        retryAfterMs > 0 && retryAfterMs <= 20_000) {
+      await waitForBrowserCapacity(retryAfterMs, signal);
+      try {
+        return await acquire();
+      } catch (retryError) {
+        throw new Error("Browser Run rate limit persists after one Retry-After wait: " +
+          safeBrowserError(retryError));
+      }
+    }
+    if (status === 429) {
+      throw new Error("Browser Run rate limit reached (HTTP 429); no safe Retry-After interval was provided. Check account quota and retry later.");
+    }
+    throw error;
+  }
+}
+
+function safeBrowserError(error) {
+  return error instanceof Error ? error.message.slice(0, 180) : "Unknown browser error";
 }
 
 function attachBrowserAbort(browser, signal) {
