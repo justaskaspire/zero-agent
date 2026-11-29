@@ -97,6 +97,14 @@ export function createBrowserOpenTool({ browserBinding, allowedDomains } = {}) {
           href: anchor.href
         }))
       );
+      const images = await page.locator("img[src]").evaluateAll(nodes =>
+        nodes.slice(0, 30).map(node => ({
+          alt: (node.getAttribute("alt") || "").trim().slice(0, 240),
+          src: node.currentSrc || node.src,
+          width: Number(node.naturalWidth || 0),
+          height: Number(node.naturalHeight || 0)
+        }))
+      );
       return {
         source: "Browser Run",
         source_policy: "One page inspected in a guarded Browser Run session. Only configured hostnames and their subdomains are permitted; external subresources outside the allowlist are blocked.",
@@ -108,9 +116,13 @@ export function createBrowserOpenTool({ browserBinding, allowedDomains } = {}) {
         text,
         links: links.filter(link => {
           try {
-            const linkUrl = new URL(link.href);
-            return ["http:", "https:"].includes(linkUrl.protocol) && isPublicHostname(linkUrl.hostname);
+            const linkUrl = validateBrowserUrl(link.href, allowedDomains);
+            return ["http:", "https:"].includes(linkUrl.protocol);
           } catch { return false; }
+        }).slice(0, MAX_LINKS),
+        images: images.filter(item => {
+          try { validateBrowserUrl(item.src, allowedDomains); return true; }
+          catch { return false; }
         }).slice(0, MAX_LINKS)
       };
     } finally {
