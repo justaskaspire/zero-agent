@@ -18,7 +18,9 @@ export function createWebSearchTool({ apiKey = "", fetchImpl = fetch } = {}) {
 
   return async function resilientWebSearch(input, context = {}) {
     try {
-      return await primary(input, context);
+      const result = await primary(input, context);
+      if (Array.isArray(result?.results) && result.results.length > 0) return result;
+      throw new Error("General search provider returned no usable results.");
     } catch (primaryError) {
       if (context?.signal?.aborted) throw primaryError;
       try {
