@@ -119,3 +119,21 @@ test("final synthesis waits for browser_task extraction before reasoning", async
   assert.deepEqual(result.plan[1].depends_on, ["browse"]);
   assert.equal(captured.__zero_agent_evidence_ledger__[0].excerpt, "Evidence excerpt.");
 });
+
+test("task timeout aborts the handler signal", async () => {
+  let aborted = false;
+  const registry = {
+    has: () => true,
+    execute: async (_name, _input, context) => new Promise((_resolve, reject) => {
+      context.signal.addEventListener("abort", () => {
+        aborted = true;
+        reject(new Error("cancelled"));
+      }, { once: true });
+    })
+  };
+  const result = await executePlan({
+    tasks: [{ id: "slow", tool: "slow_tool", input: "wait", depends_on: [] }]
+  }, registry, { taskTimeoutMs: 100, planTimeoutMs: 500 });
+  assert.equal(result.action, "failed");
+  assert.equal(aborted, true);
+});
