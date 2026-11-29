@@ -34,7 +34,7 @@ export function createToolRegistry() {
       .map(({ name, description, permission }) => ({ name, description, permission }));
   }
 
-  async function execute(name, input, context = {}, { approved = false } = {}) {
+  async function execute(name, input, context = {}, { approved = false, idempotencyKey = null } = {}) {
     const tool = tools.get(name);
     if (!tool) throw new Error("Unsupported tool: " + String(name));
     if (tool.permission === "blocked") throw new Error("Tool is blocked by policy.");
@@ -47,7 +47,7 @@ export function createToolRegistry() {
       error.tool = name;
       throw error;
     }
-    return tool.handler(input, context, { idempotencyKey: options.idempotencyKey || null });
+    return tool.handler(input, context, { idempotencyKey });
   }
 
   return Object.freeze({ register, describe, execute, has: name => tools.has(name) });
