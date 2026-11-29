@@ -334,3 +334,11 @@ Last updated: 2026-11-29
 - Added a Worker regression test verifying the security headers and confirming the static asset response body/status are preserved.
 - Corrected the security model's browser-allowlist description: the static `BROWSER_ALLOWED_DOMAINS` variable is optional; per-task exact hostnames can also be derived from prerequisite research/evidence.
 - CI run `46253389698` on the implementation commit passed all 164 tests, browser JavaScript syntax validation, and Wrangler isolated-preview configuration validation. The CI run includes the new header regression test. This is defense-in-depth for the Android web workspace, not a substitute for output encoding, API authentication or Cloudflare Access. No new live-preview deployment has been triggered because this header-only change does not need another Browser Run session.
+
+### Durable job lease renewal — 2026-11-29
+
+- Audit found that durable jobs used a 3-minute claim lease but did not renew it when persisting successful task-wave checkpoints. A multi-wave task lasting longer than the lease could be reclaimed by the scheduled worker while its original execution was still active.
+- A successful checkpoint now renews the claim lease for another bounded 3 minutes (clamped to the existing 1–15 minute lease range).
+- Checkpoint writes now require the lease to still be valid at the write timestamp as well as matching the current claim token. An expired worker cannot revive its lease, even if a replacement worker has not claimed the job yet.
+- Updated the D1-store regression fixture to verify lease renewal, rejection after expiry, and successful reclaim by a newer worker. Existing claim-token fencing still prevents the stale worker from completing a reclaimed job.
+- Code and regression test are committed; automated CI has not yet been observed for this change. This is unit-level coverage only: a real D1/cron interruption-and-resume test is still required before the durable-work acceptance gate can pass.
