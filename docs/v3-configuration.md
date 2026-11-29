@@ -58,3 +58,20 @@ If absent, the Worker uses its built-in defaults.
 - The Free Workers CPU allowance is small (10 ms per invocation). Do not assume CPU-heavy document parsing will work reliably there.
 - PDF upload/parsing is not enabled. A later implementation should use bounded client-side extraction or a separately approved compute path.
 - No paid provider, plan upgrade, or new production D1 migration is part of this configuration.
+
+
+## Private production access (required before V3 deployment)
+
+The production Worker must be protected by Cloudflare Access at the Worker level. A `workers.dev` hostname is publicly reachable by default; API-key authentication alone does not satisfy the private-deployment requirement.
+
+1. In Cloudflare Workers & Pages, open the `zero-agent` Worker and select **Access**.
+2. Choose **Protect this Worker behind Access** and apply it to **All traffic** (production and previews for this Worker).
+3. Add an allow policy for the user's Cloudflare account identity or exact personal email.
+4. Create a Cloudflare Access service token and add a policy allowing that service token. This is for GitHub Actions health/readiness checks only.
+5. Add the service token values to GitHub Actions secrets:
+   - `CF_ACCESS_CLIENT_ID`
+   - `CF_ACCESS_CLIENT_SECRET`
+6. Keep the existing `CLOUDFLARE_DEPLOY_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets. Do not put any of these values in source control.
+7. The production deployment workflow verifies that an unauthenticated request is blocked and that the service token can read readiness before deployment. Post-deployment health/readiness checks also use the service token.
+
+Do not merge or deploy V3 until the Access policy is active and both service-token secrets are configured. The isolated `zero-agent-v3-preview` Worker is a separate test target and does not contain production D1 data or secrets.
