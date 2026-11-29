@@ -17,8 +17,8 @@ The branch already contains implementation modules for several planned milestone
 |---|---|---|
 | V2.1 Security foundation | CORS no longer grants arbitrary origins; API key and rate limiter checks; bounded inputs; fixed trusted tool registry | Review endpoint consistency, single-operator authorization scope, rate-limit key scope, retention, cancellation, and live behavior |
 | V2.2 General web search | Optional Tavily adapter, normalized result records, evidence-ledger integration, secret-gated registration | Configure `TAVILY_API_KEY` outside source control and run controlled live search; add provider abstraction/fallback if justified |
-| V2.3 Browser foundation | Cloudflare Browser Run binding, Playwright adapter, one-page text/link inspection, hostname allowlist, redirect/final-URL validation, guarded subrequests, bounded multi-step browser task tool (navigate/click named links/scroll/extract) | Dynamic-page and live Browser Run tests, stronger DNS/network-boundary review, session/navigation recovery, popup/new-tab handling |
-| V2.4 Visual inspection | Single-viewport screenshot analysis through Workers AI vision; page visuals can be queried through browser visual inspection | User uploads, PDF/document parsing, file storage, size limits, page/figure extraction, visual test fixtures |
+| V2.3 Browser foundation | Cloudflare Browser Run binding, Playwright adapter, one-page text/link inspection, hostname allowlist, redirect/final-URL validation, guarded subrequests, bounded multi-step browser task tool (navigate/click named links/scroll/extract); one-page inspection also returns allowlisted image metadata | Dynamic-page and live Browser Run tests, stronger DNS/network-boundary review, session/navigation recovery, popup/new-tab handling |
+| V2.4 Visual inspection | Single-viewport screenshot analysis through Workers AI vision; page visuals can be queried through browser visual inspection, and one-page inspection extracts safe image alt/src/dimensions metadata | User uploads, PDF/document parsing, file storage, size limits, page/figure extraction, visual test fixtures |
 | V2.5 Evidence assessment | Evidence ledger, citation-ID audit, model-assisted claim/evidence assessment; supported claims now require at least one known citation with a non-empty excerpt | Independent corroboration, stronger claim-to-excerpt mapping, contradiction handling, calibrated evaluation; model assessment is not proof |
 | V2.6 Autonomous execution | Bounded planner, dependency execution, limited recovery/replanning and completion evaluation | General observe-act-evaluate-replan loop across browser tasks, stronger task budgets and recovery evaluations |
 | V2.7 Durable workflows and memory | D1 history, memories, goals, approvals, jobs and task checkpoints; lexical query-relevance memory ranking | Evaluate Cloudflare Workflows, cancellation, cleanup/retention, semantic retrieval quality and operational verification |
@@ -34,7 +34,7 @@ The branch already contains implementation modules for several planned milestone
 - Added lightweight lexical relevance ranking for explicitly saved memories so the planner receives a smaller, more task-relevant context set instead of the newest ten records regardless of the current goal.
 - Tightened evidence verification: a model-generated `supported` status is downgraded to `unclear` if it has no valid source record with a non-empty excerpt.
 - Added parser and evidence regression tests.
-- Browser-task text extraction is now included in the run-scoped evidence ledger, so final synthesis can cite extracted page text.
+- Browser-task text extraction is now included in the run-scoped evidence ledger, so final synthesis can cite extracted page text.\n- One-page browser inspection now returns metadata for allowlisted images (alt text, URL and natural dimensions); screenshot vision remains the visual interpretation path.
 
 ## Security changes in this continuation
 
