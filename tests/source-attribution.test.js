@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { auditAndAppendSources } from "../source-attribution.js";
 
 const ledger = [
-  { source_id: "ev_abc123", provider: "Wikipedia", title: "Photosynthesis", year: 2025, url: "https://en.wikipedia.org/wiki/Photosynthesis" },
-  { source_id: "ev_def456", provider: "Crossref", title: "Plant science", doi: "10.1234/plant.1" }
+  { source_id: "ev_abc123", provider: "Wikipedia", title: "Photosynthesis", excerpt: "Plants use light energy to convert carbon dioxide and water into sugars.", year: 2025, url: "https://en.wikipedia.org/wiki/Photosynthesis" },
+  { source_id: "ev_def456", provider: "Crossref", title: "Plant science", excerpt: "A research abstract describing plant science.", doi: "10.1234/plant.1" }
 ];
 
 test("source attribution preserves valid IDs and appends retrieved source records", () => {
