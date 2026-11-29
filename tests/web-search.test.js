@@ -126,7 +126,7 @@ test("DuckDuckGo Lite fallback parses organic results and unwraps redirect URLs"
     }
   });
   const result = await search("example topic");
-  assert.match(requestedUrl, /^https:\\/\\/lite\\.duckduckgo\\.com\\/lite\\/\\?q=/);
+  assert.ok(requestedUrl.startsWith("https://lite.duckduckgo.com/lite/?q="));
   assert.equal(result.source, "DuckDuckGo Lite");
   assert.equal(result.results.length, 2);
   assert.equal(result.results[0].title, "Example & Test");
