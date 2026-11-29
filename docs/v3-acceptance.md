@@ -38,7 +38,7 @@ V3.0 is not releasable until every required gate below is verified. Unit tests a
 User-uploaded PDF, DOCX, XLSX, PPTX parsing and scanned-document OCR are not required for the stated V3.0 goal of web research, guarded browser execution and webpage visual inspection. They remain deferred until a bounded client-side extraction path or separately approved compute path is implemented and tested. Do not advertise document-upload support before then.
 
 ## 5. Evidence and citations
-- [ ] Every source record has a stable source ID, title, URL/provider and retrieval metadata where available.
+- [x] Every source record has a stable source ID, title, URL/provider and normalized retrieval timestamp where supplied by its source tool.
 - [x] Citations only reference original-page source IDs in the run evidence ledger; discovery-only and excerptless IDs are removed.
 - [x] A supported claim requires excerpt-backed original-page evidence.
 - [ ] Contradictory, weak, missing and outdated evidence is surfaced.
