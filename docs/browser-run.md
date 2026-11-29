@@ -18,6 +18,10 @@ wikipedia.org, nih.gov, example.com
 
 Static configured hostnames permit that hostname and its subdomains. Hostnames derived from prerequisite search/evidence URLs are exact-host only (no wildcard subdomains) and are added only for the current task context; they are not saved as a global allowlist. If no static hostnames and no prior research URLs are available, browser navigation is rejected.
 
+## Capacity and quota handling
+
+The read-only `browser_limits` tool reports active session count, maximum concurrent sessions, allowed acquisitions, and the next acquisition delay without exposing session IDs. Before launching, browser tools query the binding limits. If only the short acquisition interval is blocking and a concurrent slot is free, the tool waits once (up to 20 seconds) and rechecks; otherwise it returns a clear capacity error rather than repeatedly retrying. A provider-side HTTP 429 is classified as `quota_exceeded`.
+
 ## Safety controls
 
 - Only absolute HTTP/HTTPS URLs are accepted; credentials, IP literals, localhost, reserved local hostnames, and non-default ports are rejected.
