@@ -246,3 +246,11 @@ Last updated: 2026-11-29
 - Preview workflow run [46245456344](https://github.com/justaskaspire/zero-agent/actions/runs/46245456344) completed successfully.
 - Verified on that candidate: preview Worker deployment/readiness, no-key DuckDuckGo Lite search, authenticated UI/API checks, Browser Run limits, multi-step navigation/click/extraction, and screenshot-based Workers AI visual inspection.
 - This preview result predates the newest citation-audit hardening commits; those changes must pass the current CI and preview workflow before release.
+
+
+### Security audit follow-up — 2026-11-29
+
+- Code review found that the no-key DuckDuckGo Lite adapter used automatic HTTP redirect following. Although it validated the final response URL afterward, the redirect target had already been contacted. The adapter now uses manual redirect handling and fails closed on non-2xx responses; a regression test verifies a redirect to a loopback URL is not followed.
+- This hardens the fixed-provider search request path. It does not resolve the separate Browser Run DNS-rebinding/private-address limitation.
+- Re-run the complete test suite and isolated preview acceptance workflow after this change; do not treat the change as verified until CI completes.
+- Production remains on v2.0.0. V3.0 remains unreleased; the current branch still has open acceptance gates for document intake, chart/diagram fixtures, cross-source contradiction handling, live D1/Cron checks, mobile/desktop acceptance, and private-access deployment configuration.
