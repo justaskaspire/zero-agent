@@ -177,3 +177,22 @@ test("evidence review receives retrieval timestamps but does not confuse them wi
   assert.match(prompt, /Do not assume a retrieval timestamp is the publication or last-updated date/);
   assert.match(prompt, /2026-11-29T10:00:00.000Z/);
 });
+
+
+test("evidence verifier preserves explicit contradicted status and cited conflict evidence", async () => {
+  const verify = await verifyEvidenceClaims("The policy started in 2025.", [
+    { source_id: "ev_a", provider: "Official archive", title: "Archived policy", excerpt: "The policy started in 2024.", url: "https://archive.example/policy" },
+    { source_id: "ev_b", provider: "Official update", title: "Policy update", excerpt: "The policy started in 2025.", url: "https://updates.example/policy" }
+  ], {
+    AI: { run: async () => ({ response: JSON.stringify({ claims: [{
+      claim: "The policy started in 2025.",
+      status: "contradicted",
+      supporting_source_ids: ["ev_a", "ev_b"],
+      explanation: "The supplied original-source excerpts state different start years."
+    }] }) }) }
+  });
+  assert.equal(verify.status, "assessed");
+  assert.equal(verify.counts.contradicted, 1);
+  assert.equal(verify.claims[0].status, "contradicted");
+  assert.deepEqual(verify.claims[0].supporting_source_ids, ["ev_a", "ev_b"]);
+});
