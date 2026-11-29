@@ -1,6 +1,7 @@
 name = "zero-agent"
 main = "index.js"
 compatibility_date = "2026-11-27"
+compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
 [ai]
@@ -30,3 +31,6 @@ binding = "ASSETS"
 
 [triggers]
 crons = ["*/1 * * * *"]
+
+[browser]
+binding = "BROWSER"
