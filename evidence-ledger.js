@@ -22,7 +22,8 @@ export function buildEvidenceLedger(tasks, taskResults) {
         excerpt: item?.extract,
         year: item?.year,
         url: item?.url,
-        query: value.query
+        query: value.query,
+        retrieved_at: value.retrieved_at
       });
     }
 
@@ -32,7 +33,8 @@ export function buildEvidenceLedger(tasks, taskResults) {
         title: value.title,
         excerpt: value.observation,
         url: value.url,
-        query: value.question
+        query: value.question,
+        retrieved_at: value.retrieved_at
       });
     }
 
@@ -42,7 +44,8 @@ export function buildEvidenceLedger(tasks, taskResults) {
         title: value.title,
         excerpt: value.text,
         url: value.url,
-        query: value.requested_url
+        query: value.requested_url,
+        retrieved_at: value.retrieved_at
       });
     }
 
@@ -54,7 +57,8 @@ export function buildEvidenceLedger(tasks, taskResults) {
           title: value.title,
           excerpt: action.text,
           url: action.url,
-          query: value.url
+          query: value.url,
+          retrieved_at: value.retrieved_at
         });
       }
     }
@@ -67,7 +71,8 @@ export function buildEvidenceLedger(tasks, taskResults) {
         year: typeof item?.published_date === "string" ? Number.parseInt(item.published_date.slice(0, 4), 10) : undefined,
         url: item?.url,
         query: value.query,
-        discovery_only: true
+        discovery_only: true,
+        retrieved_at: value.retrieved_at
       });
     }
 
@@ -82,7 +87,8 @@ export function buildEvidenceLedger(tasks, taskResults) {
           doi: item?.doi,
           url: item?.url,
           excerpt: item?.abstract,
-          query: value.query
+          query: value.query,
+          retrieved_at: value.retrieved_at
         });
       }
     }
@@ -95,6 +101,7 @@ export function buildEvidenceLedger(tasks, taskResults) {
       const identity = doi ? "doi:" + doi : url ? "url:" + url : "title:" + title.toLowerCase();
       const sourceId = "ev_" + hash(identity);
       const existing = records.get(identity);
+      const retrievedAt = cleanTimestamp(candidate.retrieved_at);
       const record = {
         source_id: sourceId,
         provider: cleanText(candidate.provider, 80) || "Research source",
@@ -106,6 +113,7 @@ export function buildEvidenceLedger(tasks, taskResults) {
         ...(url ? { url } : {}),
         ...(cleanText(candidate.excerpt, MAX_EXCERPT_CHARS) ? { excerpt: cleanText(candidate.excerpt, MAX_EXCERPT_CHARS) } : {}),
         ...(cleanText(candidate.query, 180) ? { query: cleanText(candidate.query, 180) } : {}),
+        ...(retrievedAt ? { retrieved_at: retrievedAt } : {}),
         ...(candidate.discovery_only === true ? { discovery_only: true } : {}),
         task_id: taskId
       };
@@ -135,6 +143,11 @@ export function buildEvidenceLedger(tasks, taskResults) {
 
 function cleanText(value, max) {
   return typeof value === "string" && value.trim() ? value.trim().slice(0, max) : "";
+}
+function cleanTimestamp(value) {
+  if (typeof value !== "string" || !value.trim()) return "";
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : "";
 }
 function cleanDoi(value) {
   const doi = cleanText(value, 200).replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "");
