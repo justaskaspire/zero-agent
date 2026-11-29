@@ -326,3 +326,11 @@ Last updated: 2026-11-29
 - The preview job and all required steps completed successfully. Its final diagnostic tail did include two Browser Run WebSocket `ErrorEvent` log entries even though the tested requests returned HTTP 200 and the workflow acceptance steps passed. Investigate this cleanup/transport noise before treating browser lifecycle diagnostics as clean.
 - The workflow's conditional “fail clearly when Browser Run capacity is unavailable” step was skipped because capacity was available; this is expected, not a failure.
 - No production Worker, production D1 database, or production secrets were changed. The candidate is still not releasable: DNS rebinding/private-address egress, Access enforcement, durable-job/cancellation/retention behavior, broader Android device acceptance, complex research quality, and other unchecked gates remain open.
+
+### Android workspace hardening — 2026-11-29
+
+- The first-party workspace HTML response now receives a restrictive Content Security Policy: scripts, styles, connections and form submissions are same-origin only; objects and framing are blocked; images and fonts are restricted to same-origin/data URLs.
+- Added `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and a Permissions Policy disabling camera, microphone and geolocation.
+- Added a Worker regression test verifying the security headers and confirming the static asset response body/status are preserved.
+- Corrected the security model's browser-allowlist description: the static `BROWSER_ALLOWED_DOMAINS` variable is optional; per-task exact hostnames can also be derived from prerequisite research/evidence.
+- This is defense-in-depth for the Android web workspace, not a substitute for output encoding, API authentication or Cloudflare Access. Automated CI for this change is pending; no new live-preview deployment has been triggered because this header-only change does not need another Browser Run session.
