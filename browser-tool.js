@@ -51,7 +51,7 @@ export function createBrowserOpenTool({ browserBinding, allowedDomains } = {}) {
   if (!browserBinding || typeof browserBinding !== "object") throw new Error("Browser Run binding is unavailable.");
   if (!Array.isArray(allowedDomains) || !allowedDomains.length) throw new Error("No browser host allowlist is configured.");
 
-  return async function browserOpen(input) {
+  return async function browserOpen(input, context = {}) {
     let target = input.trim();
     try {
       const parsed = JSON.parse(target);
@@ -64,6 +64,7 @@ export function createBrowserOpenTool({ browserBinding, allowedDomains } = {}) {
         allowedDomains: allowedDomains.flatMap(domain => [domain, "*." + domain])
       }
     });
+    const detachAbort = attachBrowserAbort(browser, context.signal);
 
     try {
       const page = await browser.newPage();
@@ -126,6 +127,7 @@ export function createBrowserOpenTool({ browserBinding, allowedDomains } = {}) {
         }).slice(0, MAX_LINKS)
       };
     } finally {
+      detachAbort();
       await browser.close();
     }
   };
@@ -167,7 +169,7 @@ export function createBrowserVisualTool({ browserBinding, allowedDomains, AI, mo
     throw new Error("Browser Run and Workers AI bindings are required for visual inspection.");
   }
 
-  return async function browserVisualInspect(input) {
+  return async function browserVisualInspect(input, context = {}) {
     const request = parseVisualInput(input);
     const url = validateBrowserUrl(request.url, allowedDomains);
     const { launch } = await import("@cloudflare/playwright");
@@ -176,6 +178,7 @@ export function createBrowserVisualTool({ browserBinding, allowedDomains, AI, mo
         allowedDomains: allowedDomains.flatMap(domain => [domain, "*." + domain])
       }
     });
+    const detachAbort = attachBrowserAbort(browser, context.signal);
     try {
       const page = await browser.newPage();
       page.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS);
@@ -231,6 +234,7 @@ export function createBrowserVisualTool({ browserBinding, allowedDomains, AI, mo
         observation: observation.trim().slice(0, 5000)
       };
     } finally {
+      detachAbort();
       await browser.close();
     }
   };
@@ -288,13 +292,14 @@ export function createBrowserTaskTool({ browserBinding, allowedDomains } = {}) {
       !Array.isArray(allowedDomains) || !allowedDomains.length) {
     throw new Error("Browser Run and an explicit hostname allowlist are required.");
   }
-  return async function browserTask(input) {
+  return async function browserTask(input, context = {}) {
     const task = parseBrowserTaskInput(input);
     const initialUrl = validateBrowserUrl(task.url, allowedDomains);
     const { launch } = await import("@cloudflare/playwright");
     const browser = await launch(browserBinding, {
       guardrails: { allowedDomains: allowedDomains.flatMap(domain => [domain, "*." + domain]) }
     });
+    const detachAbort = attachBrowserAbort(browser, context.signal);
     const actions = [];
     try {
       const page = await browser.newPage();
@@ -344,7 +349,16 @@ export function createBrowserTaskTool({ browserBinding, allowedDomains } = {}) {
         actions
       };
     } finally {
+      detachAbort();
       await browser.close();
     }
   };
+}
+
+function attachBrowserAbort(browser, signal) {
+  if (!signal || typeof signal.addEventListener !== "function") return () => {};
+  const onAbort = () => { Promise.resolve(browser.close()).catch(() => {}); };
+  if (signal.aborted) onAbort();
+  else signal.addEventListener("abort", onAbort, { once: true });
+  return () => signal.removeEventListener("abort", onAbort);
 }
