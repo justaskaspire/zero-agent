@@ -42,6 +42,8 @@ User-uploaded PDF, DOCX, XLSX, PPTX parsing and scanned-document OCR are not req
 - [x] Citations only reference original-page source IDs in the run evidence ledger; discovery-only and excerptless IDs are removed.
 - [x] A supported claim requires excerpt-backed original-page evidence.
 - [ ] Contradictory, weak, missing and outdated evidence is surfaced.
+- [x] Source diversity is reported using original URL/hostname counts with an explicit warning that hostname diversity does not prove independent ownership or reporting.
+- [x] The Android result summary surfaces an explicit warning when the model-assisted review marks claims as contradicted.
 - [x] Model-assisted assessment is labelled as an aid, not proof.
 - [ ] Unsupported claims are not presented as verified facts.
 - [ ] Substantive factual research uses at least two independent original sources when feasible; source conflicts and single-source limitations are made explicit.
