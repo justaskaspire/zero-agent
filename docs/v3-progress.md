@@ -123,3 +123,11 @@ Last updated: 2026-11-29
 - Updated the tool to invoke `BROWSER.limits()` and `BROWSER.history()` directly through closures, and added regression tests that deliberately throw if `bind` is accessed.
 - The live browser task was not attempted in this run; no Browser Run session was consumed by the failed limits check.
 - The next preview run will validate the account capacity values and only proceed to browser navigation if a slot/acquisition is available.
+
+
+### HTTP 429 retry handling
+
+- The latest live preview successfully queried Browser Run limits and confirmed a free acquisition slot, but the subsequent browser launch still received HTTP 429. This demonstrates that the limits snapshot can be stale or omit a short-lived acquisition throttle.
+- Browser launch now reads the `Retry-After` header when exposed by Playwright. If headers are omitted, it rechecks `BROWSER.limits()` and uses the reported short acquisition delay when a concurrent slot is free.
+- At most one bounded retry (20 seconds maximum) is allowed. Daily quota exhaustion or a persistent 429 is reported as a quota failure; the agent does not loop or upgrade.
+- Added tests for both header-based and binding-limits fallback retry paths. The next preview run will verify this behavior against the live Worker.
