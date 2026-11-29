@@ -537,7 +537,26 @@ async function launchIsolatedBrowser(browserBinding, launchImpl, options, signal
       error?.response?.headers?.get?.("Retry-After") ??
       null;
     const retryAfterSeconds = Number(retryHeader);
-    const retryAfterMs = retryAfterSeconds * 1000;
+    let retryAfterMs = retryAfterSeconds * 1000;
+
+    // Some Playwright errors omit response headers. Recheck the binding's
+    // limits once and use its short acquisition delay when it is available.
+    if (status === 429 && (!Number.isFinite(retryAfterMs) || retryAfterMs <= 0) &&
+        typeof browserBinding.limits === "function") {
+      try {
+        const limits = await browserBinding.limits();
+        const active = Array.isArray(limits.activeSessions) ? limits.activeSessions.length : null;
+        const maximum = Number.isFinite(limits.maxConcurrentSessions) ? limits.maxConcurrentSessions : null;
+        const allowed = Number.isFinite(limits.allowedBrowserAcquisitions) ? limits.allowedBrowserAcquisitions : null;
+        const waitMs = Number.isFinite(limits.timeUntilNextAllowedBrowserAcquisition)
+          ? limits.timeUntilNextAllowedBrowserAcquisition
+          : null;
+        if (active !== null && maximum !== null && active < maximum &&
+            allowed === 0 && waitMs !== null && waitMs > 0 && waitMs <= 20_000) {
+          retryAfterMs = waitMs + 250;
+        }
+      } catch {}
+    }
 
     if (status === 429 && Number.isFinite(retryAfterMs) &&
         retryAfterMs > 0 && retryAfterMs <= 20_000) {
