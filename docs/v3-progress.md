@@ -47,7 +47,7 @@ Last updated: 2026-11-29
 
 1. Complete security and integration tests, including prompt injection, redirect and browser boundary cases.
 2. Finish browser and research provider live verification in the configured Cloudflare account.
-3. Complete user-visible research workspace behavior and bounded document intake where feasible without paid infrastructure.
+3. Complete the user-visible Android research workspace and webpage visual inspection; keep document-upload parsing deferred unless a tested free, bounded client-side path is available.
 4. Verify D1 job/checkpoint behavior and define safe cancellation/retention behavior.
 5. Run the complex-task acceptance suite: autonomous plan, multi-source research, guarded navigation, text/image inspection, evidence-backed synthesis, recovery, and honest partial-completion reporting.
 6. Prepare the V3 release workflow and version checks; keep production protected until all gates pass.
