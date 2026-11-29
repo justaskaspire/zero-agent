@@ -58,14 +58,22 @@ export async function executePlan(plan, registry, {
     if (task.id === "__zero_agent_evidence_ledger__") throw new Error("Task identifier is reserved.");
     if (tasks.has(task.id)) throw new Error("Duplicate task identifier.");
     if (!registry.has(task.tool)) throw new Error("Unsupported tool in plan.");
-    if (typeof task.input !== "string" || task.input.length > 2000) throw new Error("Invalid task input.");
+    let input = task.input;
+    // Models often express structured browser arguments as nested JSON objects.
+    // Normalize only the three read-only browser tools; all other tools keep
+    // the strict string-only input contract.
+    if (["browser_open", "browser_task", "browser_visual_inspect"].includes(task.tool) &&
+        input && typeof input === "object" && !Array.isArray(input)) {
+      input = JSON.stringify(input);
+    }
+    if (typeof input !== "string" || input.length > 2000) throw new Error("Invalid task input.");
     const dependencies = task.depends_on === undefined ? [] : task.depends_on;
     if (!Array.isArray(dependencies) || dependencies.length > MAX_PLAN_TASKS ||
         dependencies.some(id => typeof id !== "string" || id === task.id) ||
         new Set(dependencies).size !== dependencies.length) {
       throw new Error("Invalid task dependencies.");
     }
-    tasks.set(task.id, { ...task, depends_on: dependencies, status: "pending" });
+    tasks.set(task.id, { ...task, input, depends_on: dependencies, status: "pending" });
   }
   for (const task of tasks.values()) {
     for (const dependency of task.depends_on) if (!tasks.has(dependency)) throw new Error("Plan references an unknown dependency.");
