@@ -57,7 +57,7 @@ export async function verifyEvidenceClaims(answer, evidenceLedger, {
     const parsed = parseJson(raw);
     if (!parsed || !Array.isArray(parsed.claims)) throw new Error("The evidence reviewer returned an invalid result.");
 
-    const known = new Set(evidenceLedger.map(item => item?.source_id).filter(id => typeof id === "string"));
+    const known = new Set(originalPageEvidence.map(item => item?.source_id).filter(id => typeof id === "string"));
     const claims = parsed.claims.slice(0, MAX_CLAIMS).filter(item =>
       item && typeof item.claim === "string" && item.claim.trim()
     ).map(item => {
@@ -65,7 +65,7 @@ export async function verifyEvidenceClaims(answer, evidenceLedger, {
         ? [...new Set(item.supporting_source_ids.filter(id => typeof id === "string" && known.has(id)))].slice(0, 10)
         : [];
       const citedRecords = supportingSourceIds
-        .map(id => evidenceLedger.find(record => record?.source_id === id))
+        .map(id => originalPageEvidence.find(record => record?.source_id === id))
         .filter(record => typeof record?.excerpt === "string" && record.excerpt.trim().length > 0);
       let status = ALLOWED_STATUSES.has(item.status) ? item.status : "unclear";
       // Do not label a claim supported solely by a title or an empty citation.
