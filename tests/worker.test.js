@@ -63,6 +63,19 @@ test("ready succeeds when required bindings exist", async () => {
   assert.equal(response.status, 200);
 });
 
+test("ready reports optional V3 runtime capabilities without exposing secrets", async () => {
+  const response = await worker.fetch(makeRequest("/ready"), makeEnv({
+    BROWSER: {},
+    AGENT_DB: { prepare() {} },
+    TAVILY_API_KEY: "configured-test-key"
+  }));
+  const data = await response.json();
+  assert.equal(data.features.browser, true);
+  assert.equal(data.features.general_web_search, true);
+  assert.equal(data.features.persistence, true);
+  assert.equal(JSON.stringify(data).includes("configured-test-key"), false);
+});
+
 test("unknown routes return 404", async () => {
   const response = await worker.fetch(makeRequest("/missing"), makeEnv());
   assert.equal(response.status, 404);
