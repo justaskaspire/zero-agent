@@ -310,6 +310,11 @@ export function createBrowserTaskTool({ browserBinding, allowedDomains } = {}) {
       for (const step of task.steps) {
         if (step.action === "click") {
           const target = page.getByRole("link", { name: step.text, exact: true }).first();
+          const href = await target.getAttribute("href");
+          if (typeof href !== "string" || !href.trim()) {
+            throw new Error("Browser task can click only links with an explicit HTTP or HTTPS destination.");
+          }
+          const destination = validateBrowserUrl(new URL(href, page.url()).toString(), allowedDomains);
           await target.click({ timeout: 5_000 });
           await page.waitForLoadState("domcontentloaded", { timeout: 5_000 }).catch(() => {});
           const safeUrl = validateBrowserUrl(page.url(), allowedDomains);
