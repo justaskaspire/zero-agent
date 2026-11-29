@@ -33,7 +33,8 @@ The branch already contains implementation modules for several planned milestone
 - Updated the planner instructions so it can choose a bounded browser workflow after searching.
 - Added lightweight lexical relevance ranking for explicitly saved memories so the planner receives a smaller, more task-relevant context set instead of the newest ten records regardless of the current goal.
 - Tightened evidence verification: a model-generated `supported` status is downgraded to `unclear` if it has no valid source record with a non-empty excerpt.
-- Added parser and evidence regression tests.\n- Task timeout now aborts a per-attempt signal; Browser Run sessions and Tavily requests attach cleanup/cancellation handlers. A regression test asserts the signal is aborted on timeout.
+- Added parser and evidence regression tests.
+- Task timeout now aborts a per-attempt signal; Browser Run sessions and Tavily requests attach cleanup/cancellation handlers. A regression test asserts the signal is aborted on timeout.
 - Browser-task text extraction is now included in the run-scoped evidence ledger, so final synthesis can cite extracted page text.
 - One-page browser inspection now returns metadata for allowlisted images (alt text, URL and natural dimensions); screenshot vision remains the visual interpretation path.
 - Added a Browser Activity workspace view that filters saved evidence records to Browser Run sources.
