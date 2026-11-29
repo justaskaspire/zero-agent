@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { auditAndAppendSources } from "../source-attribution.js";
 
 const ledger = [
-  { source_id: "ev_abc123", provider: "Wikipedia", title: "Photosynthesis", excerpt: "Plants use light energy to convert carbon dioxide and water into sugars.", year: 2025, url: "https://en.wikipedia.org/wiki/Photosynthesis" },
+  { source_id: "ev_abc123", provider: "Wikipedia", title: "Photosynthesis", excerpt: "Plants use light energy to convert carbon dioxide and water into sugars.", year: 2025, retrieved_at: "2026-11-29T09:00:00.000Z", url: "https://en.wikipedia.org/wiki/Photosynthesis" },
   { source_id: "ev_def456", provider: "Crossref", title: "Plant science", excerpt: "A research abstract describing plant science.", doi: "10.1234/plant.1" }
 ];
 
@@ -11,6 +11,7 @@ test("source attribution preserves valid IDs and appends retrieved source record
   const output = auditAndAppendSources("Plants use light [ev_abc123].", ledger);
   assert.match(output.result, /\[ev_abc123\]/);
   assert.match(output.result, /https:\/\/en\.wikipedia\.org/);
+  assert.match(output.result, /retrieved 2026-11-29T09:00:00\.000Z/);
   assert.deepEqual(output.citation_audit.valid_ids, ["ev_abc123"]);
   assert.deepEqual(output.citation_audit.invalid_ids, []);
 });
