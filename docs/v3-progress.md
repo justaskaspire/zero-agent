@@ -373,3 +373,7 @@ Last updated: 2026-11-29
 - Approval completion now checks both the current claim timestamp and the five-minute bounded claim window. An expired worker cannot finalize the approval merely because a replacement worker has not yet reclaimed it.
 - Regression tests cover missing idempotency metadata, deterministic note IDs, duplicate replay behavior, stale claim fencing, and expiry without a newer claimant.
 - GitHub Actions run [46255703046](https://github.com/justaskaspire/zero-agent/actions/runs/46255703046) passed the full test suite, browser-app syntax validation, and preview Wrangler configuration check on code commit `7b2af047f3c0dbb63c78d27ea68c296b470ead13`. The branch head later advanced only through documentation commits. Live D1/Cron interruption-and-resume testing remains open.
+
+## Fresh live-preview revalidation
+
+A fresh isolated V3 preview is being requested after the latest approval-idempotency and documentation updates. This is a preview-only validation; it does not merge the PR, migrate production D1, or deploy production.
