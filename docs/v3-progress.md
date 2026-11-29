@@ -131,3 +131,10 @@ Last updated: 2026-11-29
 - Browser launch now reads the `Retry-After` header when exposed by Playwright. If headers are omitted, it rechecks `BROWSER.limits()` and uses the reported short acquisition delay when a concurrent slot is free.
 - At most one bounded retry (20 seconds maximum) is allowed. Daily quota exhaustion or a persistent 429 is reported as a quota failure; the agent does not loop or upgrade.
 - Added tests for both header-based and binding-limits fallback retry paths. The next preview run will verify this behavior against the live Worker.
+
+
+### Current capacity-retry test checkpoint
+
+- The full CI suite and preview Wrangler dry-run passed on `6fd0321c0828ff5e47694fa69f84c6df19ccab1e`.
+- The retry tests cover both a numeric `Retry-After` header and a fresh Browser Run limits response when the header is absent.
+- The live preview is being rerun with the RPC-safe limits tool and one bounded 429 retry. Browser capacity is still not considered verified until the live multi-step and visual tests pass.
