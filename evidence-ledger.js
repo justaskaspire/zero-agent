@@ -1,6 +1,6 @@
 /**
  * ZERO AGENT v1.1 — bounded, run-scoped evidence ledger.
- * Records are derived only from trusted research-tool outputs; missing metadata stays absent.
+ * Records preserve provenance; search snippets are discovery-only until an original page is extracted.
  */
 const MAX_RECORDS = 30;
 const MAX_EXCERPT_CHARS = 1800;
