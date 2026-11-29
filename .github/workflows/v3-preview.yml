@@ -64,7 +64,7 @@ jobs:
           const assets = [
             ...[...html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)].map(match => match[1]),
             ...[...html.matchAll(/<link[^>]+href=["']([^"']+\.css)["']/gi)].map(match => match[1])
-          ];
+          ].filter(asset => new URL(asset, base).origin === base);
           for (const asset of assets) {
             const response = await fetch(new URL(asset, base));
             if (!response.ok) throw new Error("Preview asset failed: " + asset + " (" + response.status + ")");
