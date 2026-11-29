@@ -532,7 +532,7 @@ async function launchIsolatedBrowser(browserBinding, launchImpl, options, signal
     return await acquire();
   } catch (error) {
     const status = Number(error?.status) ||
-      (/(?:code:\\s*|status\\s*)429\\b/.test(error instanceof Error ? error.message : "") ? 429 : 0);
+      (/(?:code:\s*|status\s*)429\b/.test(error instanceof Error ? error.message : "") ? 429 : 0);
     const retryHeader = error?.headers?.get?.("Retry-After") ??
       error?.response?.headers?.get?.("Retry-After") ??
       null;
