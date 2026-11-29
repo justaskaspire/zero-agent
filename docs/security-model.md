@@ -38,6 +38,10 @@ The first-party interface is served by the same Worker origin as its API. V2.1 r
 
 V3 development happens on `feature/v3-autonomous-research`. Production deployment, destructive data migrations, new paid services, and irreversible external actions are separate release gates. Existing production D1 data and the v2.0 deployment must be preserved.
 
+## Browser click safety
+
+Browser Run currently supports navigation, scrolling, extraction, and visible-link clicks only. It does not expose arbitrary page JavaScript, form filling, payment, or publishing controls. A conservative heuristic blocks common destructive/account-changing link labels and URL action patterns before a click. This is a defense-in-depth filter, not a complete action classifier: a deceptive or unusual GET endpoint could still cause a side effect. Do not use ZERO AGENT for consequential account actions or treat browser clicks as approval-authorized. A robust per-action approval design remains a release gate before any broader interactive automation.
+
 ## Browser-specific restriction
 
 `browser_open` is not registered unless the `BROWSER` binding and `BROWSER_ALLOWED_DOMAINS` variable are configured. The allowlist is intentionally explicit and limits each browser session to named hostnames and their subdomains. Obvious IP-literal and local destinations are rejected. DNS rebinding and private-address egress protection remain open security gates; unrestricted arbitrary-domain browsing is not enabled.
