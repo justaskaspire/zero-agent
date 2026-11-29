@@ -301,3 +301,6 @@ Last updated: 2026-11-29
 
 - The Android research response now displays the number of original URLs and hostnames while explicitly warning that hostname count does not prove independent sources. It also surfaces a warning when the model-assisted evidence review marks claims as contradicted. UI contract tests cover both messages.
 - This latest UI and evidence-diversity update still needs a fresh CI and isolated live-preview result before it can be considered verified.
+
+
+- Acceptance checklist now records the Android-facing source-diversity diagnostic and contradiction warning as implemented. The broader evidence-quality gate remains open until cross-source conflict handling is validated against controlled fixtures and the latest CI/live-preview run passes.
