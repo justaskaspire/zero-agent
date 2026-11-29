@@ -19,6 +19,9 @@ export function auditAndAppendSources(answer, evidenceLedger = []) {
     const details = [
       item.provider,
       Number.isInteger(item.year) ? item.year : null,
+      typeof item.retrieved_at === "string" && Number.isFinite(Date.parse(item.retrieved_at))
+        ? "retrieved " + new Date(item.retrieved_at).toISOString()
+        : null,
       item.discovery_only === true ? "discovery only — not verified" :
       !(typeof item.excerpt === "string" && item.excerpt.trim()) ? "metadata only — no excerpt" : null
     ].filter(Boolean).join(" · ");
