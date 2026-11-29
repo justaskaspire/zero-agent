@@ -9,15 +9,15 @@ const MAX_BODY_CHARS = 400_000;
 const TIMEOUT_MS = 8_000;
 
 export function createScholarlyResearchTool({ fetchImpl = fetch } = {}) {
-  return async function scholarlySearch(input) {
+  return async function scholarlySearch(input, context = {}) {
     const parsed = parseQueryFilters(input.trim());
     const query = parsed.query;
     if (query.length < 3 || query.length > MAX_QUERY_LENGTH) {
       throw new Error("Scholarly research query must be between 3 and 160 characters.");
     }
     const [crossref, europePmc] = await Promise.all([
-      fetchJson(buildCrossrefUrl(query, parsed.filters), fetchImpl, "Crossref"),
-      fetchJson(buildEuropePmcUrl(query, parsed.filters), fetchImpl, "Europe PMC")
+      fetchJson(buildCrossrefUrl(query, parsed.filters), fetchImpl, "Crossref", context.signal),
+      fetchJson(buildEuropePmcUrl(query, parsed.filters), fetchImpl, "Europe PMC", context.signal)
     ]);
     if (!crossref.ok && !europePmc.ok) throw new Error("All scholarly research sources are unavailable.");
     return {
@@ -59,8 +59,11 @@ function buildEuropePmcUrl(query, filters = null) {
   return url.toString();
 }
 
-async function fetchJson(url, fetchImpl, sourceName) {
+async function fetchJson(url, fetchImpl, sourceName, externalSignal = null) {
   const controller = new AbortController();
+  const onAbort = () => controller.abort(externalSignal?.reason);
+  if (externalSignal?.aborted) onAbort();
+  else externalSignal?.addEventListener?.("abort", onAbort, { once: true });
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const response = await fetchImpl(url, {
@@ -80,6 +83,7 @@ async function fetchJson(url, fetchImpl, sourceName) {
     return { ok: false, results: [] };
   } finally {
     clearTimeout(timer);
+    externalSignal?.removeEventListener?.("abort", onAbort);
   }
 }
 
