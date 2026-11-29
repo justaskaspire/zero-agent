@@ -26,8 +26,8 @@ The first-party interface is served by the same Worker origin as its API. V2.1 r
 ## Known limitations (not yet solved)
 
 - No per-user ownership or tenant isolation.
-- No general web/browser tool or SSRF policy yet.
-- Prompt-injection resistance for external web/document content is not yet complete.
+- Optional Tavily web search and a guarded one-page Browser Run inspector now exist on the development branch. Browser inspection requires an explicit hostname allowlist; DNS rebinding/private-address enforcement is not independently verified, so this is not yet a complete SSRF defense.
+- External search/page content is marked untrusted in the planner and tool context, but full prompt-injection isolation and claim-level evidence verification are not yet complete.
 - Task timeout wrappers may not abort the underlying operation.
 - Running jobs cannot currently be cancelled.
 - Automated retention/deletion policy is not implemented.
@@ -37,3 +37,7 @@ The first-party interface is served by the same Worker origin as its API. V2.1 r
 ## Change control
 
 V3 development happens on `feature/v3-autonomous-research`. Production deployment, destructive data migrations, new paid services, and irreversible external actions are separate release gates. Existing production D1 data and the v2.0 deployment must be preserved.
+
+## Browser-specific restriction
+
+`browser_open` is not registered unless the `BROWSER` binding and `BROWSER_ALLOWED_DOMAINS` variable are configured. The allowlist is intentionally explicit and limits each browser session to named hostnames and their subdomains. Obvious IP-literal and local destinations are rejected. DNS rebinding and private-address egress protection remain open security gates; unrestricted arbitrary-domain browsing is not enabled.
