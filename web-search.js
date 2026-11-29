@@ -69,16 +69,16 @@ export function createDuckDuckGoSearchTool({ fetchImpl = fetch } = {}) {
 
 function parseDuckDuckGoLite(html) {
   if (typeof html !== "string" || !html) return [];
-  const rows = html.match(/<tr\\b[\\s\\S]*?<\\/tr>/gi) || [];
+  const rows = html.match(/<tr\b[\s\S]*?<\/tr>/gi) || [];
   const results = [];
   let current = null;
 
   for (const row of rows) {
-    const anchors = [...row.matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi)];
-    const link = anchors.find(match => /class\\s*=\\s*["'][^"']*\\bresult-link\\b/i.test(match[1]));
+    const anchors = [...row.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)];
+    const link = anchors.find(match => /class\s*=\s*["'][^"']*\bresult-link\b/i.test(match[1]));
     if (link) {
       if (current) results.push(current);
-      const hrefMatch = link[1].match(/href\\s*=\\s*["']([^"']+)["']/i);
+      const hrefMatch = link[1].match(/href\s*=\s*["']([^"']+)["']/i);
       const title = decodeHtml(stripTags(link[2]));
       const url = hrefMatch ? unwrapDuckDuckGoUrl(decodeHtml(hrefMatch[1])) : null;
       current = title && url && !/sponsored link/i.test(title)
@@ -86,8 +86,8 @@ function parseDuckDuckGoLite(html) {
         : null;
     }
 
-    const snippetMatch = row.match(/<td\\b([^>]*)>([\\s\\S]*?)<\\/td>/i);
-    if (current && snippetMatch && /class\\s*=\\s*["'][^"']*\\bresult-snippet\\b/i.test(snippetMatch[1])) {
+    const snippetMatch = row.match(/<td\b([^>]*)>([\s\S]*?)<\/td>/i);
+    if (current && snippetMatch && /class\s*=\s*["'][^"']*\bresult-snippet\b/i.test(snippetMatch[1])) {
       current.extract = decodeHtml(stripTags(snippetMatch[2])).slice(0, 1800);
     }
   }
@@ -108,7 +108,7 @@ function unwrapDuckDuckGoUrl(value) {
 }
 
 function stripTags(value) {
-  return String(value ?? "").replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim();
+  return String(value ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 }
 
 function decodeHtml(value) {
@@ -118,7 +118,7 @@ function decodeHtml(value) {
     .replace(/&#39;|&apos;/gi, "'")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
-    .replace(/&#(\\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
 }
 
@@ -228,8 +228,8 @@ function safeWebUrl(value) {
     const url = new URL(value);
     const host = url.hostname.toLowerCase();
     const localSuffixes = [".localhost", ".local", ".internal", ".lan", ".home"];
-    const privateV4 = /^(?:10\\.|127\\.|169\\.254\\.|192\\.168\\.|172\\.(?:1[6-9]|2[0-9]|3[01])\\.)/;
-    const isIpLiteral = /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host) || host.includes(":");
+    const privateV4 = /^(?:10\.|127\.|169\.254\.|192\.168\.|172\.(?:1[6-9]|2[0-9]|3[01])\.)/;
+    const isIpLiteral = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":");
     if (!["https:", "http:"].includes(url.protocol) || url.username || url.password ||
         (url.port && !["80", "443"].includes(url.port)) || isIpLiteral ||
         host === "localhost" || localSuffixes.some(suffix => host.endsWith(suffix)) ||
