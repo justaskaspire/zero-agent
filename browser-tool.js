@@ -284,6 +284,22 @@ function bytesToBase64(bytes) {
  * Bounded multi-step browser task. A fresh isolated browser is used per task;
  * no cookies or session state are persisted between calls.
  */
+export function matchVisibleBrowserLink(anchors, requestedText) {
+  const normalize = value => String(value ?? "").replace(/\\s+/g, " ").trim().toLowerCase();
+  const target = normalize(requestedText);
+  if (!Array.isArray(anchors) || !target) {
+    throw new Error("Browser task link text is invalid.");
+  }
+  const match = anchors.find(anchor =>
+    anchor && anchor.visible === true && normalize(anchor.text) === target &&
+    typeof anchor.href === "string" && anchor.href.trim().length > 0
+  );
+  if (!match) {
+    throw new Error("No visible link matched the requested text: " + String(requestedText).slice(0, 100));
+  }
+  return { index: match.index, href: match.href };
+}
+
 export function validateBrowserTaskLink(href, currentUrl, allowedDomains) {
   if (typeof href !== "string" || !href.trim()) {
     throw new Error("Browser task can click only links with an explicit HTTP or HTTPS destination.");
@@ -355,9 +371,15 @@ export function createBrowserTaskTool({ browserBinding, allowedDomains, launchIm
 
       for (const step of task.steps) {
         if (step.action === "click") {
-          const target = page.getByRole("link", { name: step.text, exact: true }).first();
-          const href = await target.getAttribute("href");
-          const destination = validateBrowserTaskLink(href, page.url(), requestDomains);
+          const anchors = await page.locator("a").evaluateAll(elements => elements.map((element, index) => ({
+            index,
+            text: element.innerText || element.textContent || element.getAttribute("aria-label") || "",
+            href: element.getAttribute("href") || "",
+            visible: Boolean(element.offsetWidth || element.offsetHeight || element.getClientRects().length)
+          })));
+          const match = matchVisibleBrowserLink(anchors, step.text);
+          const destination = validateBrowserTaskLink(match.href, page.url(), requestDomains);
+          const target = page.locator("a").nth(match.index);
           await target.click({ timeout: 5_000 });
           await page.waitForLoadState("domcontentloaded", { timeout: 5_000 }).catch(() => {});
           const safeUrl = validateBrowserUrl(page.url(), requestDomains);
