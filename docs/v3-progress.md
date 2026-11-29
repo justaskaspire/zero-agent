@@ -217,3 +217,12 @@ Last updated: 2026-11-29
 - Full automated CI passed on the current DuckDuckGo fallback, evidence-ledger, verifier, quality-report and UI changes.
 - Search snippets are excluded from factual claim verification and visibly labelled as discovery-only in the Research Library.
 - Starting the isolated preview's live DuckDuckGo Lite request. If the provider blocks Worker egress or changes its markup, the tool will report that failure rather than fabricating results.
+
+
+### DuckDuckGo Lite live-provider adjustment
+
+- The first Worker-runtime search request reached DuckDuckGo Lite but produced no parsed organic results. The provider's current markup/transport differs from older examples.
+- Updated the adapter to POST URL-encoded query data, identify result anchors independent of attribute order/quote style, pair snippets by document position, and recognize current direct result URLs as well as legacy redirect-wrapped URLs.
+- Added explicit bot-check/CAPTCHA detection so a blocked response is reported as provider-unavailable instead of an empty or fabricated result set.
+- Added tests for current markup, legacy redirect URLs, sponsored-link filtering, private/DNS-to-private URL rejection, and challenge pages. Full CI passed on the latest code.
+- Re-running the live no-key search preview against the updated provider adapter.
