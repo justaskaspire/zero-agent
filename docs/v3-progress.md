@@ -83,3 +83,10 @@ Last updated: 2026-11-29
 - Enabled Cloudflare observability only in the isolated preview configuration.
 - Added a preview-only `DEBUG_AGENT_ERRORS` flag that returns a redacted error name/message for authenticated diagnostic requests; production keeps this disabled.
 - Updated the workflow to rotate and mask the preview key, attach a live Worker log tail, and print the sanitized failure detail if the next browser test fails.
+
+
+### Live-preview failure diagnosis
+
+- The preview API returned a sanitized `Invalid task input.` error when the planner attempted the browser workflow. Browser Run binding and preview deployment succeeded; the failure occurred at the tool input-validation boundary before browser navigation.
+- Tightened the planner-facing browser tool descriptions with explicit, bounded JSON input examples for `browser_task` and `browser_visual_inspect`. Tool descriptions remain within the registry's 240-character limit.
+- The next preview run will rotate the masked preview key again and retest the planner-to-browser path. The previous run is not counted as a browser acceptance pass.
