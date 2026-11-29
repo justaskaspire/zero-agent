@@ -22,7 +22,7 @@ The branch already contains implementation modules for several planned milestone
 | V2.5 Evidence assessment | Evidence ledger, citation-ID audit, model-assisted claim/evidence assessment; supported claims now require at least one known citation with a non-empty excerpt | Independent corroboration, stronger claim-to-excerpt mapping, contradiction handling, calibrated evaluation; model assessment is not proof |
 | V2.6 Autonomous execution | Bounded planner, dependency execution, limited recovery/replanning and completion evaluation | General observe-act-evaluate-replan loop across browser tasks, stronger task budgets and recovery evaluations |
 | V2.7 Durable workflows and memory | D1 history, memories, goals, approvals, jobs and task checkpoints; lexical query-relevance memory ranking | Evaluate Cloudflare Workflows, cancellation, cleanup/retention, semantic retrieval quality and operational verification |
-| V2.8 Research workspace | Existing chat, history, approvals, goals and jobs panels; added a Research Library view that aggregates unique evidence records from saved runs | Dedicated browser activity, file upload/document viewer, live activity and visual artifact previews |
+| V2.8 Research workspace | Existing chat, history, approvals, goals and jobs panels; added Research Library and Browser Activity views aggregating saved source records from prior runs | Dedicated browser activity, file upload/document viewer, live activity and visual artifact previews |
 | V2.9 Reliability and security | Unit tests, bounded execution and request controls | Full adversarial tests, integration tests, concurrency and recovery tests, security review |
 | V3.0 release | Not complete | End-to-end acceptance tests and release gates |
 
@@ -35,7 +35,7 @@ The branch already contains implementation modules for several planned milestone
 - Tightened evidence verification: a model-generated `supported` status is downgraded to `unclear` if it has no valid source record with a non-empty excerpt.
 - Added parser and evidence regression tests.
 - Browser-task text extraction is now included in the run-scoped evidence ledger, so final synthesis can cite extracted page text.
-- One-page browser inspection now returns metadata for allowlisted images (alt text, URL and natural dimensions); screenshot vision remains the visual interpretation path.
+- One-page browser inspection now returns metadata for allowlisted images (alt text, URL and natural dimensions); screenshot vision remains the visual interpretation path.\n- Added a Browser Activity workspace view that filters saved evidence records to Browser Run sources.
 
 ## Security changes in this continuation
 
