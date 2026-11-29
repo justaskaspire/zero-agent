@@ -278,3 +278,5 @@ Last updated: 2026-11-29
 - Added normalized retrieval timestamps to search, scholarly, Wikipedia, browser-page and visual-inspection results; the evidence ledger preserves them and prefers the original-page inspection time when merging a discovery record. Android Research Library and source cards now display the retrieval time. Regression tests cover timestamp preservation and discovery-to-original-source merging.
 
 - Final cited-source appendices now include normalized retrieval timestamps as well, with a regression test; the candidate preview has been re-triggered after this last change.
+
+- The Android menu's accessible label now switches between Open menu and Close menu; the UI contract test covers the expanded state, label, and Escape-key close behavior.
