@@ -59,7 +59,7 @@ export async function executePlan(plan, registry, {
     if (tasks.has(task.id)) throw new Error("Duplicate task identifier.");
     if (!registry.has(task.tool)) throw new Error("Unsupported tool in plan.");
     let input = task.input;
-    if (task.tool === "browser_limits" && input === undefined) input = "";
+    if (task.tool === "browser_limits" && (input === undefined || input === null)) input = "";
     // Models often express structured browser arguments as nested JSON objects.
     // Normalize only the three read-only browser tools; all other tools keep
     // the strict string-only input contract.
