@@ -47,6 +47,22 @@ test("root returns service information", async () => {
   assert.equal((await response.json()).version, "2.0.0");
 });
 
+test("Android workspace assets receive restrictive browser security headers", async () => {
+  const response = await worker.fetch(makeRequest("/"), makeEnv({
+    ASSETS: { fetch: async () => new Response("workspace shell", {
+      headers: { "Content-Type": "text/html; charset=utf-8" }
+    }) }
+  }));
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "workspace shell");
+  assert.match(response.headers.get("Content-Security-Policy") || "", /default-src 'self'/);
+  assert.match(response.headers.get("Content-Security-Policy") || "", /object-src 'none'/);
+  assert.match(response.headers.get("Content-Security-Policy") || "", /frame-ancestors 'none'/);
+  assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
+  assert.equal(response.headers.get("Referrer-Policy"), "strict-origin-when-cross-origin");
+  assert.equal(response.headers.get("Permissions-Policy"), "camera=(), microphone=(), geolocation=()");
+});
+
 test("health is a liveness check", async () => {
   const response = await worker.fetch(makeRequest("/health"), {});
   assert.equal(response.status, 200);
