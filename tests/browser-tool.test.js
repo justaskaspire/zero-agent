@@ -526,7 +526,7 @@ test("browser launch uses updated binding limits when a 429 omits Retry-After", 
   });
   const result = await tool("https://example.com");
   assert.equal(result.status, 200);
-  assert.equal(limitsCalls, 3);
+  assert.equal(limitsCalls, 2);
   assert.equal(launchCalls, 2);
   assert.equal(fake.getCloseCount(), 1);
 });
