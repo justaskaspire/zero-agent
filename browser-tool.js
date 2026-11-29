@@ -47,6 +47,49 @@ export function validateBrowserUrl(value, allowedDomains) {
   return url;
 }
 
+export function createBrowserLimitsTool({ browserBinding, limitsImpl = null, historyImpl = null } = {}) {
+  if (!browserBinding || typeof browserBinding !== "object") {
+    throw new Error("Browser Run binding is unavailable.");
+  }
+  return async function browserLimits(input = "") {
+    if (typeof input !== "string" || input.length !== 0) {
+      throw new Error("Browser limits input must be an empty string.");
+    }
+    const getLimits = limitsImpl || browserBinding.limits?.bind(browserBinding);
+    if (typeof getLimits !== "function") {
+      throw new Error("Browser Run limits API is unavailable in this runtime.");
+    }
+    const limits = await getLimits();
+    const getHistory = historyImpl || browserBinding.history?.bind(browserBinding);
+    let recentCloseReasons = [];
+    if (typeof getHistory === "function") {
+      try {
+        const history = await getHistory();
+        recentCloseReasons = Array.isArray(history)
+          ? history.slice(0, 10).map(item => ({
+              close_reason: typeof item.closeReasonText === "string" ? item.closeReasonText.slice(0, 40) : "unknown",
+              duration_ms: Number.isFinite(item.startTime) && Number.isFinite(item.endTime)
+                ? Math.max(0, item.endTime - item.startTime)
+                : null
+            }))
+          : [];
+      } catch {}
+    }
+    return {
+      source: "Browser Run limits",
+      provider: "Browser Run limits",
+      active_sessions: Array.isArray(limits.activeSessions) ? limits.activeSessions.length : null,
+      max_concurrent_sessions: Number.isFinite(limits.maxConcurrentSessions) ? limits.maxConcurrentSessions : null,
+      allowed_browser_acquisitions: Number.isFinite(limits.allowedBrowserAcquisitions) ? limits.allowedBrowserAcquisitions : null,
+      time_until_next_acquisition_ms: Number.isFinite(limits.timeUntilNextAllowedBrowserAcquisition)
+        ? limits.timeUntilNextAllowedBrowserAcquisition
+        : null,
+      recent_close_reasons: recentCloseReasons,
+      source_policy: "Read-only account-level Browser Run limits; this check does not launch or close browser sessions."
+    };
+  };
+}
+
 export function createBrowserOpenTool({ browserBinding, allowedDomains, launchImpl = null } = {}) {
   if (!browserBinding || typeof browserBinding !== "object") throw new Error("Browser Run binding is unavailable.");
   if (!Array.isArray(allowedDomains)) throw new Error("Browser host allowlist configuration is invalid.");
@@ -418,9 +461,31 @@ function resolveAllowedDomains(context, configuredDomains) {
 }
 
 async function launchIsolatedBrowser(browserBinding, launchImpl, options) {
-  const launch = typeof launchImpl === "function"
-    ? launchImpl
-    : (await import("@cloudflare/playwright")).launch;
+  if (typeof launchImpl === "function") return launchImpl(browserBinding, options);
+
+  if (typeof browserBinding.limits === "function") {
+    try {
+      const limits = await browserBinding.limits();
+      const active = Array.isArray(limits.activeSessions) ? limits.activeSessions.length : null;
+      const maximum = Number.isFinite(limits.maxConcurrentSessions) ? limits.maxConcurrentSessions : null;
+      const allowed = Number.isFinite(limits.allowedBrowserAcquisitions) ? limits.allowedBrowserAcquisitions : null;
+      const waitMs = Number.isFinite(limits.timeUntilNextAllowedBrowserAcquisition)
+        ? limits.timeUntilNextAllowedBrowserAcquisition
+        : null;
+      if (allowed === 0 || (active !== null && maximum !== null && active >= maximum)) {
+        throw new Error("Browser Run capacity unavailable: " +
+          (active === null ? "active sessions unknown" : active + "/" + maximum + " sessions active") +
+          "; allowed acquisitions " + allowed +
+          "; next acquisition in " + waitMs + " ms. Retry later; do not launch repeatedly.");
+      }
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith("Browser Run capacity unavailable:")) throw error;
+      // The limits endpoint is diagnostic; if it is temporarily unavailable,
+      // let the actual launch report the authoritative error.
+    }
+  }
+
+  const launch = (await import("@cloudflare/playwright")).launch;
   return launch(browserBinding, options);
 }
 
