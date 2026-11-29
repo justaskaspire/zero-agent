@@ -298,7 +298,7 @@ test("autonomous planner rejects cyclic task dependencies", async () => {
 });
 
 test("autonomous planner rejects plans exceeding the task limit", async () => {
-  const tasks = Array.from({ length: 7 }, (_, index) => ({
+  const tasks = Array.from({ length: 13 }, (_, index) => ({
     id: "task" + index, tool: "think", input: "Task " + index, depends_on: []
   }));
   const env = makeEnv({ AI: { run: async () => ({ response: JSON.stringify({ tasks }) }) } });
