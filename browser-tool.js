@@ -295,7 +295,14 @@ export function matchVisibleBrowserLink(anchors, requestedText) {
     typeof anchor.href === "string" && anchor.href.trim().length > 0
   );
   if (!match) {
-    throw new Error("No visible link matched the requested text: " + String(requestedText).slice(0, 100));
+    const available = anchors
+      .filter(anchor => anchor && anchor.visible === true)
+      .map(anchor => normalize(anchor.text))
+      .filter(Boolean)
+      .slice(0, 10);
+    throw new Error("No visible link matched the requested text: " +
+      String(requestedText).slice(0, 100) +
+      "; available visible links: " + (available.length ? available.join(" | ") : "(none)"));
   }
   return { index: match.index, href: match.href };
 }
@@ -377,7 +384,13 @@ export function createBrowserTaskTool({ browserBinding, allowedDomains, launchIm
             href: element.getAttribute("href") || "",
             visible: Boolean(element.offsetWidth || element.offsetHeight || element.getClientRects().length)
           })));
-          const match = matchVisibleBrowserLink(anchors, step.text);
+          let match;
+          try {
+            match = matchVisibleBrowserLink(anchors, step.text);
+          } catch (error) {
+            throw new Error((error instanceof Error ? error.message : "Link lookup failed.") +
+              "; current page: " + page.url());
+          }
           const destination = validateBrowserTaskLink(match.href, page.url(), requestDomains);
           const target = page.locator("a").nth(match.index);
           await target.click({ timeout: 5_000 });
