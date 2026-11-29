@@ -54,7 +54,7 @@ export function createToolRegistry() {
 }
 
 function formatToolContext(context) {
-  const entries = Object.entries(context || {});
+  const entries = Object.entries(context || {}).filter(([key]) => key !== "signal");
   if (!entries.length) return "No prior task results.";
   return entries.map(([taskId, value]) => {
     if (taskId === "__zero_agent_evidence_ledger__") {
