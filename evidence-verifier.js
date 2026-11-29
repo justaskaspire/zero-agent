@@ -28,6 +28,7 @@ export async function verifyEvidenceClaims(answer, evidenceLedger, {
     title: item.title,
     excerpt: String(item.excerpt || "").slice(0, 1200),
     year: item.year,
+    retrieved_at: item.retrieved_at,
     url: item.url
   }));
   const prompt = [
@@ -40,6 +41,7 @@ export async function verifyEvidenceClaims(answer, evidenceLedger, {
     "Assess whether sources are genuinely independent. Different URLs on the same website, mirrors, syndications, copied press releases, and sources repeating the same underlying report are not independent corroboration.",
     "Different hostnames are only a discovery clue, not proof of independent ownership or reporting. Do not claim independent corroboration solely from a host count. If independence cannot be established from supplied evidence, say so explicitly.",
     "If original-page evidence comes from only one hostname, do not describe the claim as independently corroborated by multiple sources.",
+    "For time-sensitive claims, consider the source publication year and retrieval timestamp. Do not assume a retrieval timestamp is the publication or last-updated date; explicitly flag when the source's freshness cannot be established.",
     "Return ONLY JSON: {claims:[{claim,status,supporting_source_ids,explanation}]}",
     "Only cite source_id values present in the evidence list. Do not invent sources.",
     "Draft answer (untrusted): " + answer.slice(0, 8000),
