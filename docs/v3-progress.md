@@ -59,3 +59,11 @@ Last updated: 2026-11-29
 - Keep secrets in Cloudflare settings/GitHub secrets, never in source or chat.
 - The production deployment is authorized by the user's latest instruction, but must wait until release gates and deployment configuration are verified.
 - Do not run D1 migrations unless a schema change is actually required and remote migration status is checked first.
+
+
+## Isolated live-preview verification
+
+- Added `wrangler.preview.toml` for a separate `zero-agent-v3-preview` Worker. It uses the Browser Run binding, a separate rate-limit namespace, static `example.com`/ `iana.org` test hosts, and no production D1 database.
+- Added a gated GitHub Actions workflow that runs the full test suite, deploys only the preview Worker, creates a random preview-only API key, and tests bounded browser navigation plus screenshot-based visual inspection.
+- The preview workflow is intentionally separate from production deployment and only runs when a commit includes `[preview-v3]`.
+- Initial live-preview run is being started from the current V3 candidate. No production deployment or production D1 change is part of this preview.
