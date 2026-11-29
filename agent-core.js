@@ -110,9 +110,12 @@ export async function executePlan(plan, registry, {
           break;
         }
         try {
+          const controller = new AbortController();
+          const taskContext = { ...context, signal: controller.signal };
           const value = await withTimeout(
-            registry.execute(task.tool, task.input, context, { approved: approvedSet.has(task.id) }),
-            Math.min(taskTimeoutMs, remainingTime)
+            registry.execute(task.tool, task.input, taskContext, { approved: approvedSet.has(task.id) }),
+            Math.min(taskTimeoutMs, remainingTime),
+            () => controller.abort(new Error("Task execution time limit exceeded."))
           );
           return { id: task.id, ok: true, value, attempts: attempt + 1 };
         } catch (error) {
@@ -178,9 +181,10 @@ export async function executePlan(plan, registry, {
   };
 }
 
-function withTimeout(promise, timeoutMs) {
+function withTimeout(promise, timeoutMs, onTimeout = null) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
+      try { if (typeof onTimeout === "function") onTimeout(); } catch {}
       const error = new Error("Task execution time limit exceeded.");
       error.code = "TASK_TIMEOUT";
       reject(error);
