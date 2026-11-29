@@ -308,3 +308,10 @@ Last updated: 2026-11-29
 - Evidence review now receives each source's normalized retrieval timestamp alongside publication year. The reviewer is instructed not to confuse retrieval time with publication/update time and to flag freshness uncertainty for time-sensitive claims; regression tests cover the prompt and supplied timestamp.
 
 - Added a controlled contradictory-source regression fixture to ensure the verifier preserves the `contradicted` status and its excerpt-backed source IDs when two original sources disagree. This exercises model-output handling, not real-world model accuracy.
+
+### Latest candidate preview diagnosis — 2026-11-29
+
+- The current-head automated CI run `46251056784` passed all 164 tests, with browser JavaScript syntax validation and isolated-preview Wrangler configuration validation.
+- The isolated live-preview run `46251051589` deployed the preview Worker and passed readiness/Browser Run binding checks, but its no-key DuckDuckGo Lite search smoke test received a provider bot-check page. The workflow stopped before UI and browser acceptance steps; this is a provider availability failure, not a Worker startup or unit-test failure.
+- Updated the preview workflow to record search-provider availability and continue collecting UI, Browser Run and visual-inspection results before reporting the search gate as failed. This avoids losing all downstream diagnostics when the public search provider temporarily blocks the runner.
+- No-key general web-search live availability remains unverified for this candidate; no paid provider key was added.
