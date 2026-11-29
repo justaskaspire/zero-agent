@@ -6,6 +6,7 @@ import { executePlan, DEFAULT_TASK_TIMEOUT_MS, DEFAULT_PLAN_TIMEOUT_MS } from ".
 import { createWikipediaResearchTool } from "../research-tool.js";
 import { createMemoryStore } from "../memory-store.js";
 import { createScholarlyResearchTool } from "../scholarly-research-tool.js";
+import { buildEvidenceLedger } from "../evidence-ledger.js";
 import { handleTelegramWebhook } from "../telegram.js";
 
 const API_KEY = "test-secret";
@@ -1205,4 +1206,125 @@ test("approval API approves a protected note and resumes execution through the H
   }), env);
   assert.equal(repeated.status, 409);
   assert.equal(writes.length, 1);
+});
+
+
+test("end-to-end research run plans, searches multiple providers, cites evidence and evaluates completion", async () => {
+  const tasks = [
+    { id: "wiki_1", tool: "wikipedia_search", input: "autonomous AI agents", depends_on: [] },
+    { id: "scholar_1", tool: "scholarly_search", input: "autonomous AI agents", depends_on: [] },
+    { id: "final", tool: "think", input: "Synthesize the research and distinguish sourced findings from uncertainty.", depends_on: ["wiki_1", "scholar_1"] }
+  ];
+  const sampleResults = {
+    wiki_1: {
+      source: "Wikipedia",
+      query: "autonomous AI agents",
+      results: [{
+        title: "AI agent",
+        extract: "An AI agent perceives its environment and takes actions to achieve goals.",
+        url: "https://en.wikipedia.org/wiki/Intelligent_agent"
+      }]
+    },
+    scholar_1: {
+      query: "autonomous AI agents",
+      sources: [
+        { name: "Crossref", status: "ok", results: [{
+          title: "A study of autonomous agents",
+          authors: ["A. Researcher"],
+          year: 2024,
+          journal: "Journal of Agent Systems",
+          doi: "10.1000/agent-study",
+          url: "https://doi.org/10.1000/agent-study"
+        }] },
+        { name: "Europe PMC", status: "ok", results: [{
+          title: "Autonomous agent evaluation",
+          authors: "B. Scholar",
+          year: 2023,
+          journal: "AI Methods",
+          doi: "10.1000/agent-evaluation",
+          url: "https://doi.org/10.1000/agent-evaluation",
+          abstract: "The paper evaluates autonomous agent behavior."
+        }] }
+      ]
+    }
+  };
+  const sourceId = buildEvidenceLedger(tasks, sampleResults)[0].source_id;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async input => {
+    const url = String(input);
+    if (url.startsWith("https://en.wikipedia.org/")) {
+      return new Response(JSON.stringify({
+        query: { pages: [{
+          title: "AI agent",
+          extract: "An AI agent perceives its environment and takes actions to achieve goals.",
+          fullurl: "https://en.wikipedia.org/wiki/Intelligent_agent"
+        }] }
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (url.startsWith("https://api.crossref.org/")) {
+      return new Response(JSON.stringify({
+        message: { items: [{
+          DOI: "10.1000/agent-study",
+          title: ["A study of autonomous agents"],
+          author: [{ given: "A.", family: "Researcher" }],
+          published: { "date-parts": [[2024]] },
+          "container-title": ["Journal of Agent Systems"]
+        }] }
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (url.startsWith("https://www.ebi.ac.uk/europepmc/")) {
+      return new Response(JSON.stringify({
+        resultList: { result: [{
+          title: "Autonomous agent evaluation",
+          authorString: "B. Scholar",
+          firstPublicationDate: "2023-01-01",
+          journalTitle: "AI Methods",
+          doi: "10.1000/agent-evaluation",
+          abstractText: "The paper evaluates autonomous agent behavior."
+        }] }
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    throw new Error("Unexpected test fetch URL: " + url);
+  };
+
+  let plannerCalls = 0;
+  const AI = {
+    async run(_model, request) {
+      const system = request.messages?.[0]?.content || "";
+      if (system.includes("task planner")) {
+        plannerCalls += 1;
+        return { response: JSON.stringify({ tasks }) };
+      }
+      if (system.includes("Complete the assigned subtask")) {
+        return { response: "The sources describe goal-directed agents and report empirical evaluation. ["
+          + sourceId + "]" };
+      }
+      if (system.includes("cautious completion evaluator")) {
+        return { response: JSON.stringify({ complete: true, reason: "The requested research is covered.", tasks: [] }) };
+      }
+      if (system.includes("cautious evidence reviewer")) {
+        return { response: JSON.stringify({ claims: [] }) };
+      }
+      throw new Error("Unexpected Workers AI request in end-to-end test.");
+    }
+  };
+
+  try {
+    const response = await worker.fetch(makeRequest("/api/agent", {
+      method: "POST",
+      body: JSON.stringify({ message: "Research autonomous AI agents using multiple sources and synthesize the findings." }),
+      headers: { Authorization: `Bearer ${API_KEY}` }
+    }), makeEnv({ AI }));
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.equal(plannerCalls, 1);
+    assert.equal(data.action, "autonomous");
+    assert.equal(data.execution.completed, 3);
+    assert.ok(data.evidence_ledger.length >= 3);
+    assert.ok(data.citation_audit.valid_ids.includes(sourceId));
+    assert.equal(data.evidence_verification.status, "assessed");
+    assert.equal(data.autonomy.completion_status, "complete");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
