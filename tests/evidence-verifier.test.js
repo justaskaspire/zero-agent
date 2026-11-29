@@ -64,3 +64,21 @@ test("evidence verifier downgrades supported claims without excerpt-backed citat
   assert.equal(verify.claims[0].status, "unclear");
   assert.deepEqual(verify.claims[0].supporting_source_ids, []);
 });
+
+
+test("evidence verifier never treats search discovery snippets as claim support", async () => {
+  let modelCalls = 0;
+  const verify = await verifyEvidenceClaims("A factual claim from a search snippet.", [{
+    source_id: "ev_discovery",
+    provider: "DuckDuckGo Lite",
+    title: "Search result",
+    excerpt: "A search snippet that may be incomplete.",
+    url: "https://example.com/",
+    discovery_only: true
+  }], {
+    AI: { run: async () => { modelCalls += 1; return { response: "{}" }; } }
+  });
+  assert.equal(verify.status, "skipped");
+  assert.match(verify.reason, /Only search discovery snippets/);
+  assert.equal(modelCalls, 0);
+});
