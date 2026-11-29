@@ -27,3 +27,31 @@
 .job-card pre{max-height:320px;overflow:auto;margin-top:10px;padding:12px;border-radius:8px;background:#0b0e15}
 
 .job-error{color:#ff9b9b;font-size:12px;line-height:1.5;margin-top:8px}
+
+
+/* Android-first mobile workspace refinements */
+@media(max-width:760px){
+  .app-shell{min-height:100svh;min-height:100dvh}
+  .topbar{height:calc(58px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top)}
+  .sidebar{padding-top:max(18px,env(safe-area-inset-top));padding-bottom:max(14px,env(safe-area-inset-bottom))}
+  .chat-view{padding-bottom:max(13px,env(safe-area-inset-bottom))}
+  .nav-item,.new-chat,.icon-button,.mobile-menu,.subtle-button,.send-button,.primary-button,.suggestion{min-height:44px}
+  .composer textarea{font-size:16px;max-height:32dvh}
+  .approval-actions{flex-wrap:wrap}
+  .approval-actions button{min-height:44px}
+  .section-heading{align-items:flex-start}
+  .card-list{padding-bottom:24px}
+  .modal-backdrop{padding:max(12px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom))}
+  .auth-card{max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto}
+}
+@media(max-width:380px){
+  .topbar{padding-left:11px;padding-right:11px;gap:9px}
+  .secure-label{letter-spacing:.6px}
+  .chat-view{padding-left:11px;padding-right:11px}
+  .list-view{padding-left:12px;padding-right:12px}
+  .message{gap:9px}
+  .message-avatar{width:28px;height:28px;flex-basis:28px}
+  .section-heading{gap:10px}
+  .section-heading h1{font-size:26px}
+  .section-heading p:not(.eyebrow){font-size:11px;line-height:1.5}
+}
