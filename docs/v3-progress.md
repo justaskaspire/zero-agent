@@ -377,3 +377,45 @@ Last updated: 2026-11-29
 ## Fresh live-preview revalidation
 
 A fresh isolated V3 preview is being requested after the latest approval-idempotency and documentation updates. This is a preview-only validation; it does not merge the PR, migrate production D1, or deploy production.
+
+## Six-workstream execution update — 2026-11-29
+
+The six remaining workstreams are being advanced in parallel. This section records evidence and boundaries; a checked item means only the exact test described passed.
+
+### 1. Durable D1 jobs, cancellation, and retention
+
+- Durable-job lease renewal, fencing, checkpoints, and bounded retry behavior are implemented and unit-tested.
+- Running-job cancellation is still not implemented. The DELETE endpoint currently cancels only pending jobs; active tool calls have no cooperative cancellation signal.
+- No automatic retention or deletion policy is enabled. This is intentional until a safe policy is selected; silently deleting personal research/history would be unsafe. Retention must cover runs, jobs, approvals, and memories separately and preserve user-managed notes.
+- Live D1/Cron interruption-and-resume remains unverified; CI uses mocked D1.
+
+### 2. Browser security and SSRF
+
+- URL validation, task-scoped hostname allowlists, per-request hostname filtering, redirect validation, and browser session cleanup have regression tests.
+- Private/local/IP-literal names and common DNS-mapping domains are rejected.
+- DNS rebinding and public hostnames resolving to private addresses are not proven blocked by the Browser Run guardrail. Do not describe the browser as SSRF-proof. This remains a security release blocker until the provider boundary or a verified network-level control enforces destination IP policy.
+
+### 3. Android-only workspace
+
+- Mobile layout contracts, safe-area handling, touch target rules, keyboard-aware composer behavior, menu accessibility, and security headers have automated checks.
+- The latest isolated preview verified UI asset delivery and API authentication, not real Android hardware interaction.
+- Physical Android acceptance on the user's phone, including narrow portrait, landscape, soft keyboard, refresh/network interruption, and history/jobs/approvals flows, remains outstanding. Desktop/PC is out of scope.
+
+### 4. Evidence quality and cross-site research
+
+- Evidence ledger, source IDs, excerpt-backed citations, retrieval timestamps, source-diversity caveats, and model-assisted contradiction checks are implemented with unit tests.
+- Hostname diversity is only a heuristic; it does not prove ownership or independent reporting. AI claim review is not proof of entailment.
+- The latest live preview did not complete the general web-search acceptance: DuckDuckGo Lite returned a bot-check page and no results. Browser navigation and screenshot visual inspection passed in that run. General search availability is therefore currently provider-dependent and not verified as reliable in this preview.
+- A multi-site task with original-page extraction, independently corroborated claims, contradiction handling, and citation audit still needs a successful live acceptance run.
+
+### 5. Live integration and recovery
+
+- On candidate commit `7d42fe4be26d007384f0651aa3cdffc84938917f`, GitHub Actions test runs `46255961520` and `46255967709` passed.
+- Isolated preview run `46255961510`: preview deployment, readiness, Browser Run binding, UI assets, unauthenticated API rejection, bounded multi-step Browser Run task, and screenshot-based visual inspection passed. Search provider acceptance reported unavailable because DuckDuckGo Lite returned a bot-check page. Worker diagnostics still recorded a Browser Run WebSocket `ErrorEvent`; HTTP responses were successful and the underlying cause remains unknown.
+- No production D1 migration, production merge, or production deployment occurred.
+
+### 6. Release and Android acceptance
+
+- Version metadata remains `2.0.0` in Worker/package metadata and must be updated consistently only after acceptance gates pass.
+- Production deployment remains blocked by unresolved DNS-rebinding protection, unreliable no-key search acceptance, live D1/Cron verification, physical Android acceptance, and unverified Cloudflare Access enforcement/service-token setup.
+- The release workflow still requires Cloudflare Access secrets and verifies unauthenticated denial before any deployment. Do not bypass these checks.
