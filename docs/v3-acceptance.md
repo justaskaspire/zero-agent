@@ -10,10 +10,10 @@ V3.0 is not releasable until every required gate below is verified. Unit tests a
 - [ ] No infinite loop; every stop state explains what remains.
 
 ## 2. Web research
-- [x] No-key DuckDuckGo Lite fallback works in the isolated preview Worker; Tavily remains optional.
+- [ ] Reliable general-search availability is not yet proven; DuckDuckGo Lite may bot-check. A restricted English-Wikipedia fallback now runs after provider failure/empty results, but it is not general-web coverage.
 - [x] Search results are bounded, parsed, deduplicated and source-attributed; discovery snippets are not accepted as claim evidence.
 - [x] Provider bot-check/rate-limit/unavailable states are surfaced without presenting empty results as successful research.
-- [ ] Relevant sources can be opened and inspected through the guarded browser.
+- [x] Relevant sources returned by discovery can be opened and inspected through the guarded browser in the isolated preview; broad live multi-site acceptance remains outstanding.
 
 ## 3. Browser execution
 - [x] Browser Run binding is configured and tested in the isolated target-account preview Worker.
@@ -96,3 +96,11 @@ User-uploaded PDF, DOCX, XLSX, PPTX parsing and scanned-document OCR are not req
 - [x] Approval completion is fenced by both the current claim timestamp and its bounded lease window.
 - [x] GitHub Actions run [46255703046](https://github.com/justaskaspire/zero-agent/actions/runs/46255703046) passed on code commit `7b2af047f3c0dbb63c78d27ea68c296b470ead13`, including the full test suite, browser-app syntax, and preview Wrangler configuration.
 - [ ] Live D1/Cron interruption-and-resume still required. This narrow idempotency guarantee must not be generalized to future side-effect tools without their own idempotency design.
+
+
+### Search degradation update — 2026-11-29
+
+- [x] General-provider failure, bot-check, or empty-result response triggers a bounded English-Wikipedia API fallback.
+- [x] Fallback source is explicitly labelled restricted and discovery-only; it is not represented as a second general web search provider.
+- [x] Cancellation prevents starting the fallback after the task has been aborted.
+- [ ] Independent general-web provider fallback and repeated live availability tests remain outstanding. No paid provider or key has been added.
