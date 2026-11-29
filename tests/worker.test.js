@@ -67,7 +67,10 @@ test("ready succeeds when required bindings exist", async () => {
 test("ready reports optional V3 runtime capabilities without exposing secrets", async () => {
   const response = await worker.fetch(makeRequest("/ready"), makeEnv({
     BROWSER: {},
-    AGENT_DB: { prepare() {} },
+    AGENT_DB: { prepare(sql) {
+      assert.equal(sql, "SELECT 1 AS ok");
+      return { first: async () => ({ ok: 1 }) };
+    } },
     TAVILY_API_KEY: "configured-test-key"
   }));
   const data = await response.json();
@@ -75,6 +78,15 @@ test("ready reports optional V3 runtime capabilities without exposing secrets", 
   assert.equal(data.features.general_web_search, true);
   assert.equal(data.features.persistence, true);
   assert.equal(JSON.stringify(data).includes("configured-test-key"), false);
+});
+
+test("ready reports persistence unavailable when the D1 probe fails", async () => {
+  const response = await worker.fetch(makeRequest("/ready"), makeEnv({
+    AGENT_DB: { prepare() { return { first: async () => { throw new Error("D1 unavailable"); } }; } }
+  }));
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.features.persistence, false);
 });
 
 test("unknown routes return 404", async () => {
