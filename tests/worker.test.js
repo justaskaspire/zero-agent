@@ -299,6 +299,37 @@ test("autonomous planner supplies stable identifiers when model omits them", asy
   assert.equal(result.plan[0].id, "task_1");
 });
 
+test("autonomous planner serializes structured input for read-only browser tools", async () => {
+  const registry = createToolRegistry();
+  registry.register({
+    name: "browser_task",
+    description: "Validate and echo a browser task.",
+    permission: "automatic",
+    inputSchema: { validate: value => {
+      try {
+        const parsed = JSON.parse(value);
+        return typeof parsed.url === "string" && Array.isArray(parsed.steps);
+      } catch { return false; }
+    } },
+    handler: async input => JSON.parse(input)
+  });
+  const result = await executePlan({ tasks: [
+    {
+      id: "browse",
+      tool: "browser_task",
+      input: {
+        url: "https://example.com",
+        steps: [{ action: "extract" }]
+      },
+      depends_on: []
+    }
+  ] }, registry);
+  assert.equal(result.action, "autonomous");
+  assert.equal(result.result.url, "https://example.com");
+  assert.deepEqual(result.result.steps, [{ action: "extract" }]);
+});
+
+
 test("autonomous planner rejects cyclic task dependencies", async () => {
   const env = makeEnv({
     AI: { run: async () => ({ response: JSON.stringify({ tasks: [
