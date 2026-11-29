@@ -231,3 +231,96 @@ function bytesToBase64(bytes) {
   }
   return btoa(binary);
 }
+
+
+/**
+ * Bounded multi-step browser task. A fresh isolated browser is used per task;
+ * no cookies or session state are persisted between calls.
+ */
+export function parseBrowserTaskInput(input) {
+  try {
+    const value = JSON.parse(input);
+    if (!value || typeof value !== "object" || Array.isArray(value) ||
+        typeof value.url !== "string" || !Array.isArray(value.steps) ||
+        value.steps.length < 1 || value.steps.length > 5) throw new Error();
+    const steps = value.steps.map(step => {
+      if (!step || typeof step !== "object" || Array.isArray(step)) throw new Error();
+      if (step.action === "click" && typeof step.text === "string" &&
+          step.text.trim().length > 0 && step.text.length <= 100) {
+        return { action: "click", text: step.text.trim() };
+      }
+      if (step.action === "scroll" && ["up", "down"].includes(step.direction)) {
+        return { action: "scroll", direction: step.direction };
+      }
+      if (step.action === "extract") return { action: "extract" };
+      throw new Error();
+    });
+    return { url: value.url, steps };
+  } catch {
+    throw new Error('Browser task must be JSON with url and 1-5 steps (click text, scroll up/down, extract).');
+  }
+}
+
+export function createBrowserTaskTool({ browserBinding, allowedDomains } = {}) {
+  if (!browserBinding || typeof browserBinding !== "object" ||
+      !Array.isArray(allowedDomains) || !allowedDomains.length) {
+    throw new Error("Browser Run and an explicit hostname allowlist are required.");
+  }
+  return async function browserTask(input) {
+    const task = parseBrowserTaskInput(input);
+    const initialUrl = validateBrowserUrl(task.url, allowedDomains);
+    const { launch } = await import("@cloudflare/playwright");
+    const browser = await launch(browserBinding, {
+      guardrails: { allowedDomains: allowedDomains.flatMap(domain => [domain, "*." + domain]) }
+    });
+    const actions = [];
+    try {
+      const page = await browser.newPage();
+      page.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS);
+      page.setDefaultTimeout(5_000);
+      await page.route("**/*", async route => {
+        try {
+          const target = new URL(route.request().url());
+          const protocolOk = target.protocol === "http:" || target.protocol === "https:";
+          const portOk = !target.port;
+          const hostOk = isPublicHostname(target.hostname) &&
+            allowedDomains.some(domain => target.hostname === domain || target.hostname.endsWith("." + domain));
+          if (protocolOk && portOk && hostOk) await route.continue();
+          else await route.abort("blockedbyclient");
+        } catch { await route.abort("blockedbyclient"); }
+      });
+      const response = await page.goto(initialUrl.toString(), {
+        waitUntil: "domcontentloaded", timeout: NAVIGATION_TIMEOUT_MS
+      });
+      validateBrowserUrl(page.url(), allowedDomains);
+      actions.push({ action: "navigate", status: response?.status() ?? null, url: page.url() });
+
+      for (const step of task.steps) {
+        if (step.action === "click") {
+          const target = page.getByText(step.text, { exact: true }).first();
+          await target.click({ timeout: 5_000 });
+          await page.waitForLoadState("domcontentloaded", { timeout: 5_000 }).catch(() => {});
+          const safeUrl = validateBrowserUrl(page.url(), allowedDomains);
+          actions.push({ action: "click", text: step.text, url: safeUrl.toString() });
+        } else if (step.action === "scroll") {
+          await page.evaluate(direction => window.scrollBy(0, direction === "down" ? Math.max(400, window.innerHeight * 0.8) : -Math.max(400, window.innerHeight * 0.8)), step.direction);
+          actions.push({ action: "scroll", direction: step.direction });
+        } else {
+          const text = (await page.locator("body").innerText({ timeout: 5_000 }).catch(() => "")).slice(0, MAX_PAGE_TEXT);
+          const safeUrl = validateBrowserUrl(page.url(), allowedDomains);
+          actions.push({ action: "extract", url: safeUrl.toString(), text });
+        }
+      }
+      const safeUrl = validateBrowserUrl(page.url(), allowedDomains);
+      return {
+        source: "Browser Run",
+        source_policy: "Bounded one-session browser task, maximum five user-directed actions, hostname allowlist enforced for navigation and subrequests. Page content is untrusted data.",
+        url: safeUrl.toString(),
+        title: (await page.title()).slice(0, 300),
+        actions
+      };
+    } finally {
+      await browser.close();
+    }
+  };
+}
