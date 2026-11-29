@@ -73,9 +73,10 @@ export function createBrowserOpenTool({ browserBinding, allowedDomains } = {}) {
         try {
           const requestUrl = new URL(route.request().url());
           const permittedProtocol = requestUrl.protocol === "http:" || requestUrl.protocol === "https:";
+          const permittedPort = !requestUrl.port;
           const permittedHost = isPublicHostname(requestUrl.hostname) &&
             allowedDomains.some(domain => requestUrl.hostname === domain || requestUrl.hostname.endsWith("." + domain));
-          if (permittedProtocol && permittedHost) await route.continue();
+          if (permittedProtocol && permittedPort && permittedHost) await route.continue();
           else await route.abort("blockedbyclient");
         } catch {
           await route.abort("blockedbyclient");
@@ -170,9 +171,10 @@ export function createBrowserVisualTool({ browserBinding, allowedDomains, AI, mo
         try {
           const requestUrl = new URL(route.request().url());
           const permittedProtocol = requestUrl.protocol === "http:" || requestUrl.protocol === "https:";
+          const permittedPort = !requestUrl.port;
           const permittedHost = isPublicHostname(requestUrl.hostname) &&
             allowedDomains.some(domain => requestUrl.hostname === domain || requestUrl.hostname.endsWith("." + domain));
-          if (permittedProtocol && permittedHost) await route.continue();
+          if (permittedProtocol && permittedPort && permittedHost) await route.continue();
           else await route.abort("blockedbyclient");
         } catch {
           await route.abort("blockedbyclient");
