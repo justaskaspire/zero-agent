@@ -30,8 +30,8 @@ test("source attribution rejects discovery-only and excerptless citation IDs", (
       provider: "DuckDuckGo Lite",
       title: "Search snippet",
       excerpt: "A search snippet is not original page evidence.",
-      url: "https://example.org/"
-      ,discovery_only: true
+      url: "https://example.org/",
+      discovery_only: true
     },
     {
       source_id: "ev_titleonly1",
@@ -46,7 +46,7 @@ test("source attribution rejects discovery-only and excerptless citation IDs", (
   );
   assert.deepEqual(output.citation_audit.invalid_ids, ["ev_discovery1", "ev_titleonly1"]);
   assert.deepEqual(output.citation_audit.valid_ids, ["ev_abc123"]);
-  assert.doesNotMatch(output.result, /\\[ev_discovery1\\]|\\[ev_titleonly1\\]/);
+  assert.doesNotMatch(output.result, /\[ev_discovery1\]|\[ev_titleonly1\]/);
   assert.match(output.result, /discovery only — not verified/);
 });
 
