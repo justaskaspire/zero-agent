@@ -188,3 +188,16 @@ test("web search uses DuckDuckGo Lite when Tavily is not configured", async () =
   assert.equal(result.source, "DuckDuckGo Lite");
   assert.equal(result.results[0].url, "https://example.com/");
 });
+
+
+test("DuckDuckGo Lite challenge pages are reported as provider unavailable", async () => {
+  const search = createDuckDuckGoSearchTool({
+    fetchImpl: async url => ({
+      ok: true, status: 200, url,
+      headers: new Headers({ "content-type": "text/html" }),
+      body: null,
+      text: async () => '<div id="anomaly-modal">Complete the security check</div>'
+    })
+  });
+  await assert.rejects(() => search("example search"), /bot-check page/);
+});
