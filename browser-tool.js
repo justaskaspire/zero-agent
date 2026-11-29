@@ -461,8 +461,6 @@ function resolveAllowedDomains(context, configuredDomains) {
 }
 
 async function launchIsolatedBrowser(browserBinding, launchImpl, options) {
-  if (typeof launchImpl === "function") return launchImpl(browserBinding, options);
-
   if (typeof browserBinding.limits === "function") {
     try {
       const limits = await browserBinding.limits();
@@ -485,6 +483,7 @@ async function launchIsolatedBrowser(browserBinding, launchImpl, options) {
     }
   }
 
+  if (typeof launchImpl === "function") return launchImpl(browserBinding, options);
   const launch = (await import("@cloudflare/playwright")).launch;
   return launch(browserBinding, options);
 }
