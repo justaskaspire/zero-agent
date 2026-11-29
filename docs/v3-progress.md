@@ -98,3 +98,13 @@ Last updated: 2026-11-29
 - Updated the executor to serialize structured objects only for the three read-only browser tools (`browser_open`, `browser_task`, `browser_visual_inspect`). Other tools retain strict string-only inputs.
 - Added a regression test proving nested browser task objects are safely serialized and still pass the browser tool's own JSON schema validation.
 - The next live preview run will retest multi-step navigation and screenshot inspection against the isolated preview Worker.
+
+
+### Browser Run quota handling
+
+- The live preview reached the actual Browser Run launch call and Cloudflare returned HTTP 429, `Rate limit exceeded`. This is now a provider-capacity blocker; the Browser binding itself is configured and the previous planner-input failure has been fixed.
+- Added a read-only `browser_limits` tool that reports active session count, maximum concurrency, allowed acquisitions, and next-acquisition delay without exposing session IDs.
+- Browser launch now checks the binding's live limits before acquiring a session and fails clearly instead of repeatedly retrying when capacity is unavailable.
+- Planner instructions require a limits check before browser work and tell the agent to stop retrying when capacity is exhausted.
+- Failure classification now identifies browser rate limits as `quota_exceeded`.
+- The preview workflow checks capacity first and only runs browser navigation/screenshot acceptance if the account reports an available acquisition. It never upgrades or uses paid Browser Run capacity.
