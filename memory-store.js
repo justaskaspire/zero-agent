@@ -93,11 +93,14 @@ export function createMemoryStore(db) {
         };
       });
     },
-    async saveJobCheckpoint(id, claimToken, checkpoint, updatedAt = Date.now()) {
+    async saveJobCheckpoint(id, claimToken, checkpoint, updatedAt = Date.now(), leaseMs = 180_000) {
       const encoded = requiredJson(checkpoint, 50000);
+      const leaseUntil = updatedAt + Math.max(60_000, Math.min(900_000, leaseMs));
+      // A successful checkpoint is also a lease heartbeat. An expired worker
+      // cannot revive its lease, even if no replacement worker has claimed yet.
       const saved = await db.prepare(
-        "UPDATE agent_jobs SET checkpoint_json = ?, updated_at = ? WHERE id = ? AND status = 'running' AND claim_token = ?"
-      ).bind(encoded, updatedAt, id, claimToken).run();
+        "UPDATE agent_jobs SET checkpoint_json = ?, updated_at = ?, lease_until = ? WHERE id = ? AND status = 'running' AND claim_token = ? AND lease_until >= ?"
+      ).bind(encoded, updatedAt, leaseUntil, id, claimToken, updatedAt).run();
       return Number(saved.meta?.changes || 0) === 1;
     },
     async failExhaustedJobs(now = Date.now()) {
