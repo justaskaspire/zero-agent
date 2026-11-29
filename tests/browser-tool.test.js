@@ -543,7 +543,7 @@ test("browser launch uses updated binding limits when a 429 omits Retry-After", 
 test("browser task matches visible anchor text after whitespace normalization", () => {
   const match = matchVisibleBrowserLink([
     { index: 0, text: "Hidden link", href: "https://example.com/hidden", visible: false },
-    { index: 1, text: "  More\\n information...  ", href: "https://www.iana.org/domains/example", visible: true },
+    { index: 1, text: "  More\n information...  ", href: "https://www.iana.org/domains/example", visible: true },
     { index: 2, text: "More information...", href: "javascript:alert(1)", visible: true }
   ], "More information...");
   assert.equal(match.index, 1);
