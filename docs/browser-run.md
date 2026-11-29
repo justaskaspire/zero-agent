@@ -16,12 +16,12 @@ Example optional variable:
 wikipedia.org, nih.gov, example.com
 ```
 
-Each permitted hostname also permits its subdomains. Search-result hostnames are added only for the current task context; they are not saved as a global allowlist. If no static hostnames and no prior research URLs are available, browser navigation is rejected.
+Static configured hostnames permit that hostname and its subdomains. Hostnames derived from prerequisite search/evidence URLs are exact-host only (no wildcard subdomains) and are added only for the current task context; they are not saved as a global allowlist. If no static hostnames and no prior research URLs are available, browser navigation is rejected.
 
 ## Safety controls
 
 - Only absolute HTTP/HTTPS URLs are accepted; credentials, IP literals, localhost, reserved local hostnames, and non-default ports are rejected.
-- Browser Run session guardrails are configured with the exact per-run hostnames and their subdomains.
+- Browser Run session guardrails include wildcard subdomains only for explicitly configured static base hostnames; research-derived hostnames are exact-host only.
 - A Playwright request route independently rejects unsupported protocols, non-default ports, and hostnames outside that per-run set.
 - Redirect final URLs are validated after navigation; browser sessions close in `finally` on success and failure.
 - Navigation is limited to one page, 15 seconds, 12,000 characters of visible text, and 30 returned links/images.
