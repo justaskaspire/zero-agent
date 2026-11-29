@@ -193,7 +193,7 @@ test("browser task link validation allows only allowlisted HTTP(S) destinations"
 });
 
 
-function makeFakeBrowser({ finalUrl = null, clickHref = "/next" } = {}) {
+function makeFakeBrowser({ finalUrl = null, clickHref = "/next", clickText = "Next page" } = {}) {
   let routeHandler;
   let closeCount = 0;
   let currentUrl = "";
@@ -218,6 +218,22 @@ function makeFakeBrowser({ finalUrl = null, clickHref = "/next" } = {}) {
     locator(selector) {
       if (selector === 'meta[name="description"]') return { getAttribute: async () => "A test page." };
       if (selector === "body") return { innerText: async () => "Visible page text." };
+      if (selector === "a") return {
+        evaluateAll: async callback => callback([{
+          innerText: clickText,
+          textContent: clickText,
+          getAttribute: name => name === "href" ? clickHref : null,
+          offsetWidth: 10,
+          offsetHeight: 10,
+          getClientRects: () => [{}]
+        }]),
+        nth: index => ({
+          async click() {
+            if (index !== 0) throw new Error("Unexpected anchor index.");
+            currentUrl = new URL(clickHref, currentUrl).toString();
+          }
+        })
+      };
       if (selector === "a[href]" || selector === "img[src]") return { evaluateAll: async () => [] };
       throw new Error("Unexpected locator: " + selector);
     }
