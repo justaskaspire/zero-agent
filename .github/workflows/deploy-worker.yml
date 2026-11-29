@@ -53,4 +53,4 @@ jobs:
 
       - name: Verify deployed V3.0 readiness endpoint
         run: |
-          curl --fail --silent --show-error --retry 5 --retry-delay 2 https://zero-agent.justaskaspire.workers.dev/ready | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.status!=="ready"||x.version!=="3.0.0")process.exit(1);});'
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 https://zero-agent.justaskaspire.workers.dev/ready | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.status!=="ready"||x.version!=="3.0.0"||!x.features?.browser||!x.features?.persistence)process.exit(1);});'
