@@ -13,7 +13,7 @@ const evidence = [{
 test("evidence verifier normalizes claims and filters invented source IDs", async () => {
   const verify = await verifyEvidenceClaims("Twelve tests passed.", evidence, {
     AI: { run: async () => ({ response: JSON.stringify({ claims: [{
-      claim: "The system completed 12 tests successfully.",
+      claim: "The system completed 12 tests successfully.", answer_quote: "Twelve tests passed.",
       status: "supported",
       supporting_excerpts: [{ source_id: "ev_known1", excerpt: "The system completed 12 tests successfully." }],
       explanation: "The excerpt directly states the test count and outcome."
@@ -30,7 +30,7 @@ test("evidence verifier normalizes claims and filters invented source IDs", asyn
 test("evidence verifier does not upgrade unknown statuses to supported", async () => {
   const verify = await verifyEvidenceClaims("Claim.", evidence, {
     AI: { run: async () => ({ response: JSON.stringify({ claims: [{
-      claim: "Claim",
+      claim: "Claim", answer_quote: "Claim.",
       status: "certain",
       supporting_excerpts: [{ source_id: "ev_known1", excerpt: "The system completed 12 tests successfully." }]
     }] }) }) }
@@ -57,7 +57,7 @@ test("evidence verifier downgrades supported claims without excerpt-backed citat
   const titleOnly = [{ source_id: "ev_title1", provider: "Test", title: "Relevant title", excerpt: "" }];
   const verify = await verifyEvidenceClaims("Claim.", titleOnly, {
     AI: { run: async () => ({ response: JSON.stringify({ claims: [{
-      claim: "A claim based only on a title.",
+      claim: "A claim based only on a title.", answer_quote: "Claim."
       status: "supported",
       supporting_excerpts: [{ source_id: "ev_title1", excerpt: "Relevant title" }]
     }] }) }) }
@@ -81,7 +81,7 @@ test("evidence verifier cannot cite a discovery-only snippet when original evide
   ];
   const verify = await verifyEvidenceClaims("Claim.", records, {
     AI: { run: async () => ({ response: JSON.stringify({ claims: [{
-      claim: "A claim attributed only to a search snippet.",
+      claim: "A claim attributed only to a search snippet.", answer_quote: "Claim."
       status: "supported",
       supporting_excerpts: [{ source_id: "ev_discovery_only", excerpt: "A search snippet that repeats the claim." }]
     }] }) }) }
@@ -186,7 +186,7 @@ test("evidence verifier preserves explicit contradicted status and cited conflic
     { source_id: "ev_b", provider: "Official update", title: "Policy update", excerpt: "The policy started in 2025.", url: "https://updates.example/policy" }
   ], {
     AI: { run: async () => ({ response: JSON.stringify({ claims: [{
-      claim: "The policy started in 2025.",
+      claim: "The policy started in 2025.", answer_quote: "The policy started in 2025."
       status: "contradicted",
       supporting_excerpts: [
         { source_id: "ev_a", excerpt: "The policy started in 2024." },
@@ -204,7 +204,7 @@ test("evidence verifier preserves explicit contradicted status and cited conflic
 test("evidence verifier rejects fabricated or paraphrased supporting excerpts", async () => {
   const verify = await verifyEvidenceClaims("A factual claim.", evidence, {
     AI: { run: async () => ({ response: JSON.stringify({ claims: [{
-      claim: "A factual claim.", status: "supported",
+      claim: "A factual claim.", answer_quote: "A factual claim.", status: "supported",
       supporting_excerpts: [{ source_id: "ev_known1", excerpt: "The system completed twelve tests successfully." }]
     }] }) }) }
   });
@@ -222,4 +222,18 @@ test("evidence verifier accepts whitespace-normalized exact excerpt quotes", asy
   });
   assert.equal(verify.claims[0].status, "supported");
   assert.deepEqual(verify.claims[0].supporting_source_ids, ["ev_known1"]);
+});
+
+
+test("evidence verifier downgrades claims that cannot be traced to an exact draft quote", async () => {
+  const verify = await verifyEvidenceClaims("The sky is blue.", evidence, {
+    AI: { run: async () => ({ response: JSON.stringify({ claims: [{
+      claim: "A fabricated statement about the system.",
+      answer_quote: "The system has 900 users.",
+      status: "supported",
+      supporting_excerpts: [{ source_id: "ev_known1", excerpt: "The system completed 12 tests successfully." }]
+    }] }) }) }
+  });
+  assert.equal(verify.claims[0].status, "unclear");
+  assert.equal(verify.claims[0].answer_quote, "");
 });
