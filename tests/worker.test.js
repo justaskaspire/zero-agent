@@ -6,6 +6,7 @@ import { executePlan, DEFAULT_TASK_TIMEOUT_MS, DEFAULT_PLAN_TIMEOUT_MS } from ".
 import { createWikipediaResearchTool } from "../research-tool.js";
 import { createMemoryStore } from "../memory-store.js";
 import { createScholarlyResearchTool } from "../scholarly-research-tool.js";
+import { createPublicSearchFetch } from "../gateway-egress.js";
 import { buildEvidenceLedger } from "../evidence-ledger.js";
 import { handleTelegramWebhook } from "../telegram.js";
 
@@ -82,7 +83,32 @@ test("ready succeeds with built-in DuckDuckGo search when Tavily is not configur
   const data = await response.json();
   assert.equal(response.status, 200);
   assert.equal(data.features.general_web_search, true);
-  assert.equal(data.providers.web_search, "DuckDuckGo Lite via Cloudflare Gateway");
+  assert.equal(data.providers.web_search, "DuckDuckGo Lite (no API key required)");
+});
+
+test("general web search is registered without a Gateway binding", () => {
+  const registry = createDefaultToolRegistry({ env: {}, model: "test-model", calculate: value => value });
+  assert.equal(registry.has("web_search"), true);
+  assert.equal(registry.has("wikipedia_search"), false);
+  assert.equal(registry.has("scholarly_search"), false);
+});
+
+test("public search fetch only permits fixed HTTPS providers and blocks redirects", async () => {
+  let requested;
+  const fetchImpl = async (url, init) => {
+    requested = { url, init };
+    return new Response("ok", { status: 200 });
+  };
+  const searchFetch = createPublicSearchFetch(null, fetchImpl);
+  await searchFetch("https://api.tavily.com/search", { method: "POST" });
+  assert.equal(new URL(requested.url).hostname, "api.tavily.com");
+  assert.equal(requested.init.redirect, "manual");
+  await assert.rejects(() => searchFetch("https://example.com/search"), /not permitted/);
+
+  const redirectFetch = createPublicSearchFetch(null, async () =>
+    new Response(null, { status: 302, headers: { Location: "https://example.com/" } })
+  );
+  await assert.rejects(() => redirectFetch("https://lite.duckduckgo.com/lite/", { method: "POST" }), /redirect was blocked/);
 });
 
 test("ready reports optional V3 runtime capabilities without exposing secrets", async () => {
