@@ -1,0 +1,30 @@
+{
+  "id": "/",
+  "name": "ZERO AGENT",
+  "short_name": "Zero Agent",
+  "description": "Your personal AI research and execution workspace.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#080611",
+  "theme_color": "#080611",
+  "categories": [
+    "productivity",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "/icons/zero-agent.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/zero-agent-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
