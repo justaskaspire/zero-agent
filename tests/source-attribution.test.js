@@ -9,9 +9,9 @@ const ledger = [
 
 test("source attribution preserves valid IDs and appends retrieved source records", () => {
   const output = auditAndAppendSources("Plants use light [ev_abc123].", ledger);
-  assert.match(output.result, /\[ev_abc123\]/);
-  assert.match(output.result, /https:\/\/en\.wikipedia\.org/);
-  assert.match(output.result, /retrieved 2026-11-29T09:00:00\.000Z/);
+  assert.match(output.result, /\[1\]\(https:\/\/en\.wikipedia\.org\/wiki\/Photosynthesis\)/);
+  assert.match(output.result, /\*\*Sources\*\*/);
+  assert.match(output.result, /Wikipedia · 2025/);
   assert.deepEqual(output.citation_audit.valid_ids, ["ev_abc123"]);
   assert.deepEqual(output.citation_audit.invalid_ids, []);
 });
@@ -47,9 +47,9 @@ test("source attribution rejects discovery-only and excerptless citation IDs", (
   );
   assert.deepEqual(output.citation_audit.invalid_ids, ["ev_discovery1", "ev_titleonly1"]);
   assert.deepEqual(output.citation_audit.valid_ids, ["ev_abc123"]);
-  const answerText = output.result.split("Research records consulted:")[0];
+  const answerText = output.result.split("**Sources**")[0];
   assert.doesNotMatch(answerText, /\[ev_discovery1\]|\[ev_titleonly1\]/);
-  assert.match(output.result, /discovery only — not verified/);
+  assert.match(output.result, /discovery only/);
   assert.match(output.result, /metadata only — no excerpt/);
 });
 
@@ -57,7 +57,7 @@ test("source attribution reports available records when answer has no citations"
   const output = auditAndAppendSources("A short answer.", ledger);
   assert.deepEqual(output.citation_audit.cited_ids, []);
   assert.equal(output.citation_audit.sources_available, 2);
-  assert.match(output.result, /Research records consulted/);
+  assert.match(output.result, /\*\*Sources\*\*/);
 });
 
 test("source attribution leaves answers unchanged when there is no evidence", () => {
@@ -78,5 +78,5 @@ test("source appendix includes cited records even when they appear after the fir
   const output = auditAndAppendSources("Claim [ev_source11].", records);
   assert.deepEqual(output.citation_audit.valid_ids, ["ev_source11"]);
   assert.match(output.result, /Research source 11/);
-  assert.match(output.result, /https:\/\/example\.org\/source-11/);
+  assert.match(output.result, /\[1\]\(https:\/\/example\.org\/source-11\)/);
 });
