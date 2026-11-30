@@ -41,8 +41,27 @@ function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 }
 function inlineMarkdown(value) {
-  return escapeHTML(value)
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+  let html = escapeHTML(value);
+  const savedLinks = [];
+  html = html.replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, (_match, label, href) => {
+    let safeHref;
+    try { const parsed = new URL(href); if (parsed.protocol !== "https:") return label; safeHref = parsed.href; }
+    catch { return label; }
+    const token = `@@ZERO_LINK_${savedLinks.length}@@`;
+    savedLinks.push(`<a href="${escapeHTML(safeHref)}" target="_blank" rel="noopener noreferrer">${label}</a>`);
+    return token;
+  });
+  html = html.replace(/https:\/\/[^\s<>"']+/g, raw => {
+    const trimmed = raw.replace(/[.,!?;:]+$/, "");
+    const trailing = raw.slice(trimmed.length);
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== "https:") return raw;
+      return `<a href="${escapeHTML(parsed.href)}" target="_blank" rel="noopener noreferrer">${escapeHTML(trimmed)}</a>${trailing}`;
+    } catch { return raw; }
+  });
+  html = html.replace(/@@ZERO_LINK_(\d+)@@/g, (_match, index) => savedLinks[Number(index)] || "");
+  return html
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/\*([^*]+)\*/g, "<em>$1</em>");
