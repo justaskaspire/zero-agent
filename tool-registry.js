@@ -6,7 +6,7 @@
 import { createWikipediaResearchTool } from "./research-tool.js";
 import { createScholarlyResearchTool } from "./scholarly-research-tool.js";
 import { createWebSearchTool } from "./web-search.js";
-import { createGatewayFetch } from "./gateway-egress.js";
+import { createGatewayFetch, createPublicSearchFetch } from "./gateway-egress.js";
 import { createMemoryStore } from "./memory-store.js";
 
 const PERMISSIONS = new Set(["automatic", "approval_required", "blocked"]);
@@ -102,6 +102,9 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = n
   const registry = createToolRegistry();
   const secureFetch = fetchImpl || createGatewayFetch(env.EGRESS);
   const secureEgressAvailable = Boolean(env.EGRESS && typeof env.EGRESS.fetch === "function");
+  const publicSearchFetch = fetchImpl
+    ? createPublicSearchFetch(null, fetchImpl)
+    : createPublicSearchFetch(env.EGRESS);
   registry.register({
     name: "calculator",
     description: "Evaluate a basic arithmetic expression.",
@@ -119,8 +122,7 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = n
       return { iso: now.toISOString(), utc: now.toUTCString(), note: "Time is reported in UTC." };
     }
   });
-  // Public research is available only through the explicit Gateway egress binding.
-  // No global-fetch fallback is permitted in the production registry.
+  // Wikipedia and scholarly APIs remain behind the optional Gateway egress binding.
   if (secureEgressAvailable || fetchImpl) {
     registry.register({
       name: "wikipedia_search",
@@ -136,14 +138,18 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = n
       inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 160 },
       handler: createScholarlyResearchTool({ fetchImpl: secureFetch })
     });
-    registry.register({
-      name: "web_search",
-      description: "Search public web through the secured outbound Gateway route using Tavily or no-key DuckDuckGo Lite; search results are discovery hints, not verified evidence.",
-      permission: "automatic",
-      inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 200 },
-      handler: createWebSearchTool({ apiKey: env.TAVILY_API_KEY, fetchImpl: secureFetch })
-    });
   }
+
+  // General web search is always available through fixed HTTPS provider endpoints.
+  // It uses Gateway egress when configured, otherwise direct fetch is restricted
+  // to the hard-coded provider host allowlist and rejects redirects.
+  registry.register({
+    name: "web_search",
+    description: "Search the public web through fixed Tavily or no-key DuckDuckGo Lite endpoints; results are discovery hints, not verified evidence.",
+    permission: "automatic",
+    inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 200 },
+    handler: createWebSearchTool({ apiKey: env.TAVILY_API_KEY, fetchImpl: publicSearchFetch })
+  });
 
   // Browser Run cannot be forced through the Gateway egress binding. Do not
   // register browser tools until Cloudflare provides and we verify a complete
