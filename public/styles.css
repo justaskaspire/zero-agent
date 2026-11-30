@@ -65,12 +65,12 @@
 .new-chat kbd{margin-left:auto;border:1px solid #41434d;border-radius:5px;padding:2px 5px;color:#8f94a2;font:10px ui-monospace,monospace}
 .sidebar-search{height:39px;display:flex;align-items:center;gap:9px;margin:11px 0 16px;padding:0 11px;border:1px solid #30323c;border-radius:9px;background:#17181f;color:#969baa}
 .sidebar-search>span{font-size:19px}
-.sidebar-search input{min-width:0;width:100%;border:0;outline:0;background:transparent;color:var(--text);font:12px inherit}
+.sidebar-search input{min-width:0;width:100%;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:12px}
 .sidebar-search input::placeholder{color:#777d8a}
 .recent-section{min-height:0;margin-bottom:12px}
 .recent-heading,.side-label{font-size:9px;letter-spacing:1.45px;color:#858a98;font-weight:750;margin:13px 9px 8px}
 .recent-list{max-height:min(31vh,280px);overflow:auto;display:grid;gap:3px}
-.recent-task{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:#b9bdc8;font:12px inherit;cursor:pointer}
+.recent-task{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:#b9bdc8;font:inherit;font-size:12px;cursor:pointer}
 .recent-task:hover,.recent-task:focus-visible{background:#24252e;color:#fff;outline:0}
 .recent-empty{padding:8px 10px;margin:0;color:#737987;font-size:11px;line-height:1.5}
 .side-label{margin-top:14px}
