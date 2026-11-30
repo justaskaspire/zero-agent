@@ -5,6 +5,8 @@ let busy = false;
 let activePanel = "chat";
 let toastTimer;
 let jobsRefreshTimer;
+let lastPrompt = "";
+let recentRuns = [];
 
 function authHeaders(json = true) {
   return { ...(json ? { "Content-Type": "application/json" } : {}), Authorization: `Bearer ${apiKey}` };
@@ -35,10 +37,78 @@ function showAuth(message = "") {
   $("apiKeyInput").focus();
 }
 function hideAuth() { $("authModal").classList.add("hidden"); }
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+}
+function inlineMarkdown(value) {
+  return escapeHTML(value)
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*([^*]+)\*/g, "<em>$1</em>");
+}
+function renderMarkdownText(value) {
+  const lines = String(value).split("\n");
+  const output = [];
+  let paragraph = [], list = null;
+  const flushParagraph = () => { if (paragraph.length) { output.push("<p>" + paragraph.map(inlineMarkdown).join("<br>") + "</p>"); paragraph = []; } };
+  const flushList = () => { if (list) { output.push("</" + list + ">"); list = null; } };
+  const cells = line => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(cell => cell.trim());
+  const isDivider = line => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i], trimmed = line.trim();
+    if (!trimmed) { flushParagraph(); flushList(); continue; }
+    if (trimmed.startsWith("|") && i + 1 < lines.length && isDivider(lines[i + 1])) {
+      flushParagraph(); flushList();
+      const headers = cells(line), rows = [];
+      i += 2;
+      while (i < lines.length && lines[i].trim().startsWith("|")) { rows.push(cells(lines[i])); i++; }
+      i--;
+      output.push("<div class=\"markdown-table-wrap\"><table><thead><tr>" + headers.map(cell => "<th>" + inlineMarkdown(cell) + "</th>").join("") + "</tr></thead><tbody>" + rows.map(row => "<tr>" + headers.map((_, index) => "<td>" + inlineMarkdown(row[index] || "") + "</td>").join("") + "</tr>").join("") + "</tbody></table></div>");
+      continue;
+    }
+    const heading = trimmed.match(/^(#{1,3})\s+(.+)$/);
+    if (heading) { flushParagraph(); flushList(); const level = heading[1].length; output.push("<h" + level + ">" + inlineMarkdown(heading[2]) + "</h" + level + ">"); continue; }
+    if (/^(---+|___+|\*\*\*+)$/.test(trimmed)) { flushParagraph(); flushList(); output.push("<hr>"); continue; }
+    const bullet = trimmed.match(/^[-*+]\s+(.+)$/);
+    const numbered = trimmed.match(/^\d+[.)]\s+(.+)$/);
+    if (bullet || numbered) {
+      flushParagraph(); const nextList = bullet ? "ul" : "ol";
+      if (list !== nextList) { flushList(); list = nextList; output.push("<" + list + ">"); }
+      output.push("<li>" + inlineMarkdown((bullet || numbered)[1]) + "</li>"); continue;
+    }
+    if (trimmed.startsWith("> ")) { flushParagraph(); flushList(); output.push("<blockquote>" + inlineMarkdown(trimmed.slice(2)) + "</blockquote>"); continue; }
+    flushList(); paragraph.push(trimmed);
+  }
+  flushParagraph(); flushList();
+  return output.join("");
+}
+function renderMarkdown(value) {
+  const source = String(value ?? "");
+  const parts = source.split(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g);
+  let html = "";
+  for (let i = 0; i < parts.length; i += 3) {
+    html += renderMarkdownText(parts[i] || "");
+    if (parts[i + 1] !== undefined) html += "<pre><code" + (parts[i + 1] ? " class=\"language-" + escapeHTML(parts[i + 1]) + "\"" : "") + ">" + escapeHTML(parts[i + 2] || "") + "</code></pre>";
+  }
+  return html;
+}
+function setMessageText(article, value) {
+  const body = article.querySelector(".message-body");
+  body.dataset.raw = String(value ?? "");
+  body.innerHTML = renderMarkdown(value);
+}
+function makeMessageAction(label, title, handler) {
+  const button = document.createElement("button");
+  button.type = "button"; button.className = "message-action"; button.textContent = label; button.title = title; button.setAttribute("aria-label", title);
+  button.addEventListener("click", handler);
+  return button;
+}
 function addMessage(role, text, meta = "") {
   $("welcome").classList.add("hidden");
   const article = document.createElement("article");
   article.className = `message ${role}`;
+  article.dataset.messageRole = role;
   const avatar = document.createElement("div");
   avatar.className = "message-avatar";
   avatar.textContent = role === "user" ? "Y" : "Z";
@@ -49,13 +119,38 @@ function addMessage(role, text, meta = "") {
   label.textContent = role === "user" ? "YOU" : "ZERO AGENT";
   const body = document.createElement("div");
   body.className = "message-body";
-  body.textContent = text;
   content.append(label, body);
+  setMessageText(article, text);
   if (meta) {
     const detail = document.createElement("div");
     detail.className = "message-meta";
     detail.textContent = meta;
     content.append(detail);
+  }
+  if (role === "user" || (role === "assistant" && meta !== "AGENT WORKING")) {
+    const actions = document.createElement("div");
+    actions.className = "message-actions";
+    actions.append(makeMessageAction("⧉ Copy", "Copy message", async () => {
+      try { await navigator.clipboard.writeText(body.dataset.raw || body.textContent); showToast("Copied to clipboard."); }
+      catch { showToast("Clipboard access is unavailable in this browser."); }
+    }));
+    if (role === "user") {
+      actions.append(makeMessageAction("✎ Edit", "Edit this prompt", () => {
+        const prompt = body.dataset.raw || body.textContent;
+        let next = article.nextElementSibling;
+        while (next) { const remove = next; next = next.nextElementSibling; remove.remove(); }
+        article.remove(); lastPrompt = "";
+        switchPanel("chat"); $("messageInput").value = prompt; $("messageInput").focus();
+        $("messageInput").dispatchEvent(new Event("input", { bubbles: true }));
+      }));
+    } else {
+      actions.append(makeMessageAction("↻ Regenerate", "Regenerate response", () => {
+        if (!lastPrompt || busy) return;
+        article.remove();
+        sendMessage(lastPrompt, { appendUser: false, clearInput: false });
+      }));
+    }
+    content.append(actions);
   }
   article.append(avatar, content);
   $("messages").append(article);
@@ -125,24 +220,67 @@ function renderEvidence(article, records) {
   container.append(panel);
 }
 
-async function sendMessage(text) {
+async function sendMessage(text, options = {}) {
   if (!text.trim() || busy) return;
   if (!apiKey) return showAuth();
-  addMessage("user", text.trim());
-  $("messageInput").value = "";
+  const cleanText = text.trim();
+  if (options.appendUser !== false) addMessage("user", cleanText);
+  if (options.clearInput !== false) $("messageInput").value = "";
+  lastPrompt = cleanText;
   const pending = addMessage("assistant", "Thinking through your request…", "AGENT WORKING");
   busy = true; $("sendButton").disabled = true;
   try {
     const data = await api("/api/agent", { method: "POST", body: JSON.stringify({ message: text.trim() }) });
-    pending.querySelector(".message-body").textContent = resultText(data);
+    setMessageText(pending, resultText(data));
     renderEvidence(pending, data.evidence_ledger);
+    loadRecentTasks();
     pending.querySelector(".message-meta").textContent = data.approval_id ? `Approval ID: ${data.approval_id}` : data.execution ? `Completed ${data.execution.completed} of ${data.execution.total} tasks` : "Task finished";
     if (data.action === "approval_required") showToast("This task is waiting for your approval.");
   } catch (error) {
-    pending.querySelector(".message-body").textContent = error.message;
+    setMessageText(pending, error.message);
     pending.querySelector(".message-meta").textContent = error.message === "Unauthorized" ? "Authentication failed — reconnect with the current API key." : "Request failed";
     if (error.message === "Unauthorized") { sessionStorage.removeItem(API_KEY_SLOT); apiKey = ""; setConnected(false); }
   } finally { busy = false; $("sendButton").disabled = false; $("messageInput").focus(); }
+}
+
+async function loadRecentTasks() {
+  const list = $("recentChats");
+  if (!list || !apiKey) return;
+  try {
+    const data = await api("/api/history");
+    recentRuns = Array.isArray(data.runs) ? data.runs.slice(0, 30) : [];
+    renderRecentTasks($("historySearch")?.value || "");
+  } catch {
+    list.replaceChildren();
+    const empty = document.createElement("p"); empty.className = "recent-empty"; empty.textContent = "History is temporarily unavailable."; list.append(empty);
+  }
+}
+function renderRecentTasks(query = "") {
+  const list = $("recentChats");
+  if (!list) return;
+  list.replaceChildren();
+  const normalized = query.trim().toLowerCase();
+  const matches = recentRuns.filter(run => String(run.goal || "").toLowerCase().includes(normalized));
+  if (!matches.length) {
+    const empty = document.createElement("p"); empty.className = "recent-empty"; empty.textContent = normalized ? "No matching saved tasks." : "Your saved tasks will appear here."; list.append(empty); return;
+  }
+  for (const run of matches.slice(0, 15)) {
+    const button = document.createElement("button");
+    button.type = "button"; button.className = "recent-task"; button.textContent = run.goal || "Untitled task"; button.title = run.goal || "";
+    button.addEventListener("click", () => restoreSavedRun(run));
+    list.append(button);
+  }
+}
+function restoreSavedRun(run) {
+  $("messages").replaceChildren();
+  lastPrompt = String(run.goal || "");
+  switchPanel("chat");
+  addMessage("user", lastPrompt);
+  const saved = run.result && typeof run.result === "object" ? run.result : null;
+  let answer = saved ? (saved.answer || saved.result || saved.error || "Run details were saved, but no response text is available.") : (typeof run.result === "string" ? run.result : JSON.stringify(run.result, null, 2));
+  if (typeof answer !== "string") answer = JSON.stringify(answer, null, 2);
+  const reply = addMessage("assistant", answer, `${run.status || "saved"} · ${run.created_at ? new Date(run.created_at).toLocaleString() : "Saved task"}`);
+  if (saved?.evidence_ledger) renderEvidence(reply, saved.evidence_ledger);
 }
 function switchPanel(panel) {
   activePanel = panel;
@@ -382,7 +520,7 @@ async function connect(key) {
     if (response.status === 401) throw new Error("That API key was not accepted. Check the Cloudflare AGENT_API_KEY secret.");
     if (!response.ok && response.status !== 503) throw new Error(data.error || "Could not connect.");
     sessionStorage.setItem(API_KEY_SLOT, apiKey);
-    hideAuth(); setConnected(true); showToast("Connected to ZERO AGENT.");
+    hideAuth(); setConnected(true); showToast("Connected to ZERO AGENT."); loadRecentTasks();
     if (activePanel === "history") loadHistory();
     if (activePanel === "approvals") loadApprovals();
     if (activePanel === "goals") loadGoals();
@@ -392,7 +530,13 @@ async function connect(key) {
 $("authForm").addEventListener("submit", event => { event.preventDefault(); connect($("apiKeyInput").value); });
 $("composer").addEventListener("submit", event => { event.preventDefault(); sendMessage($("messageInput").value); });
 $("messageInput").addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("composer").requestSubmit(); } });
-$("newChat").addEventListener("click", () => { $("messages").replaceChildren(); $("welcome").classList.remove("hidden"); switchPanel("chat"); $("messageInput").focus(); });
+$("newChat").addEventListener("click", () => { $("messages").replaceChildren(); $("welcome").classList.remove("hidden"); lastPrompt = ""; $("messageInput").value = ""; switchPanel("chat"); $("messageInput").focus(); });
+$("historySearch").addEventListener("input", event => renderRecentTasks(event.target.value));
+$("themeToggle").addEventListener("click", () => {
+  const light = document.documentElement.dataset.theme !== "light";
+  if (light) { document.documentElement.dataset.theme = "light"; localStorage.setItem("zero_agent_theme", "light"); $("themeToggle").setAttribute("aria-label", "Switch to dark theme"); }
+  else { delete document.documentElement.dataset.theme; localStorage.setItem("zero_agent_theme", "dark"); $("themeToggle").setAttribute("aria-label", "Switch to light theme"); }
+});
 document.querySelectorAll("[data-panel]").forEach(button => button.addEventListener("click", () => switchPanel(button.dataset.panel)));
 document.querySelectorAll("[data-prompt]").forEach(button => button.addEventListener("click", () => sendMessage(button.dataset.prompt)));
 $("refreshHistory").addEventListener("click", loadHistory);
@@ -437,9 +581,11 @@ document.addEventListener("keydown", event => {
   }
 });
 
+const savedTheme = localStorage.getItem("zero_agent_theme");
+if (savedTheme === "light") { document.documentElement.dataset.theme = "light"; $("themeToggle").setAttribute("aria-label", "Switch to dark theme"); }
 setConnected(Boolean(apiKey));
 if (apiKey) {
   fetch("/api/history", { headers: { Authorization: `Bearer ${apiKey}` } })
-    .then(r => { if (r.status === 401) throw new Error("Unauthorized"); setConnected(true); })
+    .then(r => { if (r.status === 401) throw new Error("Unauthorized"); setConnected(true); loadRecentTasks(); })
     .catch(() => { sessionStorage.removeItem(API_KEY_SLOT); apiKey = ""; setConnected(false); showAuth("Please reconnect with your current API key."); });
 } else showAuth();
