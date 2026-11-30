@@ -85,6 +85,16 @@ $("toggleKey").addEventListener("click", () => {
   $("toggleKey").textContent = showing ? "SHOW" : "HIDE";
   $("toggleKey").setAttribute("aria-label", showing ? "Show API key" : "Hide API key");
 });
+taskInput.addEventListener("input", () => {
+  taskInput.style.height = "auto";
+  taskInput.style.height = Math.min(taskInput.scrollHeight, 160) + "px";
+});
+taskInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    if (!runButton.disabled && taskInput.value.trim()) taskForm.requestSubmit();
+  }
+});
 taskForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const message = taskInput.value.trim();
@@ -94,7 +104,8 @@ taskForm.addEventListener("submit", async (event) => {
   taskInput.value = "";
   taskInput.focus();
   runButton.disabled = true;
-  runButton.querySelector("span").textContent = "Working…";
+  runButton.querySelector("span").textContent = "…";
+  runButton.setAttribute("aria-label", "Working");
   resultPanel.hidden = false;
   resultText.textContent = "Sending your objective to Zero Agent…";
   try {
@@ -132,7 +143,8 @@ taskForm.addEventListener("submit", async (event) => {
     }
   } finally {
     runButton.disabled = !connected;
-    runButton.querySelector("span").textContent = "Run objective";
+    runButton.querySelector("span").textContent = "↑";
+    runButton.setAttribute("aria-label", "Send message");
   }
 });
 
