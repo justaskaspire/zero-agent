@@ -1,5 +1,5 @@
 // Network-first app code prevents installed PWAs from holding stale JavaScript.
-const CACHE_NAME = "zero-agent-shell-v3";
+const CACHE_NAME = "zero-agent-shell-v4";
 const APP_SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/manifest.webmanifest", "/icons/zero-agent.svg", "/icons/zero-agent-maskable.svg"];
 
 self.addEventListener("install", (event) => {
