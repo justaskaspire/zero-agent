@@ -35,7 +35,7 @@ jobs:
         run: |
           node --check public/app.js
           node --check public/sw.js
-          node -e "const m=require('./public/manifest.webmanifest'); if(m.display!=='standalone') process.exit(1)"
+          node -e "const fs=require('node:fs'); const m=JSON.parse(fs.readFileSync('public/manifest.webmanifest','utf8')); if(m.display!=='standalone') process.exit(1)"
 
       - name: Run complete test suite before deployment
         run: npm test
