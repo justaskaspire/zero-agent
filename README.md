@@ -75,3 +75,7 @@ The Worker is not considered live until these checks pass.
 ## Fast response behavior
 
 Common greetings and thanks are answered locally by the Worker without invoking Workers AI. Other requests continue through the existing model-based agent path. The main-branch CI workflow runs the full test suite; production deployment is guarded by the `[deploy-fast-reply]` commit-message marker and verifies readiness and authentication before and after deployment.
+
+## Conversational follow-ups
+
+The web app clears the composer after submission and displays successful user/agent exchanges in the current page session. It sends up to the latest 10 messages with each follow-up so the model can understand references to earlier answers. This in-memory conversation is not persisted across page reloads. Failed submissions restore the submitted text when the composer is still empty.
