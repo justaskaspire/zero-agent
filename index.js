@@ -39,6 +39,10 @@ export default {
       return json({ ok: true, authenticated: true, agent: "ZERO AGENT" });
     }
 
+    if (url.pathname === "/" && (!env.ASSETS || typeof env.ASSETS.fetch !== "function")) {
+      return json({ ok: true, agent: "ZERO AGENT", version: "0.2.0" });
+    }
+
     if (url.pathname !== "/api/agent") {
       // Serve the mobile PWA shell and static files through Workers Static Assets.
       if (env.ASSETS && typeof env.ASSETS.fetch === "function") {
