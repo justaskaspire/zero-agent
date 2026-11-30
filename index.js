@@ -8,6 +8,8 @@
 const DEFAULT_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const MAX_MESSAGE_LENGTH = 4000;
 const MAX_BODY_BYTES = 64 * 1024;
+const MAX_HISTORY_MESSAGES = 10;
+const MAX_HISTORY_CHARS = 12000;
 
 export default {
   async fetch(request, env) {
@@ -107,6 +109,9 @@ export default {
       return json({ ok: false, error: `Message is too long (maximum ${MAX_MESSAGE_LENGTH} characters).` }, 413);
     }
 
+    const history = validateHistory(body.history);
+    if (!history.ok) return json({ ok: false, error: history.error }, 400);
+
     // Handle common conversational openers without paying the latency of an AI inference.
     const quickReply = getQuickReply(message);
     if (quickReply !== null) {
@@ -118,7 +123,7 @@ export default {
     }
 
     try {
-      const result = await runAgent(message, env);
+      const result = await runAgent(message, env, history.messages);
       return json({ ok: true, agent: "ZERO AGENT", version: "0.2.0", ...result });
     } catch (error) {
       const errorName = error && typeof error.name === "string" ? error.name : "Error";
@@ -200,7 +205,27 @@ function getQuickReply(message) {
   return replies.get(normalized) ?? null;
 }
 
-async function runAgent(message, env) {
+function validateHistory(value) {
+  if (value === undefined) return { ok: true, messages: [] };
+  if (!Array.isArray(value) || value.length > MAX_HISTORY_MESSAGES) {
+    return { ok: false, error: `History must contain no more than ${MAX_HISTORY_MESSAGES} messages.` };
+  }
+  let totalChars = 0;
+  const messages = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object" || !["user", "assistant"].includes(item.role) || typeof item.content !== "string" || !item.content.trim()) {
+      return { ok: false, error: "History contains an invalid message." };
+    }
+    totalChars += item.content.length;
+    if (item.content.length > MAX_MESSAGE_LENGTH || totalChars > MAX_HISTORY_CHARS) {
+      return { ok: false, error: "Conversation history is too long." };
+    }
+    messages.push({ role: item.role, content: item.content });
+  }
+  return { ok: true, messages };
+}
+
+async function runAgent(message, env, history = []) {
   const model = env.AI_MODEL || DEFAULT_MODEL;
   const systemPrompt = [
     "You are ZERO AGENT, a small hybrid AI agent.",
@@ -217,6 +242,7 @@ async function runAgent(message, env) {
   const aiResult = await env.AI.run(model, {
     messages: [
       { role: "system", content: systemPrompt },
+      ...history,
       { role: "user", content: message }
     ],
     temperature: 0.1,
