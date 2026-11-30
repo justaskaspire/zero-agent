@@ -307,7 +307,8 @@ document.addEventListener("keydown", (event) => {
 });
 
 function updateAppHeight() {
-  const height = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  const viewportHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  const height = Math.min(window.innerHeight || viewportHeight, viewportHeight);
   document.documentElement.style.setProperty("--app-height", Math.round(height) + "px");
 }
 updateAppHeight();
