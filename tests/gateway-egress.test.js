@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGatewayFetch } from "../gateway-egress.js";
+import { createDefaultToolRegistry } from "../tool-registry.js";
 
 test("Gateway egress fails closed when the binding is absent", async () => {
   const request = createGatewayFetch(null);
@@ -48,4 +49,18 @@ test("Gateway egress blocks redirects instead of following them", async () => {
   });
   await assert.rejects(() => request("https://en.wikipedia.org/w/api.php"), /redirect was blocked/);
   assert.equal(called, 1);
+});
+
+test("runtime registry fails closed without Gateway and never exposes Browser Run", () => {
+  const registry = createDefaultToolRegistry({
+    env: { AI: { run: async () => ({ response: "ok" }) }, BROWSER: {} },
+    model: "test",
+    calculate: value => value
+  });
+  assert.equal(registry.has("web_search"), false);
+  assert.equal(registry.has("wikipedia_search"), false);
+  assert.equal(registry.has("scholarly_search"), false);
+  assert.equal(registry.has("browser_open"), false);
+  assert.equal(registry.has("browser_task"), false);
+  assert.equal(registry.has("browser_visual_inspect"), false);
 });
