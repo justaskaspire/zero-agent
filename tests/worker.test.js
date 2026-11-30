@@ -151,6 +151,19 @@ test("non-greeting messages still use the AI model", async () => {
   assert.equal(calls, 1);
 });
 
+test("AI answer generation allows up to 2000 output tokens and preserves long answers", async () => {
+  let modelOptions;
+  const longAnswer = "Detailed answer. ".repeat(250);
+  const env = makeEnv({ AI: { run: async (_model, options) => {
+    modelOptions = options;
+    return { response: JSON.stringify({ action: "answer", message: longAnswer }) };
+  } } });
+  const response = await post("Give me a detailed explanation", env);
+  assert.equal(response.status, 200);
+  assert.equal(modelOptions.max_tokens, 2000);
+  assert.equal((await response.json()).result, longAnswer);
+});
+
 test("agent route returns a model answer", async () => {
   const response = await post("Explain something");
   assert.equal(response.status, 200);
