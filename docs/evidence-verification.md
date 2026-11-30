@@ -19,3 +19,8 @@ ZERO AGENT now runs a separate model-assisted assessment after a research answer
 - No evidence records means the assessment is skipped, not passed.
 
 The UI explicitly labels this as AI-assisted and not proof. Human review remains important for high-impact decisions.
+
+
+## Draft-claim provenance guard
+
+The reviewer must now return an exact `answer_quote` copied from the draft for every assessed claim. The runtime checks that this quote occurs in the actual draft (after conservative Unicode/whitespace normalization). Claims without a verifiable draft quote are retained only as `unclear`; they cannot be reported as supported, partially supported, or contradicted. This proves the assessed wording is anchored to the draft, not that the source entails the claim. Supporting source excerpts are still separately checked against original-page evidence.
