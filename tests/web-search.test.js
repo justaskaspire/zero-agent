@@ -65,9 +65,9 @@ test("Tavily adapter requires a configured secret", () => {
 
 test("web_search is registered with DuckDuckGo fallback and Tavily override", () => {
   const base = { AI: { run: async () => ({ response: "ok" }) } };
-  const withoutKey = createDefaultToolRegistry({ env: base, model: "test", calculate: value => value });
+  const withoutKey = createDefaultToolRegistry({ env: { ...base, EGRESS: { fetch: async () => new Response("{}") } }, model: "test", calculate: value => value });
   const withKey = createDefaultToolRegistry({
-    env: { ...base, TAVILY_API_KEY: "configured-secret" },
+    env: { ...base, EGRESS: { fetch: async () => new Response("{}") }, TAVILY_API_KEY: "configured-secret" },
     model: "test",
     calculate: value => value
   });
