@@ -216,7 +216,7 @@ test("evidence verifier rejects fabricated or paraphrased supporting excerpts", 
 test("evidence verifier accepts whitespace-normalized exact excerpt quotes", async () => {
   const verify = await verifyEvidenceClaims("Twelve tests passed.", evidence, {
     AI: { run: async () => ({ response: JSON.stringify({ claims: [{
-      claim: "The system completed 12 tests successfully.", status: "supported",
+      claim: "The system completed 12 tests successfully.", answer_quote: "Twelve tests passed.", status: "supported",
       supporting_excerpts: [{ source_id: "ev_known1", excerpt: "The system completed 12 tests\n successfully." }]
     }] }) }) }
   });
