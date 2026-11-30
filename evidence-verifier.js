@@ -42,7 +42,8 @@ export async function verifyEvidenceClaims(answer, evidenceLedger, {
     "Different hostnames are only a discovery clue, not proof of independent ownership or reporting. Do not claim independent corroboration solely from a host count. If independence cannot be established from supplied evidence, say so explicitly.",
     "If original-page evidence comes from only one hostname, do not describe the claim as independently corroborated by multiple sources.",
     "For time-sensitive claims, consider the source publication year and retrieval timestamp. Do not assume a retrieval timestamp is the publication or last-updated date; explicitly flag when the source's freshness cannot be established.",
-    "Return ONLY JSON: {claims:[{claim,status,supporting_excerpts:[{source_id,excerpt}],explanation}]}",
+    "Return ONLY JSON: {claims:[{claim,answer_quote,status,supporting_excerpts:[{source_id,excerpt}],explanation}]}",
+    "For each extracted claim, include answer_quote: a short exact contiguous quote copied from the draft answer that expresses that claim. Do not invent or paraphrase this quote. If no exact quote can be selected, omit the claim.",
     "For every cited source, provide a short verbatim supporting_excerpts quote copied exactly from that source excerpt. Do not paraphrase the quote. If no exact excerpt supports the claim, return an empty supporting_excerpts array and use unsupported or unclear.",
     "Only cite source_id values present in the evidence list. Do not invent sources or quotes.",
     "Draft answer (untrusted): " + answer.slice(0, 8000),
@@ -85,10 +86,11 @@ export async function verifyEvidenceClaims(answer, evidenceLedger, {
       }
       let status = ALLOWED_STATUSES.has(item.status) ? item.status : "unclear";
       // Model-provided citations are not accepted unless their verbatim quote exists in the original-page excerpt.
-      if ((status === "supported" || status === "partially_supported" || status === "contradicted") &&
-          verifiedQuotes.length === 0) status = "unclear";
+      if (!answerQuoteIsVerifiable || ((status === "supported" || status === "partially_supported" || status === "contradicted") &&
+          verifiedQuotes.length === 0)) status = "unclear";
       return {
         claim: item.claim.trim().slice(0, 500),
+        answer_quote: answerQuoteIsVerifiable ? item.answer_quote.trim().slice(0, 300) : "",
         status,
         supporting_source_ids: [...new Set(verifiedQuotes.map(entry => entry.source_id))].slice(0, 10),
         supporting_excerpts: verifiedQuotes.slice(0, 10),
