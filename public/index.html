@@ -4,6 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b0d12">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/zero-agent.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/zero-agent.svg">
   <meta name="description" content="ZERO AGENT — your personal AI task agent.">
   <title>ZERO AGENT</title>
   <link rel="stylesheet" href="/styles.css">
@@ -34,7 +40,7 @@
       <header class="topbar">
         <button class="mobile-menu" id="mobileMenu" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">☰</button>
         <div class="top-title" id="topTitle">Chat <span class="version">v3.0.0</span></div>
-        <div class="top-actions"><span class="secure-label">● PRIVATE SESSION</span><button class="icon-button theme-toggle" id="themeToggle" title="Toggle appearance" aria-label="Switch to light theme">◐</button><button class="icon-button" id="logoutButton" title="Disconnect" aria-label="Disconnect">↪</button></div>
+        <div class="top-actions"><span class="secure-label">● PRIVATE SESSION</span><button class="subtle-button install-button" id="installButton" type="button" hidden>Install app</button><button class="icon-button theme-toggle" id="themeToggle" title="Toggle appearance" aria-label="Switch to light theme">◐</button><button class="icon-button" id="logoutButton" title="Disconnect" aria-label="Disconnect">↪</button></div>
       </header>
 
       <section class="view chat-view" id="chatView">
