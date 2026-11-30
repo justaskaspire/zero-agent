@@ -186,7 +186,7 @@ test("evidence verifier preserves explicit contradicted status and cited conflic
     { source_id: "ev_b", provider: "Official update", title: "Policy update", excerpt: "The policy started in 2025.", url: "https://updates.example/policy" }
   ], {
     AI: { run: async () => ({ response: JSON.stringify({ claims: [{
-      claim: "The policy started in 2025.", answer_quote: "The policy started in 2025."
+      claim: "The policy started in 2025.", answer_quote: "The policy started in 2025.",
       status: "contradicted",
       supporting_excerpts: [
         { source_id: "ev_a", excerpt: "The policy started in 2024." },
