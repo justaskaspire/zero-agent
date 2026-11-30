@@ -20,22 +20,14 @@
         <span>ZERO <b>AGENT</b></span>
       </a>
       <div class="top-actions">
-        <span class="status"><i></i> PERSONAL WORKSPACE</span>
-        <button id="installButton" class="install-button" hidden>Install app</button>
+        <button id="installButton" class="install-button" hidden>Install</button>
       </div>
     </header>
 
     <main>
-      <section class="hero">
-        <div class="eyebrow">YOUR AUTONOMOUS AI WORKSPACE</div>
-        <h1>Think bigger.<br><span>Get things done.</span></h1>
-        <p>One objective. A clear plan. Useful results.</p>
-      </section>
-
       <section id="connectCard" class="connect-card" aria-labelledby="connectTitle">
         <div class="card-heading">
-          <div><div class="eyebrow">SECURE CONNECTION</div><h2 id="connectTitle">Connect your agent</h2></div>
-          <span class="lock-mark">⌑</span>
+          <h2 id="connectTitle">Connect your agent</h2>
         </div>
         <label for="apiKey">Agent API key</label>
         <div class="key-row">
@@ -43,7 +35,7 @@
           <button id="toggleKey" class="icon-button" type="button" aria-label="Show API key">SHOW</button>
         </div>
         <div class="connect-footer">
-          <p>Your key stays in this browser session and is sent only to this Zero Agent origin. Avoid shared devices.</p>
+          <p>Key is stored for this browser session only.</p>
           <button id="connectButton" class="secondary-button" type="button">Connect</button>
         </div>
         <div id="connectionState" class="connection-state" role="status">Not connected</div>
@@ -51,34 +43,23 @@
 
       <section id="workspace" class="workspace" aria-labelledby="workspaceTitle" hidden>
         <div class="workspace-head">
-          <div><div class="eyebrow">MISSION CONTROL</div><h2 id="workspaceTitle">What should I work on?</h2></div>
-          <div class="workspace-actions"><button id="disconnectButton" class="icon-button" type="button">DISCONNECT</button><span class="version-pill">ANDROID PWA</span></div>
+          <h2 id="workspaceTitle">What should I work on?</h2>
+          <div class="workspace-actions"><button id="disconnectButton" class="icon-button" type="button">Disconnect</button></div>
         </div>
         <form id="taskForm">
           <label class="sr-only" for="taskInput">Describe your task</label>
           <textarea id="taskInput" rows="4" maxlength="4000" placeholder="Describe your objective…&#10;&#10;Example: Explain how satellite internet works and give me a beginner-friendly learning plan." required></textarea>
           <div class="composer-footer">
-            <span>Up to 4,000 characters</span>
-            <button id="runButton" class="primary-button" type="submit" disabled><span>Run objective</span><b>↗</b></button>
+            <button id="runButton" class="primary-button" type="submit" disabled><span>Run</span><b>↗</b></button>
           </div>
         </form>
         <div id="resultPanel" class="result-panel" hidden aria-live="polite">
-          <div class="result-label"><span class="result-dot"></span> AGENT RESPONSE</div>
           <div id="conversationLog" class="conversation-log" aria-live="polite"></div>
           <div id="resultText" class="result-text" role="status"></div>
         </div>
       </section>
 
-      <section class="capabilities">
-        <div class="eyebrow">BUILT FOR THE WORK AHEAD</div>
-        <div class="capability-grid">
-          <article><span>01</span><h3>Reason</h3><p>Understand the objective and choose a useful approach.</p></article>
-          <article><span>02</span><h3>Plan</h3><p>Break complex work into clear, manageable steps.</p></article>
-          <article><span>03</span><h3>Execute</h3><p>Use connected capabilities and report what actually worked.</p></article>
-        </div>
-      </section>
     </main>
-    <footer><span>ZERO AGENT</span><span>RESEARCH · AUTOMATE · ACHIEVE</span></footer>
   </div>
   <script src="/app.js" defer></script>
 </body>
