@@ -60,14 +60,18 @@ export default {
         } catch {}
       }
       const features = {
-        browser: Boolean(env.BROWSER),
-        general_web_search: true,
+        // Browser Run is intentionally disabled until its entire network path
+        // can be proven to use an IP-enforcing egress boundary.
+        browser: false,
+        research_egress: Boolean(env.EGRESS && typeof env.EGRESS.fetch === "function"),
+        general_web_search: Boolean(env.EGRESS && typeof env.EGRESS.fetch === "function"),
         persistence
       };
       const providers = {
-        web_search: typeof env.TAVILY_API_KEY === "string" && env.TAVILY_API_KEY.trim()
-          ? "Tavily"
-          : "DuckDuckGo Lite"
+        web_search: !features.research_egress ? "Disabled: secure Gateway egress is not configured"
+          : typeof env.TAVILY_API_KEY === "string" && env.TAVILY_API_KEY.trim()
+            ? "Tavily via Cloudflare Gateway"
+            : "DuckDuckGo Lite via Cloudflare Gateway"
       };
       return missing.length
         ? json({ ok: false, status: "not_ready", missing, features, providers }, 503)
