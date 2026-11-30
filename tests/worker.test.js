@@ -21,10 +21,10 @@ function makeRequest(path, { method = "GET", body, headers = {} } = {}) {
   });
 }
 
-async function post(message, env = makeEnv()) {
+async function post(message, env = makeEnv(), history) {
   return worker.fetch(makeRequest("/api/agent", {
     method: "POST",
-    body: JSON.stringify({ message }),
+    body: JSON.stringify(history === undefined ? { message } : { message, history }),
     headers: { Authorization: `Bearer ${API_KEY}` }
   }), env);
 }
@@ -162,6 +162,26 @@ test("AI answer generation allows up to 2000 output tokens and preserves long an
   assert.equal(response.status, 200);
   assert.equal(modelOptions.max_tokens, 2000);
   assert.equal((await response.json()).result, longAnswer);
+});
+
+test("agent route passes recent conversation history to the model", async () => {
+  let modelMessages;
+  const env = makeEnv({ AI: { run: async (_model, options) => {
+    modelMessages = options.messages;
+    return { response: JSON.stringify({ action: "answer", message: "It costs about the same as before." }) };
+  } } });
+  const history = [
+    { role: "user", content: "Compare two phones." },
+    { role: "assistant", content: "Phone A has a lower price." }
+  ];
+  const response = await post("What about its battery?", env, history);
+  assert.equal(response.status, 200);
+  assert.deepEqual(modelMessages.slice(1), [...history, { role: "user", content: "What about its battery?" }]);
+});
+
+test("agent route rejects malformed conversation history", async () => {
+  const response = await post("Continue", makeEnv(), [{ role: "system", content: "not allowed" }]);
+  assert.equal(response.status, 400);
 });
 
 test("agent route returns a model answer", async () => {
