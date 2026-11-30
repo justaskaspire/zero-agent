@@ -59,12 +59,14 @@ export default {
           persistence = probe?.ok === 1 || probe?.ok === "1";
         } catch {}
       }
+      const registry = createDefaultToolRegistry({ env, model: env.AI_MODEL || DEFAULT_MODEL, calculate });
+      const registeredTools = registry.describe().map(({ name, permission }) => ({ name, permission }));
       const features = {
         // Browser Run is intentionally disabled until its entire network path
         // can be proven to use an IP-enforcing egress boundary.
         browser: false,
         research_egress: Boolean(env.EGRESS && typeof env.EGRESS.fetch === "function"),
-        general_web_search: true,
+        general_web_search: registry.has("web_search"),
         persistence
       };
       const providers = {
@@ -74,7 +76,68 @@ export default {
       };
       return missing.length
         ? json({ ok: false, status: "not_ready", missing, features, providers }, 503)
-        : json({ ok: true, status: "ready", version: "3.0.0", features, providers });
+        : json({ ok: true, status: "ready", version: "3.0.0", features, providers, registered_tools: registeredTools });
+    }
+
+    // Authenticated diagnostics expose the actual runtime registry and allow a
+    // direct web_search execution independent of the AI planner.
+    if (url.pathname === "/api/diagnostics/tools" || url.pathname === "/api/diagnostics/web-search") {
+      const expectedMethod = url.pathname.endsWith("/tools") ? "GET" : "POST";
+      if (request.method !== expectedMethod) return json({ ok: false, error: "Method not allowed." }, 405);
+      if (!env.AGENT_API_KEY || (request.headers.get("Authorization") || "") !== `Bearer ${env.AGENT_API_KEY}`) {
+        return json({ ok: false, error: "Unauthorized" }, 401);
+      }
+      if (!env.AGENT_RATE_LIMITER || typeof env.AGENT_RATE_LIMITER.limit !== "function") {
+        return json({ ok: false, error: "Server rate limiter is not configured." }, 503);
+      }
+      try {
+        const limited = await env.AGENT_RATE_LIMITER.limit({ key: "zero-agent-diagnostics" });
+        if (!limited.success) return json({ ok: false, error: "Rate limit exceeded." }, 429);
+      } catch {
+        return json({ ok: false, error: "Request protection is unavailable." }, 503);
+      }
+      const registry = createDefaultToolRegistry({ env, model: env.AI_MODEL || DEFAULT_MODEL, calculate });
+      if (url.pathname.endsWith("/tools")) {
+        return json({
+          ok: true,
+          runtime: "worker",
+          registered_tools: registry.describe().map(({ name, permission }) => ({ name, permission })),
+          web_search_registered: registry.has("web_search")
+        });
+      }
+      let input;
+      try { input = JSON.parse(await readBodyLimited(request, 4 * 1024)); }
+      catch (error) {
+        if (error instanceof RequestBodyTooLargeError) return json({ ok: false, error: "Diagnostic request is too large." }, 413);
+        if (error instanceof SyntaxError) return json({ ok: false, error: "Body must be valid JSON." }, 400);
+        return json({ ok: false, error: "Could not read diagnostic request." }, 400);
+      }
+      const query = typeof input?.query === "string" ? input.query.trim() : "";
+      if (query.length < 3 || query.length > 200) {
+        return json({ ok: false, error: "Provide a query between 3 and 200 characters." }, 400);
+      }
+      if (!registry.has("web_search")) return json({ ok: false, error: "web_search is not registered in this runtime." }, 503);
+      try {
+        const result = await registry.execute("web_search", query, {}, {});
+        return json({
+          ok: true,
+          tool: "web_search",
+          executed: true,
+          provider: result?.source || "unknown",
+          query,
+          result_count: Array.isArray(result?.results) ? result.results.length : 0,
+          results: Array.isArray(result?.results) ? result.results.slice(0, 5) : [],
+          source_policy: result?.source_policy || null
+        });
+      } catch (error) {
+        console.error("ZERO AGENT direct web search diagnostic failed:", error);
+        return json({
+          ok: false,
+          tool: "web_search",
+          executed: false,
+          error: error instanceof Error ? error.message.slice(0, 180) : "Search execution failed."
+        }, 502);
+      }
     }
 
     if (url.pathname === "/api/approvals" || url.pathname.startsWith("/api/approvals/")) {

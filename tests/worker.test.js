@@ -84,6 +84,54 @@ test("ready succeeds with built-in DuckDuckGo search when Tavily is not configur
   assert.equal(response.status, 200);
   assert.equal(data.features.general_web_search, true);
   assert.equal(data.providers.web_search, "DuckDuckGo Lite (no API key required)");
+  assert.equal(data.features.general_web_search, true);
+  assert.ok(data.registered_tools.some(tool => tool.name === "web_search" && tool.permission === "automatic"));
+});
+
+test("tool diagnostics require authentication and report the actual runtime registry", async () => {
+  const unauthorized = await worker.fetch(makeRequest("/api/diagnostics/tools"), makeEnv());
+  assert.equal(unauthorized.status, 401);
+  const response = await worker.fetch(makeRequest("/api/diagnostics/tools", {
+    headers: { Authorization: `Bearer ${API_KEY}` }
+  }), makeEnv());
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.web_search_registered, true);
+  assert.ok(data.registered_tools.some(tool => tool.name === "web_search" && tool.permission === "automatic"));
+});
+
+test("direct web search diagnostics execute independently of the AI planner", async () => {
+  let requested;
+  const html = '<a class="result-link" href="https://example.org/article">Example article</a><table><tr><td class="result-snippet">A test search result.</td></tr></table>';
+  const env = makeEnv({
+    EGRESS: { fetch: async (url, options) => {
+      requested = { url, options };
+      return new Response(html, { status: 200, headers: { "Content-Type": "text/html" } });
+    } }
+  });
+  const response = await worker.fetch(makeRequest("/api/diagnostics/web-search", {
+    method: "POST",
+    body: JSON.stringify({ query: "test public web search" }),
+    headers: { Authorization: `Bearer ${API_KEY}` }
+  }), env);
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.ok, true);
+  assert.equal(data.executed, true);
+  assert.equal(data.tool, "web_search");
+  assert.equal(data.provider, "DuckDuckGo Lite");
+  assert.equal(data.result_count, 1);
+  assert.equal(data.results[0].title, "Example article");
+  assert.equal(new URL(requested.url).hostname, "lite.duckduckgo.com");
+  assert.equal(requested.options.redirect, "manual");
+});
+
+test("direct web search diagnostics reject invalid queries", async () => {
+  const response = await worker.fetch(makeRequest("/api/diagnostics/web-search", {
+    method: "POST", body: JSON.stringify({ query: "x" }),
+    headers: { Authorization: `Bearer ${API_KEY}` }
+  }), makeEnv());
+  assert.equal(response.status, 400);
 });
 
 test("general web search is registered without a Gateway binding", () => {
