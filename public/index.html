@@ -46,17 +46,18 @@
           <h2 id="workspaceTitle">What should I work on?</h2>
           <div class="workspace-actions"><button id="disconnectButton" class="icon-button" type="button">Disconnect</button></div>
         </div>
-        <form id="taskForm">
-          <label class="sr-only" for="taskInput">Describe your task</label>
-          <textarea id="taskInput" rows="4" maxlength="4000" placeholder="Describe your objective…&#10;&#10;Example: Explain how satellite internet works and give me a beginner-friendly learning plan." required></textarea>
-          <div class="composer-footer">
-            <button id="runButton" class="primary-button" type="submit" disabled><span>Run</span><b>↗</b></button>
-          </div>
-        </form>
         <div id="resultPanel" class="result-panel" hidden aria-live="polite">
           <div id="conversationLog" class="conversation-log" aria-live="polite"></div>
           <div id="resultText" class="result-text" role="status"></div>
         </div>
+        <form id="taskForm" class="composer">
+          <label class="sr-only" for="taskInput">Message Zero Agent</label>
+          <div class="composer-box">
+            <textarea id="taskInput" rows="1" maxlength="4000" placeholder="Message Zero Agent…" required></textarea>
+            <button id="runButton" class="primary-button send-button" type="submit" aria-label="Send message" disabled><span>↑</span></button>
+          </div>
+          <div class="composer-hint">Enter to send · Shift + Enter for a new line</div>
+        </form>
       </section>
 
     </main>
