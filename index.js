@@ -220,7 +220,7 @@ async function runAgent(message, env) {
       { role: "user", content: message }
     ],
     temperature: 0.1,
-    max_tokens: 500,
+    max_tokens: 2000,
     chat_template_kwargs: { enable_thinking: false }
   });
 
