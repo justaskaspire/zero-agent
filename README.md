@@ -1,11 +1,12 @@
 # ZERO AGENT
 
-A small Cloudflare Worker that combines model-based intent selection with deterministic arithmetic and date/time tools.
+A mobile-friendly, installable Progressive Web App (PWA) backed by a Cloudflare Worker. The current agent supports model-based intent selection with deterministic arithmetic and date/time tools.
 
 ## Files
 
-- `index.js` — Worker implementation.
-- `wrangler.toml` — Workers AI and rate-limit bindings.
+- `index.js` — Worker API, authentication, and routing.
+- `public/` — PWA interface, manifest, icons, and service worker.
+- `wrangler.toml` — Workers AI, rate-limit, and Static Assets bindings.
 - `tests/worker.test.js` — Node.js built-in test suite.
 - `package.json` — ESM mode, test/build/deploy scripts, and Wrangler CLI.
 
@@ -30,10 +31,14 @@ There is no separate compilation step.
 
 ## Routes
 
-- `GET /` — basic service information.
+- `GET /` — serves the PWA interface through Workers Static Assets.
 - `GET /health` — liveness check; does not prove dependencies are configured.
 - `GET /ready` — checks whether the required secret and bindings exist.
+- `POST /api/session` — validates the supplied API key without invoking AI.
 - `POST /api/agent` — authenticated agent request.
+- Other public asset paths — served from `public/` by Workers Static Assets.
+
+The frontend keeps the API key in the current browser tab's `sessionStorage`, validates it through `/api/session`, and restores the connected workspace after a page refresh in that same tab. The service worker caches only the static application shell; API requests are not cached.
 
 Example request:
 
