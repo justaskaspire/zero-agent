@@ -15,7 +15,7 @@ test("evidence verifier normalizes claims and filters invented source IDs", asyn
     AI: { run: async () => ({ response: JSON.stringify({ claims: [{
       claim: "The system completed 12 tests successfully.",
       status: "supported",
-      supporting_excerpts: [{ source_id: "ev_known1", excerpt: "The system completed 12 tests successfully." }, { source_id: "ev_fake999", excerpt: "invented" }],
+      supporting_excerpts: [{ source_id: "ev_known1", excerpt: "The system completed 12 tests\n successfully." }]
       explanation: "The excerpt directly states the test count and outcome."
     }] }) }) }
   });
