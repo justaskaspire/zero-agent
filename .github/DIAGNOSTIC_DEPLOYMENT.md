@@ -11,3 +11,5 @@ User-facing model answers use a configurable `MAX_ANSWER_TOKENS` ceiling (defaul
 
 
 The citation regression tests assert that internal evidence IDs are converted to compact numbered HTTPS links and that unverified/discovery records remain labelled.
+
+Corrected the metadata-only source label assertion to match the compact appendix output.
