@@ -192,9 +192,12 @@ async function runAgent(message, env) {
     chat_template_kwargs: { enable_thinking: false }
   });
 
+  // Workers AI models can return either the legacy { response } shape or
+  // the OpenAI-compatible { choices: [{ message: { content } }] } shape.
+  const choiceContent = aiResult?.choices?.[0]?.message?.content;
   const raw = typeof aiResult === "string"
     ? aiResult
-    : (aiResult?.response ?? aiResult?.result ?? "");
+    : (aiResult?.response ?? aiResult?.result ?? choiceContent ?? "");
 
   if (typeof raw !== "string" || !raw.trim()) {
     throw new Error("The AI model returned an empty or unexpected response.");
