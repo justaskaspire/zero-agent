@@ -81,7 +81,7 @@ test("evidence verifier cannot cite a discovery-only snippet when original evide
   ];
   const verify = await verifyEvidenceClaims("Claim.", records, {
     AI: { run: async () => ({ response: JSON.stringify({ claims: [{
-      claim: "A claim attributed only to a search snippet.", answer_quote: "Claim."
+      claim: "A claim attributed only to a search snippet.", answer_quote: "Claim.",
       status: "supported",
       supporting_excerpts: [{ source_id: "ev_discovery_only", excerpt: "A search snippet that repeats the claim." }]
     }] }) }) }
