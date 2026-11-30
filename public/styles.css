@@ -70,20 +70,20 @@ button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible{
 .composer-hint{text-align:center;color:#77737f;font-size:10px;margin-top:8px}
 .sidebar-backdrop{position:fixed;inset:0;z-index:1000;border:0;padding:0;background:rgba(0,0,0,.52);opacity:0;transition:opacity .22s ease}
 .sidebar-backdrop.is-visible{opacity:1}
-.sidebar{position:fixed;z-index:1001;top:0;bottom:0;left:0;width:min(82vw,320px);height:auto;min-height:100vh;padding:env(safe-area-inset-top) 13px env(safe-area-inset-bottom);display:flex;flex-direction:column;background:#17171c;border-right:1px solid rgba(255,255,255,.08);box-shadow:16px 0 45px rgba(0,0,0,.22);transform:translate3d(-103%,0,0);transition:transform .24s cubic-bezier(.2,.75,.25,1)}
+.sidebar{position:fixed!important;inset:0 auto 0 0;width:min(86vw,340px);height:var(--app-height,100dvh);min-height:0;max-height:100%;box-sizing:border-box;padding:calc(env(safe-area-inset-top) + 4px) 14px calc(env(safe-area-inset-bottom) + 4px);display:flex;flex-direction:column;align-items:stretch;overflow:hidden;background:#17171c!important;border-right:1px solid rgba(255,255,255,.1);box-shadow:16px 0 45px rgba(0,0,0,.3);transform:translate3d(-103%,0,0);transition:transform .24s cubic-bezier(.2,.75,.25,1)}
 .sidebar.is-open{transform:translate3d(0,0,0)}
-.sidebar-header{height:58px;flex:0 0 58px;display:flex;align-items:center;justify-content:space-between;padding:0 2px 0 5px}
+.sidebar-header{width:100%;height:58px;flex:0 0 58px;display:flex;align-items:center;justify-content:space-between;padding:0 2px 0 5px}
 .sidebar-brand{font-size:13px}.sidebar-brand .brand-icon{width:25px;height:25px}
 .close-sidebar-button{font-size:27px;font-weight:300;color:#aaa6b1}
-.sidebar-new-chat{height:46px;flex:0 0 46px;display:flex;align-items:center;gap:11px;padding:0 13px;margin:9px 0 22px;border:1px solid rgba(155,120,255,.22);border-radius:13px;background:rgba(155,120,255,.09);color:#e4dcff;text-align:left;font-size:13px;cursor:pointer;transition:transform .14s,background .14s}
+.sidebar-new-chat{width:100%;min-width:0;height:46px;flex:0 0 46px;display:flex;align-items:center;gap:11px;padding:0 13px;margin:9px 0 22px;border:1px solid rgba(155,120,255,.22);border-radius:13px;background:rgba(155,120,255,.09);color:#e4dcff;text-align:left;font-size:13px;cursor:pointer;transition:transform .14s,background .14s}
 .sidebar-new-chat span{font-size:21px;font-weight:300;line-height:1}
-.history-heading{padding:0 10px 10px;color:#85818c;font-size:10px;font-weight:750;letter-spacing:.12em}
-.chat-history{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:3px;padding-bottom:12px}
+.history-heading{width:100%;flex:0 0 auto;padding:0 10px 10px;color:#85818c;font-size:10px;font-weight:750;letter-spacing:.12em}
+.chat-history{width:100%;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:3px;padding-bottom:12px}
 .history-item{width:100%;min-height:43px;display:flex;align-items:center;gap:9px;padding:0 11px;border:0;border-radius:10px;background:transparent;color:#d8d5de;text-align:left;font-size:12px;cursor:pointer;transition:background .14s,transform .14s}
 .history-item.active{background:rgba(255,255,255,.075);color:#fff}
 .history-item .history-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .history-empty{padding:8px 10px;color:#817d88;font-size:12px;line-height:1.5}
-.sidebar-footer{flex:0 0 auto;border-top:1px solid var(--line);padding:13px 6px max(12px,env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sidebar-footer{width:100%;flex:0 0 auto;border-top:1px solid var(--line);padding:13px 6px 8px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .agent-status{display:flex;align-items:center;gap:9px;color:#b8b4bf;font-size:11px}
 .disconnect-button{border:0;background:transparent;color:#aaa5b1;font-size:11px;padding:10px;cursor:pointer}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
