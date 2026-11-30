@@ -117,6 +117,40 @@ test("agent route reports missing AI binding", async () => {
   assert.equal(response.status, 503);
 });
 
+test("common greetings use the fast response path without calling AI", async () => {
+  const env = makeEnv({ AI: { run: async () => { throw new Error("AI should not be called for a greeting"); } } });
+  for (const [message, expected] of [
+    ["hi", "Hey! 👋 What can I help you with?"],
+    ["Hello!", "Hello! 👋 What can I help you with?"],
+    ["  GOOD MORNING  ", "Good morning! ☀️ What can I help you with?"],
+    ["how are you?", "I'm doing well and ready to help. What are we working on?"],
+    ["thanks", "You're welcome!"]
+  ]) {
+    const response = await post(message, env);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).result, expected);
+  }
+});
+
+test("fast greetings still work when AI binding is unavailable", async () => {
+  const env = makeEnv({ AI: undefined });
+  const response = await post("hi", env);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).result, "Hey! 👋 What can I help you with?");
+});
+
+test("non-greeting messages still use the AI model", async () => {
+  let calls = 0;
+  const env = makeEnv({ AI: { run: async () => {
+    calls++;
+    return { response: JSON.stringify({ action: "answer", message: "Model answer" }) };
+  } } });
+  const response = await post("Explain AI agents", env);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).result, "Model answer");
+  assert.equal(calls, 1);
+});
+
 test("agent route returns a model answer", async () => {
   const response = await post("hello");
   assert.equal(response.status, 200);
