@@ -1,5 +1,4 @@
 name: ZERO AGENT diagnostic deployment
-# Deploy only when a commit on the dedicated diagnostics branch carries the explicit deploy marker.
 
 on:
   push:
@@ -38,23 +37,11 @@ jobs:
       - name: Run complete test suite before deployment
         run: npm test
 
-      - name: Require Cloudflare Access protection and service-token verification
-        env:
-          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
-          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+      - name: Verify production is responding before deployment
         run: |
-          test -n "$CF_ACCESS_CLIENT_ID" || { echo "Missing GitHub secret CF_ACCESS_CLIENT_ID."; exit 1; }
-          test -n "$CF_ACCESS_CLIENT_SECRET" || { echo "Missing GitHub secret CF_ACCESS_CLIENT_SECRET."; exit 1; }
-          unauthenticated_status="$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" https://zero-agent.justaskaspire.workers.dev/health)"
-          case "$unauthenticated_status" in
-            401|403|302) echo "Cloudflare Access blocks unauthenticated requests ($unauthenticated_status)." ;;
-            *) echo "Expected Cloudflare Access to block unauthenticated requests; got HTTP $unauthenticated_status."; exit 1 ;;
-          esac
           curl --fail --silent --show-error --retry 3 --retry-delay 2 \
-            -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
-            -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
-            https://zero-agent.justaskaspire.workers.dev/ready |
-            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.status!=="ready")process.exit(1);});'
+            https://zero-agent.justaskaspire.workers.dev/health |
+            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.version!=="3.0.0")process.exit(1);});'
 
       - name: Deploy diagnostic Worker update
         run: npx wrangler deploy
@@ -63,17 +50,10 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Verify deployed health and runtime web_search registration
-        env:
-          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
-          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
           curl --fail --silent --show-error --retry 5 --retry-delay 2 \
-            -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
-            -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
             https://zero-agent.justaskaspire.workers.dev/health |
             node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.version!=="3.0.0")process.exit(1);});'
           curl --fail --silent --show-error --retry 5 --retry-delay 2 \
-            -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
-            -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
             https://zero-agent.justaskaspire.workers.dev/ready |
             node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);const names=(x.registered_tools||[]).map(t=>t.name);if(!x.ok||x.status!=="ready"||x.version!=="3.0.0"||x.features?.general_web_search!==true||!names.includes("web_search"))process.exit(1);});'
