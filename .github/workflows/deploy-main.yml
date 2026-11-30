@@ -1,0 +1,57 @@
+name: ZERO AGENT safe main deployment
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zero-agent-main-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ contains(github.event.head_commit.message, '[deploy-fast-reply]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Check frontend syntax
+        run: node --check public/app.js
+      - name: Run all tests
+        run: npm test
+      - name: Verify current production authentication and readiness
+        run: |
+          status="$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" \
+            -X POST -H "Content-Type: application/json" \
+            --data '{"message":"Deployment preflight must be rejected without credentials."}' \
+            https://zero-agent.justaskaspire.workers.dev/api/agent)"
+          test "$status" = "401"
+          curl --fail --silent --show-error https://zero-agent.justaskaspire.workers.dev/ready |
+            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.status!=="ready")process.exit(1);});'
+      - name: Deploy existing Worker using repository Wrangler configuration
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Verify deployed Worker health, readiness, and auth protection
+        run: |
+          curl --fail --silent --show-error https://zero-agent.justaskaspire.workers.dev/health |
+            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.version!=="0.2.0")process.exit(1);});'
+          curl --fail --silent --show-error https://zero-agent.justaskaspire.workers.dev/ready |
+            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.status!=="ready")process.exit(1);});'
+          status="$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" \
+            -X POST -H "Content-Type: application/json" \
+            --data '{"message":"Post-deployment auth check must be rejected."}' \
+            https://zero-agent.justaskaspire.workers.dev/api/agent)"
+          test "$status" = "401"
