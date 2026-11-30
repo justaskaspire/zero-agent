@@ -82,16 +82,23 @@ taskForm.addEventListener("submit", async (event) => {
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || `Request failed (${response.status})`);
-    const answer = payload.result;
-    resultText.textContent = typeof answer === "string" ? answer : JSON.stringify(answer, null, 2);
+    let display;
+    if (typeof payload.result === "string") {
+      display = payload.result;
+    } else if (payload.action === "calculator") {
+      display = `${payload.input} = ${payload.result}`;
+    } else if (payload.action === "datetime" && payload.result) {
+      display = `${payload.result.utc}\n${payload.result.iso}`;
+    } else {
+      display = JSON.stringify(payload.result ?? payload, null, 2);
+    }
+    resultText.textContent = display;
   } catch (error) {
     resultText.textContent = `Could not complete the request: ${error.message}`;
     if (/unauthorized/i.test(error.message)) {
       sessionStorage.removeItem("zero_agent_api_key");
       connected = false;
-      const savedKey = sessionStorage.getItem("zero_agent_api_key");
-if (savedKey) connectWithKey(savedKey);
-else updateConnection("Not connected.");
+      updateConnection("Session expired or invalid key. Please reconnect.");
     }
   } finally {
     runButton.disabled = !connected;
@@ -120,4 +127,9 @@ window.addEventListener("appinstalled", () => {
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
 }
-updateConnection();
+const savedKey = sessionStorage.getItem("zero_agent_api_key");
+if (savedKey) {
+  connectWithKey(savedKey);
+} else {
+  updateConnection();
+}
