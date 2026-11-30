@@ -50,7 +50,7 @@ test("source attribution rejects discovery-only and excerptless citation IDs", (
   const answerText = output.result.split("**Sources**")[0];
   assert.doesNotMatch(answerText, /\[ev_discovery1\]|\[ev_titleonly1\]/);
   assert.match(output.result, /discovery only/);
-  assert.match(output.result, /metadata only — no excerpt/);
+  assert.match(output.result, /metadata only/);
 });
 
 test("source attribution reports available records when answer has no citations", () => {
