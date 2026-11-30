@@ -3,7 +3,7 @@ name: ZERO AGENT V3.0 production deployment
 on:
   push:
     branches:
-      - experiment/phase-1-usability
+      - feature/v3-autonomous-research
 
 permissions:
   contents: read
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: ${{ contains(github.event.head_commit.message, '[deploy-v3.0]') && github.ref == 'refs/heads/experiment/phase-1-usability' }}
+    if: ${{ contains(github.event.head_commit.message, '[deploy-v3.0]') && github.ref == 'refs/heads/feature/v3-autonomous-research' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
