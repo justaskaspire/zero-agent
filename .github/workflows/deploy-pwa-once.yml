@@ -1,0 +1,84 @@
+name: ZERO AGENT one-time PWA production deployment
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zero-agent-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ contains(github.event.head_commit.message, '[deploy-pwa-fix]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the approved v3.0 feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/v3-autonomous-research
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Validate browser JavaScript and service worker syntax
+        run: |
+          node --check public/app.js
+          node --check public/sw.js
+          node -e "const m=require('./public/manifest.webmanifest'); if(m.display!=='standalone') process.exit(1)"
+
+      - name: Run complete test suite before deployment
+        run: npm test
+
+      - name: Inspect production D1 migration state (read-only)
+        run: npx wrangler d1 migrations list zero-agent-memory --remote
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Verify Cloudflare Access protection and service-token readiness
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          test -n "$CF_ACCESS_CLIENT_ID"
+          test -n "$CF_ACCESS_CLIENT_SECRET"
+          status="$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" https://zero-agent.justaskaspire.workers.dev/health)"
+          case "$status" in 401|403|302) ;; *) echo "Access gate returned unexpected HTTP $status"; exit 1 ;; esac
+          curl --fail --silent --show-error --retry 3 --retry-delay 2 \
+            -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
+            -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
+            https://zero-agent.justaskaspire.workers.dev/ready |
+            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.status!=="ready"||x.version!=="3.0.0")process.exit(1);});'
+
+      - name: Deploy to the existing production Worker
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Verify production health and PWA assets through Cloudflare Access
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          set -e
+          headers=(-H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET")
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 "${headers[@]}" https://zero-agent.justaskaspire.workers.dev/health |
+            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.version!=="3.0.0")process.exit(1);});'
+          curl --fail --silent --show-error "${headers[@]}" https://zero-agent.justaskaspire.workers.dev/manifest.webmanifest |
+            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(x.display!=="standalone"||!x.icons?.length)process.exit(1);});'
+          curl --fail --silent --show-error "${headers[@]}" https://zero-agent.justaskaspire.workers.dev/sw.js |
+            grep -q 'zero-agent-v3-shell-v1'
+          curl --fail --silent --show-error "${headers[@]}" https://zero-agent.justaskaspire.workers.dev/ |
+            grep -q 'rel="manifest"'
