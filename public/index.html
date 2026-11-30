@@ -32,7 +32,7 @@
         <p>One objective. A clear plan. Useful results.</p>
       </section>
 
-      <section class="connect-card" aria-labelledby="connectTitle">
+      <section id="connectCard" class="connect-card" aria-labelledby="connectTitle">
         <div class="card-heading">
           <div><div class="eyebrow">SECURE CONNECTION</div><h2 id="connectTitle">Connect your agent</h2></div>
           <span class="lock-mark">⌑</span>
@@ -49,10 +49,10 @@
         <div id="connectionState" class="connection-state" role="status">Not connected</div>
       </section>
 
-      <section class="workspace" aria-labelledby="workspaceTitle">
+      <section id="workspace" class="workspace" aria-labelledby="workspaceTitle" hidden>
         <div class="workspace-head">
           <div><div class="eyebrow">MISSION CONTROL</div><h2 id="workspaceTitle">What should I work on?</h2></div>
-          <span class="version-pill">ANDROID PWA</span>
+          <div class="workspace-actions"><button id="disconnectButton" class="icon-button" type="button">DISCONNECT</button><span class="version-pill">ANDROID PWA</span></div>
         </div>
         <form id="taskForm">
           <label class="sr-only" for="taskInput">Describe your task</label>
