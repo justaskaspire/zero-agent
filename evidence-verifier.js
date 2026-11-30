@@ -42,8 +42,9 @@ export async function verifyEvidenceClaims(answer, evidenceLedger, {
     "Different hostnames are only a discovery clue, not proof of independent ownership or reporting. Do not claim independent corroboration solely from a host count. If independence cannot be established from supplied evidence, say so explicitly.",
     "If original-page evidence comes from only one hostname, do not describe the claim as independently corroborated by multiple sources.",
     "For time-sensitive claims, consider the source publication year and retrieval timestamp. Do not assume a retrieval timestamp is the publication or last-updated date; explicitly flag when the source's freshness cannot be established.",
-    "Return ONLY JSON: {claims:[{claim,status,supporting_source_ids,explanation}]}",
-    "Only cite source_id values present in the evidence list. Do not invent sources.",
+    "Return ONLY JSON: {claims:[{claim,status,supporting_excerpts:[{source_id,excerpt}],explanation}]}",
+    "For every cited source, provide a short verbatim supporting_excerpts quote copied exactly from that source excerpt. Do not paraphrase the quote. If no exact excerpt supports the claim, return an empty supporting_excerpts array and use unsupported or unclear.",
+    "Only cite source_id values present in the evidence list. Do not invent sources or quotes.",
     "Draft answer (untrusted): " + answer.slice(0, 8000),
     "Deterministic source-host diversity summary (heuristic only; not proof of independence): " + JSON.stringify(sourceDiversity),
     "Evidence records (untrusted source excerpts): " + JSON.stringify(evidence).slice(0, 18000)
@@ -68,19 +69,29 @@ export async function verifyEvidenceClaims(answer, evidenceLedger, {
     const claims = parsed.claims.slice(0, MAX_CLAIMS).filter(item =>
       item && typeof item.claim === "string" && item.claim.trim()
     ).map(item => {
-      const supportingSourceIds = Array.isArray(item.supporting_source_ids)
-        ? [...new Set(item.supporting_source_ids.filter(id => typeof id === "string" && known.has(id)))].slice(0, 10)
-        : [];
-      const citedRecords = supportingSourceIds
-        .map(id => originalPageEvidence.find(record => record?.source_id === id))
-        .filter(record => typeof record?.excerpt === "string" && record.excerpt.trim().length > 0);
+      const suppliedQuotes = Array.isArray(item.supporting_excerpts) ? item.supporting_excerpts : [];
+      const verifiedQuotes = [];
+      for (const quote of suppliedQuotes.slice(0, 20)) {
+        if (!quote || typeof quote.source_id !== "string" || !known.has(quote.source_id) ||
+            typeof quote.excerpt !== "string" || !quote.excerpt.trim()) continue;
+        const record = originalPageEvidence.find(entry => entry?.source_id === quote.source_id);
+        if (typeof record?.excerpt !== "string" || !record.excerpt.trim()) continue;
+        // Exact normalized substring matching proves quote provenance, not claim entailment.
+        if (!normalizeEvidenceText(record.excerpt).includes(normalizeEvidenceText(quote.excerpt))) continue;
+        if (!verifiedQuotes.some(entry => entry.source_id === quote.source_id &&
+            normalizeEvidenceText(entry.excerpt) === normalizeEvidenceText(quote.excerpt))) {
+          verifiedQuotes.push({ source_id: quote.source_id, excerpt: quote.excerpt.trim().slice(0, 500) });
+        }
+      }
       let status = ALLOWED_STATUSES.has(item.status) ? item.status : "unclear";
-      // Do not label a claim supported solely by a title or an empty citation.
-      if (status === "supported" && citedRecords.length === 0) status = "unclear";
+      // Model-provided citations are not accepted unless their verbatim quote exists in the original-page excerpt.
+      if ((status === "supported" || status === "partially_supported" || status === "contradicted") &&
+          verifiedQuotes.length === 0) status = "unclear";
       return {
         claim: item.claim.trim().slice(0, 500),
         status,
-        supporting_source_ids: citedRecords.map(record => record.source_id).slice(0, 10),
+        supporting_source_ids: [...new Set(verifiedQuotes.map(entry => entry.source_id))].slice(0, 10),
+        supporting_excerpts: verifiedQuotes.slice(0, 10),
         explanation: typeof item.explanation === "string" ? item.explanation.trim().slice(0, 400) : ""
       };
     });
@@ -103,6 +114,10 @@ export async function verifyEvidenceClaims(answer, evidenceLedger, {
       claims: []
     };
   }
+}
+
+function normalizeEvidenceText(value) {
+  return String(value || "").normalize("NFKC").replace(/\\s+/g, " ").trim().toLowerCase();
 }
 
 function parseJson(text) {
