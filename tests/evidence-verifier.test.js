@@ -57,7 +57,7 @@ test("evidence verifier downgrades supported claims without excerpt-backed citat
   const titleOnly = [{ source_id: "ev_title1", provider: "Test", title: "Relevant title", excerpt: "" }];
   const verify = await verifyEvidenceClaims("Claim.", titleOnly, {
     AI: { run: async () => ({ response: JSON.stringify({ claims: [{
-      claim: "A claim based only on a title.", answer_quote: "Claim."
+      claim: "A claim based only on a title.", answer_quote: "Claim.",
       status: "supported",
       supporting_excerpts: [{ source_id: "ev_title1", excerpt: "Relevant title" }]
     }] }) }) }
