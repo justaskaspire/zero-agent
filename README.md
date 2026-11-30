@@ -70,3 +70,8 @@ After Cloudflare reports a successful deployment:
 3. Send an authenticated `POST /api/agent` request and verify a response.
 
 The Worker is not considered live until these checks pass.
+
+
+## Fast response behavior
+
+Common greetings and thanks are answered locally by the Worker without invoking Workers AI. Other requests continue through the existing model-based agent path. The main-branch CI workflow runs the full test suite; production deployment is guarded by the `[deploy-fast-reply]` commit-message marker and verifies readiness and authentication before and after deployment.
