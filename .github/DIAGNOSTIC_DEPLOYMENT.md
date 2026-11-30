@@ -8,3 +8,6 @@ This workflow uses Wrangler deployment records for post-deploy verification beca
 ## Long answers and source rendering
 
 User-facing model answers use a configurable `MAX_ANSWER_TOKENS` ceiling (default 16,384; hard maximum 16,384). Internal JSON planning and completion-evaluation calls remain tightly bounded. Source IDs are rendered as compact numbered HTTPS Markdown links, and secure bare HTTPS URLs are clickable in the chat UI. The 16K value is a requested completion ceiling, not a guarantee that every request can use the full amount; the model context budget and account limits still apply.
+
+
+The citation regression tests assert that internal evidence IDs are converted to compact numbered HTTPS links and that unverified/discovery records remain labelled.
