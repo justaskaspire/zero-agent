@@ -78,10 +78,6 @@ export default {
       return json({ ok: false, error: "Request protection is temporarily unavailable." }, 503);
     }
 
-    if (!env.AI || typeof env.AI.run !== "function") {
-      return json({ ok: false, error: "AI service is not configured." }, 503);
-    }
-
     let bodyText;
     try {
       bodyText = await readBodyLimited(request, MAX_BODY_BYTES);
@@ -109,6 +105,16 @@ export default {
     }
     if (message.length > MAX_MESSAGE_LENGTH) {
       return json({ ok: false, error: `Message is too long (maximum ${MAX_MESSAGE_LENGTH} characters).` }, 413);
+    }
+
+    // Handle common conversational openers without paying the latency of an AI inference.
+    const quickReply = getQuickReply(message);
+    if (quickReply !== null) {
+      return json({ ok: true, agent: "ZERO AGENT", version: "0.2.0", action: "answer", result: quickReply });
+    }
+
+    if (!env.AI || typeof env.AI.run !== "function") {
+      return json({ ok: false, error: "AI service is not configured." }, 503);
     }
 
     try {
@@ -166,6 +172,32 @@ async function readBodyLimited(request, maxBytes) {
     offset += chunk.byteLength;
   }
   return new TextDecoder().decode(bytes);
+}
+
+function getQuickReply(message) {
+  const normalized = message
+    .toLowerCase()
+    .trim()
+    .replace(/[.!?,;:]+$/g, "")
+    .replace(/\\s+/g, " ");
+
+  const replies = new Map([
+    ["hi", "Hey! 👋 What can I help you with?"],
+    ["hello", "Hello! 👋 What can I help you with?"],
+    ["hey", "Hey! 👋 What can I help you with?"],
+    ["hi there", "Hey! 👋 What can I help you with?"],
+    ["hello there", "Hello! 👋 What can I help you with?"],
+    ["hey there", "Hey! 👋 What can I help you with?"],
+    ["good morning", "Good morning! ☀️ What can I help you with?"],
+    ["good afternoon", "Good afternoon! What can I help you with?"],
+    ["good evening", "Good evening! What can I help you with?"],
+    ["how are you", "I'm doing well and ready to help. What are we working on?"],
+    ["thanks", "You're welcome!"],
+    ["thank you", "You're welcome!"],
+    ["thx", "You're welcome!"]
+  ]);
+
+  return replies.get(normalized) ?? null;
 }
 
 async function runAgent(message, env) {
