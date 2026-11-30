@@ -16,6 +16,8 @@ function makeEnv(overrides = {}) {
     AGENT_API_KEY: API_KEY,
     AGENT_RATE_LIMITER: { limit: async () => ({ success: true }) },
     AI: { run: async () => ({ response: JSON.stringify({ action: "answer", message: "Hello" }) }) },
+    // Test-only Gateway binding stub; production never falls back to global fetch.
+    EGRESS: { fetch: (...args) => globalThis.fetch(...args) },
     ...overrides
   };
 }
@@ -80,7 +82,7 @@ test("ready succeeds with built-in DuckDuckGo search when Tavily is not configur
   const data = await response.json();
   assert.equal(response.status, 200);
   assert.equal(data.features.general_web_search, true);
-  assert.equal(data.providers.web_search, "DuckDuckGo Lite");
+  assert.equal(data.providers.web_search, "DuckDuckGo Lite via Cloudflare Gateway");
 });
 
 test("ready reports optional V3 runtime capabilities without exposing secrets", async () => {
@@ -93,7 +95,7 @@ test("ready reports optional V3 runtime capabilities without exposing secrets", 
     TAVILY_API_KEY: "configured-test-key"
   }));
   const data = await response.json();
-  assert.equal(data.features.browser, true);
+  assert.equal(data.features.browser, false);
   assert.equal(data.features.general_web_search, true);
   assert.equal(data.features.persistence, true);
   assert.equal(JSON.stringify(data).includes("configured-test-key"), false);
