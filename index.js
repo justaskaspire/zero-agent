@@ -115,7 +115,13 @@ export default {
       const result = await runAgent(message, env);
       return json({ ok: true, agent: "ZERO AGENT", version: "0.2.0", ...result });
     } catch (error) {
-      console.error("ZERO AGENT error:", error);
+      const errorName = error && typeof error.name === "string" ? error.name : "Error";
+      const errorMessage = error && typeof error.message === "string" ? error.message : String(error);
+      // Log only the exception name/message. Never log request bodies, prompts, or credentials.
+      console.error("ZERO AGENT error:", JSON.stringify({
+        name: errorName,
+        message: errorMessage.slice(0, 500)
+      }));
       return json({ ok: false, error: "The agent could not complete the request." }, 500);
     }
   }
