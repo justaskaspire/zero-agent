@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#080611">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="theme-color" content="#0d0d10">
   <meta name="description" content="ZERO AGENT — your personal AI research and execution workspace.">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -15,20 +15,19 @@
 <body>
   <div class="app-shell">
     <header class="topbar">
+      <button id="menuButton" class="header-button menu-button" type="button" aria-label="Open chat history" aria-expanded="false" hidden><span></span><span></span></button>
       <a class="brand" href="/" aria-label="Zero Agent home">
         <img src="/icons/zero-agent.svg" alt="" class="brand-icon">
         <span>ZERO <b>AGENT</b></span>
+        <i class="online-dot" aria-label="Online"></i>
       </a>
-      <div class="top-actions">
-        <button id="installButton" class="install-button" hidden>Install</button>
-      </div>
+      <button id="newChatButton" class="header-button new-chat-button" type="button" aria-label="New chat" hidden>＋</button>
+      <button id="installButton" class="install-button" hidden>Install</button>
     </header>
 
-    <main>
+    <main class="main-area">
       <section id="connectCard" class="connect-card" aria-labelledby="connectTitle">
-        <div class="card-heading">
-          <h2 id="connectTitle">Connect your agent</h2>
-        </div>
+        <div class="card-heading"><h2 id="connectTitle">Connect your agent</h2></div>
         <label for="apiKey">Agent API key</label>
         <div class="key-row">
           <input id="apiKey" type="password" placeholder="Paste your AGENT_API_KEY" autocomplete="off" spellcheck="false">
@@ -41,27 +40,44 @@
         <div id="connectionState" class="connection-state" role="status">Not connected</div>
       </section>
 
-      <section id="workspace" class="workspace" aria-labelledby="workspaceTitle" hidden>
-        <div class="workspace-head">
-          <h2 id="workspaceTitle">What should I work on?</h2>
-          <div class="workspace-actions"><button id="disconnectButton" class="icon-button" type="button">Disconnect</button></div>
+      <section id="workspace" class="workspace" aria-label="Chat" hidden>
+        <div id="emptyState" class="empty-state">
+          <div class="welcome-mark">Z</div>
+          <h1>What can I help you research?</h1>
+          <p>Your autonomous research assistant.</p>
         </div>
-        <div id="resultPanel" class="result-panel" hidden aria-live="polite">
-          <div id="conversationLog" class="conversation-log" aria-live="polite"></div>
-          <div id="resultText" class="result-text" role="status"></div>
-        </div>
+        <div id="conversationLog" class="conversation-log" aria-live="polite" aria-relevant="additions text"></div>
+        <div id="resultText" class="result-text" role="status" aria-live="polite"></div>
         <form id="taskForm" class="composer">
           <label class="sr-only" for="taskInput">Message Zero Agent</label>
           <div class="composer-box">
             <textarea id="taskInput" rows="1" maxlength="4000" placeholder="Message Zero Agent…" required></textarea>
-            <button id="runButton" class="primary-button send-button" type="submit" aria-label="Send message" disabled><span>↑</span></button>
+            <button id="runButton" class="send-button" type="submit" aria-label="Send message" disabled><span>↑</span></button>
           </div>
           <div class="composer-hint">Enter to send · Shift + Enter for a new line</div>
         </form>
       </section>
-
     </main>
   </div>
+
+  <button id="sidebarBackdrop" class="sidebar-backdrop" type="button" aria-label="Close chat history" hidden></button>
+  <aside id="sidebar" class="sidebar" aria-label="Chat history" aria-hidden="true" inert>
+    <div class="sidebar-header">
+      <a class="brand sidebar-brand" href="/" aria-label="Zero Agent home">
+        <img src="/icons/zero-agent.svg" alt="" class="brand-icon">
+        <span>ZERO <b>AGENT</b></span>
+      </a>
+      <button id="closeSidebarButton" class="header-button close-sidebar-button" type="button" aria-label="Close sidebar">×</button>
+    </div>
+    <button id="sidebarNewChatButton" class="sidebar-new-chat" type="button"><span>＋</span> New chat</button>
+    <div class="history-heading">RECENT</div>
+    <nav id="chatHistory" class="chat-history" aria-label="Recent conversations"></nav>
+    <div class="sidebar-footer">
+      <div class="agent-status"><span class="online-dot"></span> Agent online</div>
+      <button id="disconnectButton" class="disconnect-button" type="button">Disconnect</button>
+    </div>
+  </aside>
+
   <script src="/app.js" defer></script>
 </body>
 </html>
