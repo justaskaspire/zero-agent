@@ -35,6 +35,14 @@ export default {
         : json({ ok: true, status: "ready", version: "0.2.0" });
     }
 
+    if (url.pathname === "/api/session") {
+      if (request.method !== "POST") return json({ ok: false, error: "Method not allowed. Use POST." }, 405);
+      if (!env.AGENT_API_KEY) return json({ ok: false, error: "Server is not configured." }, 503);
+      const sessionKey = request.headers.get("Authorization") || "";
+      if (sessionKey !== "Bearer " + env.AGENT_API_KEY) return json({ ok: false, error: "Unauthorized" }, 401);
+      return json({ ok: true, authenticated: true, agent: "ZERO AGENT" });
+    }
+
     if (url.pathname !== "/api/agent") {
       return json({ ok: false, error: "Not found" }, 404);
     }
