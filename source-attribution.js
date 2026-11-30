@@ -14,7 +14,14 @@ export function auditAndAppendSources(answer, evidenceLedger = []) {
   const valid = cited.filter(id => known.has(id));
   const invalid = cited.filter(id => !known.has(id));
   let cleaned = answer.replace(/\[(ev_[a-z0-9]+)\]/g, (match, id) => known.has(id) ? match : "");
-  const selected = evidenceLedger.slice(0, 8);
+  // Every valid cited source must appear in the appendix, even when it is
+  // later in the ledger. Then add up to eight uncited context records.
+  const citedRecords = valid.map(id => known.get(id)).filter(Boolean);
+  const selected = [...citedRecords];
+  for (const item of evidenceLedger) {
+    if (selected.length >= Math.max(8, citedRecords.length)) break;
+    if (!selected.includes(item)) selected.push(item);
+  }
   const appendix = selected.map(item => {
     const details = [
       item.provider,
