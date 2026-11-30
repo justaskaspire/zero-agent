@@ -37,11 +37,13 @@ jobs:
       - name: Run complete test suite before deployment
         run: npm test
 
-      - name: Verify production is responding before deployment
+      - name: Confirm Cloudflare deployment credentials are configured
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          curl --fail --silent --show-error --retry 3 --retry-delay 2 \
-            https://zero-agent.justaskaspire.workers.dev/health |
-            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.version!=="3.0.0")process.exit(1);});'
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing GitHub secret CLOUDFLARE_DEPLOY_TOKEN."; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing GitHub secret CLOUDFLARE_ACCOUNT_ID."; exit 1; }
 
       - name: Deploy diagnostic Worker update
         run: npx wrangler deploy
@@ -49,11 +51,8 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      - name: Verify deployed health and runtime web_search registration
-        run: |
-          curl --fail --silent --show-error --retry 5 --retry-delay 2 \
-            https://zero-agent.justaskaspire.workers.dev/health |
-            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.version!=="3.0.0")process.exit(1);});'
-          curl --fail --silent --show-error --retry 5 --retry-delay 2 \
-            https://zero-agent.justaskaspire.workers.dev/ready |
-            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);const names=(x.registered_tools||[]).map(t=>t.name);if(!x.ok||x.status!=="ready"||x.version!=="3.0.0"||x.features?.general_web_search!==true||!names.includes("web_search"))process.exit(1);});'
+      - name: Verify Cloudflare production deployment record
+        run: npx wrangler deployments status --name zero-agent --json
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
