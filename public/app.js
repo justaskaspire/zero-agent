@@ -365,11 +365,14 @@ function finishSidebarDrag(event, cancelled = false) {
   sidebar.classList.remove("is-dragging");
   sidebarBackdrop.classList.remove("is-dragging");
   const width = sidebarWidth();
-  const shouldOpen = !cancelled && (sidebarProgress >= 0.38 || drag.velocity > 0.45);
-  const shouldClose = !cancelled && (sidebarProgress <= 0.62 || drag.velocity < -0.45);
-  if (shouldOpen && !shouldClose) {
+  if (cancelled) {
+    if (sidebarProgress >= 0.5) openSidebar();
+    else closeSidebar();
+    return;
+  }
+  if (drag.velocity > 0.45) {
     openSidebar();
-  } else if (shouldClose && !shouldOpen) {
+  } else if (drag.velocity < -0.45) {
     closeSidebar();
   } else if (sidebarProgress >= 0.5) {
     openSidebar();
