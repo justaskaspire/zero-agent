@@ -8,6 +8,26 @@ const resultPanel = $("resultPanel");
 const resultText = $("resultText");
 const connectionState = $("connectionState");
 let connected = false;
+const conversationHistory = [];
+const MAX_HISTORY_MESSAGES = 10;
+
+function renderConversation() {
+  const log = $("conversationLog");
+  log.replaceChildren();
+  for (const item of conversationHistory) {
+    const bubble = document.createElement("article");
+    bubble.className = `chat-message ${item.role}`;
+    const label = document.createElement("div");
+    label.className = "chat-role";
+    label.textContent = item.role === "user" ? "YOU" : "ZERO AGENT";
+    const content = document.createElement("div");
+    content.className = "chat-content";
+    content.textContent = item.content;
+    bubble.append(label, content);
+    log.append(bubble);
+  }
+  log.scrollTop = log.scrollHeight;
+}
 
 function updateConnection(message) {
   connectionState.textContent = message || (connected ? "Connected to Zero Agent." : "Not connected");
@@ -70,6 +90,9 @@ taskForm.addEventListener("submit", async (event) => {
   const message = taskInput.value.trim();
   if (!message || !connected) return;
   const key = sessionStorage.getItem("zero_agent_api_key");
+  const historyForRequest = conversationHistory.slice(-MAX_HISTORY_MESSAGES);
+  taskInput.value = "";
+  taskInput.focus();
   runButton.disabled = true;
   runButton.querySelector("span").textContent = "Working…";
   resultPanel.hidden = false;
@@ -78,7 +101,7 @@ taskForm.addEventListener("submit", async (event) => {
     const response = await fetch("/api/agent", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": `Bearer ${key}` },
-      body: JSON.stringify({ message })
+      body: JSON.stringify({ message, history: historyForRequest })
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || `Request failed (${response.status})`);
@@ -92,8 +115,15 @@ taskForm.addEventListener("submit", async (event) => {
     } else {
       display = JSON.stringify(payload.result ?? payload, null, 2);
     }
-    resultText.textContent = display;
+    conversationHistory.push({ role: "user", content: message }, { role: "assistant", content: display });
+    if (conversationHistory.length > MAX_HISTORY_MESSAGES) {
+      conversationHistory.splice(0, conversationHistory.length - MAX_HISTORY_MESSAGES);
+      if (conversationHistory[0]?.role === "assistant") conversationHistory.shift();
+    }
+    renderConversation();
+    resultText.textContent = "";
   } catch (error) {
+    if (!taskInput.value) taskInput.value = message;
     resultText.textContent = `Could not complete the request: ${error.message}`;
     if (/unauthorized/i.test(error.message)) {
       sessionStorage.removeItem("zero_agent_api_key");
