@@ -84,6 +84,8 @@ export async function verifyEvidenceClaims(answer, evidenceLedger, {
           verifiedQuotes.push({ source_id: quote.source_id, excerpt: quote.excerpt.trim().slice(0, 500) });
         }
       }
+      const answerQuoteIsVerifiable = typeof item.answer_quote === "string" && item.answer_quote.trim() &&
+        normalizeEvidenceText(answer).includes(normalizeEvidenceText(item.answer_quote));
       let status = ALLOWED_STATUSES.has(item.status) ? item.status : "unclear";
       // Model-provided citations are not accepted unless their verbatim quote exists in the original-page excerpt.
       if (!answerQuoteIsVerifiable || ((status === "supported" || status === "partially_supported" || status === "contradicted") &&
