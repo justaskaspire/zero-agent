@@ -120,7 +120,8 @@ function addMessage(role, text, meta = "") {
   const body = document.createElement("div");
   body.className = "message-body";
   content.append(label, body);
-  setMessageText(article, text);
+  body.dataset.raw = String(text ?? "");
+  body.innerHTML = renderMarkdown(text);
   if (meta) {
     const detail = document.createElement("div");
     detail.className = "message-meta";
