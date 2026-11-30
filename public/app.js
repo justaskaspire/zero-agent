@@ -590,3 +590,36 @@ if (apiKey) {
     .then(r => { if (r.status === 401) throw new Error("Unauthorized"); setConnected(true); loadRecentTasks(); })
     .catch(() => { sessionStorage.removeItem(API_KEY_SLOT); apiKey = ""; setConnected(false); showAuth("Please reconnect with your current API key."); });
 } else showAuth();
+
+
+// PWA installation and offline app-shell support.
+let deferredInstallPrompt = null;
+const installButton = $("installButton");
+if (installButton) {
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    installButton.hidden = false;
+  });
+
+  installButton.addEventListener("click", async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    try { await deferredInstallPrompt.userChoice; } catch {}
+    deferredInstallPrompt = null;
+    installButton.hidden = true;
+  });
+
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    installButton.hidden = true;
+    showToast("ZERO AGENT installed successfully.");
+  });
+}
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js", { scope: "/" })
+      .catch((error) => console.warn("ZERO AGENT service worker registration failed:", error));
+  });
+}
