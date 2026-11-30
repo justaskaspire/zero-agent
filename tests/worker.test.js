@@ -8,6 +8,7 @@ import { createMemoryStore } from "../memory-store.js";
 import { createScholarlyResearchTool } from "../scholarly-research-tool.js";
 import { createPublicSearchFetch } from "../gateway-egress.js";
 import { buildEvidenceLedger } from "../evidence-ledger.js";
+import { auditAndAppendSources } from "../source-attribution.js";
 import { handleTelegramWebhook } from "../telegram.js";
 
 const API_KEY = "test-secret";
@@ -38,6 +39,19 @@ async function post(message, env = makeEnv()) {
     headers: { Authorization: `Bearer ${API_KEY}` }
   }), env);
 }
+
+
+test("source attribution converts valid evidence IDs into compact clickable Markdown references", () => {
+  const result = auditAndAppendSources("The result is supported [ev_alpha].", [{
+    source_id: "ev_alpha", title: "Official documentation", url: "https://example.org/docs",
+    provider: "web_search", year: 2026, excerpt: "Verified excerpt"
+  }]);
+  assert.match(result.result, /supported \[1\]\(https:\/\/example\.org\/docs\)/);
+  assert.match(result.result, /\*\*Sources\*\*/);
+  assert.match(result.result, /- \[1\]\(https:\/\/example\.org\/docs\) Official documentation/);
+  assert.equal(result.citation_audit.valid_ids[0], "ev_alpha");
+  assert.equal(result.result.includes("ev_alpha"), false);
+});
 
 test("agent execution timeout defaults allow longer AI tool calls", () => {
   assert.equal(DEFAULT_TASK_TIMEOUT_MS, 45_000);
