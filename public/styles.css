@@ -174,3 +174,9 @@
   .theme-toggle{min-width:40px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* PWA install action */
+.install-button{white-space:nowrap;padding:7px 11px;font-size:11px;min-height:36px}
+.install-button[hidden]{display:none}
+@media(max-width:420px){.install-button{padding:6px 8px;font-size:10px}.top-actions{gap:6px}.secure-label{display:none}}
