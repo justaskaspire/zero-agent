@@ -102,6 +102,7 @@ taskForm.addEventListener("submit", async (event) => {
   const key = sessionStorage.getItem("zero_agent_api_key");
   const historyForRequest = conversationHistory.slice(-MAX_HISTORY_MESSAGES);
   taskInput.value = "";
+  taskInput.style.height = "auto";
   taskInput.focus();
   runButton.disabled = true;
   runButton.querySelector("span").textContent = "…";
@@ -134,7 +135,10 @@ taskForm.addEventListener("submit", async (event) => {
     renderConversation();
     resultText.textContent = "";
   } catch (error) {
-    if (!taskInput.value) taskInput.value = message;
+    if (!taskInput.value) {
+      taskInput.value = message;
+      taskInput.dispatchEvent(new Event("input"));
+    }
     resultText.textContent = `Could not complete the request: ${error.message}`;
     if (/unauthorized/i.test(error.message)) {
       sessionStorage.removeItem("zero_agent_api_key");
