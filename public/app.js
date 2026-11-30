@@ -144,27 +144,40 @@ async function connectWithKey(key) {
   }
 }
 
+let sidebarProgress = 0;
+let sidebarDrag = null;
+let sidebarCloseTimer = 0;
+
+function setSidebarProgress(value) {
+  sidebarProgress = Math.max(0, Math.min(1, value));
+  sidebar.style.setProperty("--sidebar-progress", String(sidebarProgress));
+  sidebarBackdrop.style.opacity = String(sidebarProgress * 0.52);
+}
+
 function openSidebar() {
   if (!connected) return;
+  window.clearTimeout(sidebarCloseTimer);
   sidebarBackdrop.hidden = false;
   sidebar.inert = false;
   sidebar.setAttribute("aria-hidden", "false");
   menuButton.setAttribute("aria-expanded", "true");
-  requestAnimationFrame(() => {
-    sidebar.classList.add("is-open");
-    sidebarBackdrop.classList.add("is-visible");
-  });
+  sidebar.classList.remove("is-dragging");
+  sidebar.classList.add("is-open");
+  sidebarBackdrop.classList.add("is-visible");
+  setSidebarProgress(1);
 }
 
 function closeSidebar() {
-  sidebar.classList.remove("is-open");
-  sidebarBackdrop.classList.remove("is-visible");
+  window.clearTimeout(sidebarCloseTimer);
+  sidebar.classList.remove("is-open", "is-dragging");
+  sidebarBackdrop.classList.remove("is-visible", "is-dragging");
+  setSidebarProgress(0);
   sidebar.inert = true;
   sidebar.setAttribute("aria-hidden", "true");
   menuButton.setAttribute("aria-expanded", "false");
-  window.setTimeout(() => {
-    if (!sidebar.classList.contains("is-open")) sidebarBackdrop.hidden = true;
-  }, 240);
+  sidebarCloseTimer = window.setTimeout(() => {
+    if (!sidebar.classList.contains("is-open") && !sidebarDrag) sidebarBackdrop.hidden = true;
+  }, 280);
 }
 
 function startNewChat() {
@@ -285,22 +298,95 @@ taskForm.addEventListener("submit", async (event) => {
   }
 });
 
-let pointerStart = null;
-document.addEventListener("pointerdown", (event) => {
-  if (event.pointerType === "mouse") return;
-  pointerStart = { x: event.clientX, y: event.clientY };
-}, { passive: true });
+// Track the panel continuously while the user drags; settle open/closed on release.
+function sidebarWidth() {
+  return sidebar.getBoundingClientRect().width || Math.min(window.innerWidth * 0.86, 340);
+}
 
-document.addEventListener("pointerup", (event) => {
-  if (!pointerStart) return;
-  const dx = event.clientX - pointerStart.x;
-  const dy = event.clientY - pointerStart.y;
-  const startX = pointerStart.x;
-  pointerStart = null;
-  if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
-  if (sidebar.classList.contains("is-open") && dx < -55) closeSidebar();
-  else if (!sidebar.classList.contains("is-open") && startX < 28 && dx > 65) openSidebar();
-}, { passive: true });
+function beginSidebarDrag(event) {
+  if (event.pointerType === "mouse" || event.button !== 0 || !connected) return;
+  const isOpen = sidebar.classList.contains("is-open");
+  const onPanel = sidebar.contains(event.target);
+  const onBackdrop = event.target === sidebarBackdrop;
+  const fromLeftEdge = !isOpen && event.clientX <= 26;
+  if (!(isOpen && (onPanel || onBackdrop)) && !fromLeftEdge) return;
+
+  window.clearTimeout(sidebarCloseTimer);
+  if (!isOpen) {
+    sidebarBackdrop.hidden = false;
+    sidebar.inert = false;
+    sidebar.setAttribute("aria-hidden", "false");
+    sidebar.classList.add("is-open");
+    sidebarBackdrop.classList.add("is-visible");
+    setSidebarProgress(0);
+  }
+
+  sidebar.classList.add("is-dragging");
+  sidebarBackdrop.classList.add("is-dragging");
+  sidebarDrag = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    startProgress: isOpen ? sidebarProgress || 1 : 0,
+    lastX: event.clientX,
+    lastTime: performance.now(),
+    velocity: 0,
+    horizontal: false
+  };
+}
+
+function moveSidebarDrag(event) {
+  if (!sidebarDrag || event.pointerId !== sidebarDrag.pointerId) return;
+  const dx = event.clientX - sidebarDrag.startX;
+  const dy = event.clientY - sidebarDrag.startY;
+  if (!sidebarDrag.horizontal) {
+    if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
+    if (Math.abs(dy) > Math.abs(dx) * 1.15) {
+      cancelSidebarDrag();
+      return;
+    }
+    sidebarDrag.horizontal = true;
+  }
+  if (event.cancelable) event.preventDefault();
+  const width = sidebarWidth();
+  const progress = sidebarDrag.startProgress + dx / width;
+  setSidebarProgress(progress);
+  const now = performance.now();
+  const elapsed = Math.max(1, now - sidebarDrag.lastTime);
+  sidebarDrag.velocity = (event.clientX - sidebarDrag.lastX) / elapsed;
+  sidebarDrag.lastX = event.clientX;
+  sidebarDrag.lastTime = now;
+}
+
+function finishSidebarDrag(event, cancelled = false) {
+  if (!sidebarDrag || (event && event.pointerId !== sidebarDrag.pointerId)) return;
+  const drag = sidebarDrag;
+  sidebarDrag = null;
+  sidebar.classList.remove("is-dragging");
+  sidebarBackdrop.classList.remove("is-dragging");
+  const width = sidebarWidth();
+  const shouldOpen = !cancelled && (sidebarProgress >= 0.38 || drag.velocity > 0.45);
+  const shouldClose = !cancelled && (sidebarProgress <= 0.62 || drag.velocity < -0.45);
+  if (shouldOpen && !shouldClose) {
+    openSidebar();
+  } else if (shouldClose && !shouldOpen) {
+    closeSidebar();
+  } else if (sidebarProgress >= 0.5) {
+    openSidebar();
+  } else {
+    closeSidebar();
+  }
+}
+
+function cancelSidebarDrag() {
+  if (!sidebarDrag) return;
+  finishSidebarDrag(null, true);
+}
+
+document.addEventListener("pointerdown", beginSidebarDrag, { passive: true });
+document.addEventListener("pointermove", moveSidebarDrag, { passive: false });
+document.addEventListener("pointerup", (event) => finishSidebarDrag(event), { passive: true });
+document.addEventListener("pointercancel", (event) => finishSidebarDrag(event, true), { passive: true });
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && sidebar.classList.contains("is-open")) closeSidebar();
