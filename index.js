@@ -17,10 +17,6 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders() });
     }
 
-    if (request.method === "GET" && url.pathname === "/") {
-      return json({ ok: true, name: "ZERO AGENT", version: "0.2.0", status: "online", endpoint: "POST /api/agent" });
-    }
-
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ ok: true, status: "alive", version: "0.2.0" });
     }
@@ -44,6 +40,10 @@ export default {
     }
 
     if (url.pathname !== "/api/agent") {
+      // Serve the mobile PWA shell and static files through Workers Static Assets.
+      if (env.ASSETS && typeof env.ASSETS.fetch === "function") {
+        return env.ASSETS.fetch(request);
+      }
       return json({ ok: false, error: "Not found" }, 404);
     }
 
