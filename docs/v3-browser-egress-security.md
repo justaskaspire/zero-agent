@@ -1,67 +1,79 @@
-# ZERO AGENT V3 — Browser Egress Security Design
+# ZERO AGENT V3 — Browser and outbound egress security
 
-Status: **STAGE 2 BLOCKED — no IP-level enforcement is deployed or verified.**
+Status: **FREE SAFE BASELINE IMPLEMENTED; full browser isolation remains disabled and unverified.**
 
-This document records the security boundary required before unrestricted browser execution can be enabled in V3. It deliberately does not label hostname filtering as SSRF protection.
+## Decision: free-only architecture
 
-## Current implementation
+Use Cloudflare Workers VPC with `network_id = "cf1:network"` as the only outbound route for programmatic research HTTP requests. Workers VPC is documented as free on all Workers plans while in beta. A VPC Network binding with this network ID routes Worker `fetch()` calls through Cloudflare Gateway; no Cloudflare Tunnel or paid Container is needed for public Internet egress.
 
-The V3 branch uses Cloudflare Browser Run with:
+Official documentation:
+- Workers VPC overview and free beta status: https://developers.cloudflare.com/workers-vpc/
+- VPC Networks and public Internet egress: https://developers.cloudflare.com/workers-vpc/configuration/vpc-networks/
+- Gateway policy enforcement for Workers VPC: https://developers.cloudflare.com/changelog/post/2026-06-05-gateway-egress/
+- Browser Run guardrails: https://developers.cloudflare.com/browser-run/features/guardrails/
+- Browser Run outbound Workers: https://developers.cloudflare.com/browser-run/features/outbound-workers/
 
-- URL scheme, credentials, port, hostname, and task allowlist validation in `browser-tool.js`.
-- Browser Run session `guardrails.allowedDomains`.
-- Playwright request routing as defense in depth.
-- Link and redirect validation, isolated sessions, and cleanup.
+## Implemented in the V3 branch
 
-These controls are useful but are not an IP-level egress boundary. Cloudflare's Browser Run guardrails are documented as hostname restrictions for HTTP and HTTPS requests. The docs do not promise resolved-destination IP validation or connection-time IP pinning. Playwright routing is application-level request filtering and cannot prove that the browser's underlying network connection used a validated public IP.
+1. Added `gateway-egress.js`:
+   - Requires the explicit `EGRESS` binding.
+   - Never falls back to global `fetch()`.
+   - Allows HTTPS only, standard port only, no embedded credentials.
+   - Restricts programmatic research requests to fixed providers: Wikipedia, Crossref, Europe PMC, Tavily, and DuckDuckGo Lite.
+   - Forces manual redirect handling and rejects 3xx responses.
+   - Fails closed when the binding is absent.
 
-## Verified platform constraints
+2. Updated `tool-registry.js`:
+   - Wikipedia, scholarly, and general web research tools are registered only when the Gateway binding exists (or when a fetch implementation is explicitly injected by unit tests).
+   - All production research HTTP requests use the Gateway fetch wrapper.
+   - No unguarded global-fetch fallback remains in the production registry.
 
-1. Browser Run guardrails restrict hostnames, not documented destination IP ranges:
-   https://developers.cloudflare.com/browser-run/features/guardrails/
-2. Browser Run `outboundByHost` is not a universal HTTPS boundary. Unmapped traffic uses the browser's normal network path, and HTTPS is not routed through the outbound Worker:
-   https://developers.cloudflare.com/browser-run/features/outbound-workers/
-3. Cloudflare Workers TCP sockets expose hostname/port connection parameters, but the documented API does not provide a verified way to resolve an arbitrary hostname, pin the validated IP, and separately preserve the original hostname for TLS SNI and certificate verification:
-   https://developers.cloudflare.com/workers/runtime-apis/tcp-sockets/
-4. Cloudflare Containers can start with `enableInternet: false`, intercept HTTP and HTTPS egress, and deny all non-intercepted/non-HTTP traffic. HTTPS interception uses a Cloudflare-provided ephemeral CA and a WorkerEntrypoint:
-   https://developers.cloudflare.com/containers/configuration/outbound-traffic/
-5. Workers VPC can route Worker fetches through Cloudflare Gateway using a `cf1:network` binding. Gateway DNS, HTTP, and Network policies apply to that Worker egress:
-   https://developers.cloudflare.com/workers-vpc/configuration/vpc-networks/
-6. Gateway Network policies support destination-IP selectors and CIDR matching:
-   https://developers.cloudflare.com/cloudflare-one/traffic-controls/network-policies/
-7. Cloudflare's current Containers pricing documentation says Containers are included with the $5/month Workers Paid plan and lists no Free-tier container compute allowance:
-   https://developers.cloudflare.com/containers/platform/pricing/
+3. Updated `wrangler.preview.toml`:
+   - Added the free Workers VPC binding `EGRESS` with `network_id = "cf1:network"`.
+   - Production `wrangler.toml`, production Worker, and production D1 are unchanged.
 
-## Candidate architecture — not yet implemented or accepted as release-safe
+4. Updated `index.js` readiness reporting:
+   - Reports browser execution as disabled.
+   - Reports whether secure research egress is configured.
+   - Reports web search as disabled if the Gateway binding is absent.
 
-The strongest Cloudflare-native candidate identified so far is to replace Browser Run as the browser network runtime with a browser process inside a Cloudflare Container, and force all of that container's outbound HTTP/S through a trusted Worker egress handler:
+5. Updated browser registry tests and added `tests/gateway-egress.test.js`:
+   - Missing binding fails closed.
+   - Only the fixed provider allowlist and HTTPS standard port are accepted.
+   - Redirects are rejected.
+   - Browser Run tools are not exposed.
 
-1. Run Chromium/Playwright inside a container with `enableInternet: false`.
-2. Register catch-all HTTP and HTTPS outbound interception before starting the container. Do not allow direct Internet egress or arbitrary non-HTTP traffic.
-3. The trusted intercept handler validates scheme, hostname, port, URL credentials, redirect behavior, and task policy.
-4. The handler forwards requests only through a Workers VPC binding configured with `network_id = "cf1:network"`; it must never silently fall back to global `fetch()`.
-5. Configure Cloudflare Gateway DNS and Network policies to block loopback, RFC1918, link-local, carrier-grade NAT, IPv6 loopback, IPv6 unique-local, IPv6 link-local, multicast, unspecified, documentation/reserved and metadata destinations. The exact complete CIDR set must be reviewed against authoritative IANA registries and Cloudflare-reserved ranges.
-6. Configure Gateway proxying and verify that the policies match traffic from Workers VPC. A missing binding, missing Gateway proxy, policy error, or unrecognized traffic source must fail closed.
-7. Handle redirects manually: revalidate each redirect target and ensure the next connection still passes through the same egress boundary. Do not forward credentials across origins.
-8. Test DNS rebinding with controlled hostnames that return public addresses first and private/reserved addresses on later lookups. Test both HTTP and HTTPS, redirects, subresources, iframes, images, scripts, WebSockets, alternate IP encodings, IPv4-mapped IPv6, and connection retries.
-9. Capture Gateway logs and assert that blocked destinations were denied at the destination-IP policy layer, not merely rejected by browser JavaScript.
+## Browser execution: deliberately disabled
 
-This is a candidate design, not a security guarantee. In particular, the exact behavior of Gateway's resolved-IP enforcement for Workers VPC traffic under DNS rebinding, and full coverage of browser traffic through the container intercept chain, must be proven with live tests before release.
+Browser Run hostname guardrails and Playwright request routing are not destination-IP enforcement. Browser Run's documented outbound Worker feature does not cover HTTPS as a universal network boundary. The browser's underlying DNS resolution and connection path cannot be proven to obey Gateway policies merely by routing Worker `fetch()` calls through the EGRESS binding.
 
-## Cost and authorization constraint
+Therefore `browser_open`, `browser_task`, and `browser_visual_inspect` are intentionally not registered in the V3 runtime. The implementation files remain for future work, but no model task can invoke them. Do not re-enable these tools based on hostname allowlisting alone.
 
-Cloudflare's Containers pricing page currently describes Containers as part of the $5/month Workers Paid plan, with metered usage beyond included allowances. No paid plan or additional service has been enabled by this work. Do not migrate the browser runtime to Containers or incur charges without the user's explicit approval.
+## Required Cloudflare account setup (free)
 
-## Release gate
+The preview binding requires:
+- A Cloudflare Zero Trust organization.
+- Gateway enabled and its proxy enabled for HTTP and Network policies.
+- Gateway policies that deny private, loopback, link-local, metadata, reserved, and other non-public destination ranges, including IPv4 and IPv6.
+- A specific policy for Workers VPC egress, with the traffic source verified in Gateway logs.
 
-Stage 2 may be marked complete only when all of the following are true:
+The code and Wrangler binding do not create or prove these account-level policies. Do not assume that a configured VPC binding alone blocks private destinations.
 
-- A full browser runtime is demonstrably forced through the egress boundary.
-- No browser traffic can bypass the boundary over HTTP, HTTPS, WebSocket, alternate ports, DNS, redirects, retries, or subresources.
-- Destination IP restrictions are enforced at connection time, including after DNS changes.
-- Public destinations continue to work with valid TLS hostname/SNI and certificate verification.
-- Adversarial SSRF and DNS-rebinding tests pass in a live isolated environment.
-- Fail-closed behavior is demonstrated when Gateway, the VPC binding, or policy evaluation is unavailable.
-- The implementation, deployment configuration, and tests are reviewed and CI is green.
+## Live verification still required
 
-Until then, retain the current restrictions and do not describe V3 browser execution as SSRF-proof. Production V2 must remain untouched.
+Before claiming the egress path is secure, deploy only the isolated V3 preview and verify:
+- A known public HTTPS provider succeeds through `env.EGRESS.fetch()`.
+- Private IPv4, loopback, link-local, metadata, IPv6 loopback, ULA, IPv6 link-local, multicast, unspecified, documentation, and reserved destinations are denied by Gateway.
+- Hostnames that alternate between public and prohibited DNS answers are denied after the prohibited answer is returned.
+- Gateway logs show the request as Workers VPC traffic and show the expected deny policy.
+- Redirects are rejected by the application; no code follows them outside the Gateway binding.
+- Missing EGRESS binding fails closed and web research tools are absent.
+- Preview CI and deployment tests pass.
+
+The fixed-host request allowlist reduces the research fetch surface. It does not replace destination-IP policy enforcement. DNS-rebinding protection is not claimed until the live adversarial tests pass.
+
+## Release decision
+
+**Safe subset:** implemented in source and preview configuration; no paid services; production V2 untouched.
+
+**Stage 2 release gate:** not fully passed. The browser is disabled, and Cloudflare account Gateway policy configuration plus live destination-IP/DNS-rebinding verification remain outstanding. If those checks cannot be performed, V3 may ship only with browser execution disabled and research egress explicitly marked unavailable/unverified.
