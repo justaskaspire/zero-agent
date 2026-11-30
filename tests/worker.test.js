@@ -113,7 +113,7 @@ test("agent route enforces rate limiting", async () => {
 });
 
 test("agent route reports missing AI binding", async () => {
-  const response = await post("hello", makeEnv({ AI: undefined }));
+  const response = await post("Explain something", makeEnv({ AI: undefined }));
   assert.equal(response.status, 503);
 });
 
@@ -175,7 +175,7 @@ test("division by zero produces a generic server error", async () => {
 
 test("malformed model output produces a generic server error", async () => {
   const env = makeEnv({ AI: { run: async () => ({ response: "not JSON" }) } });
-  const response = await post("hello", env);
+  const response = await post("Explain something", env);
   assert.equal(response.status, 500);
   assert.equal("detail" in await response.json(), false);
 });
