@@ -117,7 +117,7 @@ export async function verifyEvidenceClaims(answer, evidenceLedger, {
 }
 
 function normalizeEvidenceText(value) {
-  return String(value || "").normalize("NFKC").replace(/\\s+/g, " ").trim().toLowerCase();
+  return String(value || "").normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
 }
 
 function parseJson(text) {
