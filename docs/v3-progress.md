@@ -1,15 +1,15 @@
 # ZERO AGENT V3 development progress
 
-Last updated: 2026-11-29
+Last updated: 2026-11-30
 
 ## Branch and release boundary
 
 - Repository: `justaskaspire/zero-agent`
 - Development branch: `feature/v3-autonomous-research`
 - Development head is tracked by the branch ref; check the GitHub branch for the exact current SHA.
-- PR #1 targets the deployed v2.0.0 branch `experiment/phase-1-usability`; it remains open and unmerged.
-- `main` and the production branch have not been modified by this V3 work.
-- The user has now explicitly authorized continuing through V3.0 production deployment. No production merge, D1 migration, or deployment has yet occurred.
+- PR #1 was merged into `experiment/phase-1-usability` on 2026-11-30 (merge commit `d53376181400e5fc5396a9f61dd41b6dbeaf0fd1`).
+- `main` remains unchanged. The production branch now contains the V3.0.0 controlled test deployment.
+- The user explicitly authorized a controlled V3.0.0 production test deployment. It is deployed; this is not a claim that all V3 features are complete.
 
 ## Implementation status
 
@@ -39,25 +39,25 @@ Last updated: 2026-11-29
 - GitHub Actions run `46236341793` passed on commit `0f9293ff689f7ddfdccc21c2a35f5519b21011ab`. The job completed dependency installation, frontend JavaScript syntax validation, and the full `npm test` suite.
 - That suite includes 125 tests; the earlier intermediate commits `aef8649` and `a561abe` failed due to a temporary regression in URL validation. The bug was fixed in `07047f1`; subsequent CI passed.
 - Mocked Browser Run tests are not live Cloudflare Browser Run tests.
-- The isolated preview has now verified a no-key DuckDuckGo Lite search request, Browser Run navigation/click/extraction, and Workers AI screenshot inspection. No production D1 operation, Cron execution, or production deployment has been performed in this continuation.
+- Earlier isolated-preview results are not production acceptance. The production V3.0.0 test deployment is recorded in the section at the end of this document; no production D1 migration was run.
 - No production D1 migration is currently planned; existing migrations `0001` through `0004` are the known baseline and must be checked remotely before any migration decision.
-- Package and Worker version strings remain `2.0.0`; the V3 release version must be changed only after acceptance gates pass.
+- Package and Worker version strings are `3.0.0` in the production test deployment.
 
-## Remaining path to V3.0
+## Remaining path to full V3.0 feature acceptance
 
 1. Complete security and integration tests, including prompt injection, redirect and browser boundary cases.
 2. Finish browser and research provider live verification in the configured Cloudflare account.
 3. Complete the user-visible Android research workspace and webpage visual inspection; keep document-upload parsing deferred unless a tested free, bounded client-side path is available.
 4. Verify D1 job/checkpoint behavior and define safe cancellation/retention behavior.
 5. Run the complex-task acceptance suite: autonomous plan, multi-source research, guarded navigation, text/image inspection, evidence-backed synthesis, recovery, and honest partial-completion reporting.
-6. Prepare the V3 release workflow and version checks; keep production protected until all gates pass.
-7. Merge the reviewed release candidate into `experiment/phase-1-usability`, deploy through the guarded GitHub Actions workflow, then verify health, readiness, API authentication, research and browser capabilities.
+6. Finish the release workflow and formal release/tag only after full feature acceptance.
+7. Re-enable research and browser only after verified Gateway egress, IP-level SSRF controls, and live adversarial tests. The current production test build intentionally keeps both disabled.
 
 ## Cost and safety boundaries
 
 - Prefer existing free-tier services. Do not enable paid usage or upgrade plans.
 - Keep secrets in Cloudflare settings/GitHub secrets, never in source or chat.
-- The production deployment is authorized by the user's latest instruction, but must wait until release gates and deployment configuration are verified.
+- The user authorized a controlled test deployment before full feature acceptance. Keep the missing security boundaries disabled; do not describe this test build as a fully accepted feature-complete release.
 - Do not run D1 migrations unless a schema change is actually required and remote migration status is checked first.
 
 
@@ -439,3 +439,18 @@ The six remaining workstreams are being advanced in parallel. This section recor
 - Evidence-ledger provenance now preserves the actual fallback provider instead of incorrectly labelling it Tavily.
 - Added regression tests for provider bot-check fallback, empty-result fallback, cancellation, and source-provider provenance. CI on the exact resulting head is pending.
 - This improves graceful degradation but does **not** establish reliable general web search. No free independent general-search API with verified terms and stable access was confirmed; paid providers/keys were not added.
+
+
+## Controlled production test deployment — 2026-11-30
+
+- Status: **deployed successfully** to `https://zero-agent.justaskaspire.workers.dev/`.
+- Version: `3.0.0`.
+- Production deployment commit: `745d959f2e3b21425f4aaf557e4785ffddbff18b`.
+- Cloudflare Worker Version ID: `602b5676-a353-4c34-9785-f4aacf05c14d`.
+- GitHub Actions deployment run: `46371185165` (success).
+- Automated suite: 181/181 tests passed; frontend JavaScript syntax check passed.
+- Post-deploy checks passed: `/health` reports V3.0.0; `/ready` reports ready, persistence true, browser false, research egress false; unauthenticated `POST /api/agent` returns HTTP 401.
+- No production D1 migration was run. The read-only migration inspection returned Cloudflare API error 7403 (the deployment token lacks D1 query authorization); that inspection was allowed to continue because no V3 migration is planned. The Worker readiness D1 `SELECT 1` probe passed, but full production table-by-table and Cron recovery acceptance remains outstanding.
+- Cloudflare Access service-token secrets were absent from GitHub Actions. The test deployment therefore retains the app-level Bearer API key and rate limiter, but does **not** have Cloudflare Access protection verified. The static UI and health/readiness metadata are publicly reachable; protected API operations require the existing `AGENT_API_KEY`. This is not full URL-level privacy.
+- Browser Run tools are not registered and external research tools are not registered because production has no verified secure `EGRESS` binding. These capabilities must remain disabled until the Gateway/VPC boundary is configured and tested.
+- No GitHub stable release/tag has been created. Treat this as a deployed V3.0.0 test build pending Jay's hands-on acceptance and remaining security work.
