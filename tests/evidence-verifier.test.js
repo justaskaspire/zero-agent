@@ -15,13 +15,14 @@ test("evidence verifier normalizes claims and filters invented source IDs", asyn
     AI: { run: async () => ({ response: JSON.stringify({ claims: [{
       claim: "The system completed 12 tests successfully.",
       status: "supported",
-      supporting_source_ids: ["ev_known1", "ev_fake999"],
+      supporting_excerpts: [{ source_id: "ev_known1", excerpt: "The system completed 12 tests successfully." }, { source_id: "ev_fake999", excerpt: "invented" }],
       explanation: "The excerpt directly states the test count and outcome."
     }] }) }) }
   });
   assert.equal(verify.status, "assessed");
   assert.equal(verify.claims.length, 1);
   assert.deepEqual(verify.claims[0].supporting_source_ids, ["ev_known1"]);
+  assert.equal(verify.claims[0].supporting_excerpts[0].excerpt, "The system completed 12 tests successfully.");
   assert.equal(verify.counts.supported, 1);
   assert.match(verify.note, /not independent proof/);
 });
@@ -31,7 +32,7 @@ test("evidence verifier does not upgrade unknown statuses to supported", async (
     AI: { run: async () => ({ response: JSON.stringify({ claims: [{
       claim: "Claim",
       status: "certain",
-      supporting_source_ids: ["ev_known1"]
+      supporting_excerpts: [{ source_id: "ev_known1", excerpt: "The system completed 12 tests successfully." }]
     }] }) }) }
   });
   assert.equal(verify.claims[0].status, "unclear");
@@ -58,7 +59,7 @@ test("evidence verifier downgrades supported claims without excerpt-backed citat
     AI: { run: async () => ({ response: JSON.stringify({ claims: [{
       claim: "A claim based only on a title.",
       status: "supported",
-      supporting_source_ids: ["ev_title1"]
+      supporting_excerpts: [{ source_id: "ev_title1", excerpt: "Relevant title" }]
     }] }) }) }
   });
   assert.equal(verify.claims[0].status, "unclear");
@@ -82,7 +83,7 @@ test("evidence verifier cannot cite a discovery-only snippet when original evide
     AI: { run: async () => ({ response: JSON.stringify({ claims: [{
       claim: "A claim attributed only to a search snippet.",
       status: "supported",
-      supporting_source_ids: ["ev_discovery_only"]
+      supporting_excerpts: [{ source_id: "ev_discovery_only", excerpt: "A search snippet that repeats the claim." }]
     }] }) }) }
   });
   assert.equal(verify.status, "assessed");
@@ -187,7 +188,10 @@ test("evidence verifier preserves explicit contradicted status and cited conflic
     AI: { run: async () => ({ response: JSON.stringify({ claims: [{
       claim: "The policy started in 2025.",
       status: "contradicted",
-      supporting_source_ids: ["ev_a", "ev_b"],
+      supporting_excerpts: [
+        { source_id: "ev_a", excerpt: "The policy started in 2024." },
+        { source_id: "ev_b", excerpt: "The policy started in 2025." }
+      ],
       explanation: "The supplied original-source excerpts state different start years."
     }] }) }) }
   });
@@ -195,4 +199,27 @@ test("evidence verifier preserves explicit contradicted status and cited conflic
   assert.equal(verify.counts.contradicted, 1);
   assert.equal(verify.claims[0].status, "contradicted");
   assert.deepEqual(verify.claims[0].supporting_source_ids, ["ev_a", "ev_b"]);
+});
+
+test("evidence verifier rejects fabricated or paraphrased supporting excerpts", async () => {
+  const verify = await verifyEvidenceClaims("A factual claim.", evidence, {
+    AI: { run: async () => ({ response: JSON.stringify({ claims: [{
+      claim: "A factual claim.", status: "supported",
+      supporting_excerpts: [{ source_id: "ev_known1", excerpt: "The system passed 100 tests." }]
+    }] }) }) }
+  });
+  assert.equal(verify.claims[0].status, "unclear");
+  assert.deepEqual(verify.claims[0].supporting_source_ids, []);
+  assert.deepEqual(verify.claims[0].supporting_excerpts, []);
+});
+
+test("evidence verifier accepts whitespace-normalized exact excerpt quotes", async () => {
+  const verify = await verifyEvidenceClaims("Twelve tests passed.", evidence, {
+    AI: { run: async () => ({ response: JSON.stringify({ claims: [{
+      claim: "The system completed 12 tests successfully.", status: "supported",
+      supporting_excerpts: [{ source_id: "ev_known1", excerpt: "The system completed 12 tests\\n successfully." }]
+    }] }) }) }
+  });
+  assert.equal(verify.claims[0].status, "supported");
+  assert.deepEqual(verify.claims[0].supporting_source_ids, ["ev_known1"]);
 });
