@@ -52,7 +52,7 @@ User-uploaded PDF, DOCX, XLSX, PPTX parsing and scanned-document OCR are not req
 - [ ] Only user-approved memory is stored.
 - [ ] Retrieval is relevant to the current task and memory content is never treated as instructions.
 - [ ] D1 history, jobs, approvals and checkpoints survive Worker restarts.
-- [ ] Retry/claim behavior is idempotent where possible; external side effects are never described as exactly-once without proof. Approval recovery currently has a duplicate-note risk if a stale processing lease is reclaimed after the note write; make the note write idempotent on approval ID and test it.
+- [x] Retry/claim behavior is fenced and idempotent where implemented; approved `save_note` uses a deterministic approval/task idempotency key and conflict-ignore write, with regression coverage. This guarantee does not extend to future side-effect tools. External side effects are never described as exactly-once without proof.
 - [x] Pending-job cancellation and cooperative running-job cancellation are implemented with regression tests. A running task observes cancellation at its next durable checkpoint; an already-running bounded provider/browser operation may finish first. This is not hard interruption. No automatic retention/cleanup policy is enabled.
 - [ ] Workflows are adopted only if they improve reliability within the user's cost constraints.
 
@@ -112,3 +112,29 @@ User-uploaded PDF, DOCX, XLSX, PPTX parsing and scanned-document OCR are not req
 - [x] Regression tests cover private/local names, IPv4 and IPv6 literals, alternate numeric IPv4 encodings, credentials, unsupported schemes, non-default ports, trailing-dot/suffix bypasses, and allowlist enforcement.
 - [ ] **Not proven:** DNS resolution safety, DNS rebinding resistance, destination-IP pinning, and provider-side rejection of private/reserved IP destinations. Cloudflare Browser Run hostname guardrails are not evidence of IP-level enforcement.
 - [ ] Therefore Stage 2 is **partially complete, not release-cleared**. Do not deploy an unrestricted browser capability to production until the IP-level egress gap is closed or browsing is disabled.
+
+
+### Cloudflare egress feasibility decision — 2026-11-30
+
+Official Cloudflare documentation was rechecked before selecting an implementation:
+
+- Browser Run guardrails restrict HTTP/HTTPS requests by hostname. The documented policy does not establish destination-IP validation, DNS-rebinding resistance, or connection-time IP pinning.
+- Browser Run `outboundByHost` is not a universal proxy: it applies only to explicitly mapped hostnames, supports HTTP requests only, and HTTPS requests use the browser's normal network path. Other hostnames also use the normal path. Guardrails do not apply to mapped requests or to fetches performed by the outbound Worker itself.
+- Workers TCP sockets expose `connect({ hostname, port }, { secureTransport })`. The published API describes hostname-based connection and TLS modes, but does not document a supported way to resolve A/AAAA records, validate and pin a selected IP, then perform TLS using that pinned IP while independently setting and verifying the original hostname as SNI/certificate identity.
+- Browser Run's documented launch options include guardrails and per-host outbound routing; no general browser HTTP/HTTPS proxy option is documented.
+
+Decision:
+- [x] Cloudflare Browser Run guardrails alone are insufficient as the SSRF boundary.
+- [x] `outboundByHost` alone is insufficient because it cannot intercept all HTTPS and unmapped traffic.
+- [x] A DNS preflight followed by ordinary `fetch(hostname)` is not accepted as IP pinning because the later connection may resolve independently.
+- [ ] No Cloudflare-only, end-to-end IP-pinned egress design has been verified for all Browser Run traffic.
+- [ ] Do not implement a speculative socket gateway or claim it is secure without proving DNS resolution, IP pinning, TLS hostname verification, redirects, and complete browser traffic coverage.
+- [ ] Production browser execution remains blocked until a verified universal egress boundary exists. Otherwise the only safe fallback is to disable external Browser Run traffic, which would remove a core V3 capability and is not considered functional V3 acceptance.
+
+The next viable architecture is a dedicated egress proxy/browser environment with enforceable network-level egress policy, provided its cost and hosting are acceptable. No paid service has been selected or provisioned.
+
+Official references:
+- Cloudflare Browser Run guardrails: https://developers.cloudflare.com/browser-run/features/guardrails/
+- Cloudflare Browser Run outbound Workers: https://developers.cloudflare.com/browser-run/features/outbound-workers/
+- Cloudflare Browser binding API: https://developers.cloudflare.com/browser-run/reference/browser-binding-api/
+- Cloudflare Workers TCP sockets: https://developers.cloudflare.com/workers/runtime-apis/tcp-sockets/
