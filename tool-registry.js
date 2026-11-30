@@ -167,7 +167,7 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = n
           { role: "user", content: "Goal/subtask: " + input + "\nAvailable prerequisite results: " + prior }
         ],
         temperature: 0.2,
-        max_tokens: 700,
+        max_completion_tokens: (() => { const configured = Number.parseInt(env.MAX_ANSWER_TOKENS, 10); return Number.isFinite(configured) ? Math.min(16_384, Math.max(256, configured)) : 16_384; })(),
         chat_template_kwargs: { enable_thinking: false }
       });
       const result = typeof response === "string" ? response : (
