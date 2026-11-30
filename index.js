@@ -179,7 +179,7 @@ function getQuickReply(message) {
     .toLowerCase()
     .trim()
     .replace(/[.!?,;:]+$/g, "")
-    .replace(/\\s+/g, " ");
+    .replace(/\s+/g, " ");
 
   const replies = new Map([
     ["hi", "Hey! 👋 What can I help you with?"],
