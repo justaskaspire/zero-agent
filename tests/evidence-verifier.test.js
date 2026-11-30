@@ -205,7 +205,7 @@ test("evidence verifier rejects fabricated or paraphrased supporting excerpts", 
   const verify = await verifyEvidenceClaims("A factual claim.", evidence, {
     AI: { run: async () => ({ response: JSON.stringify({ claims: [{
       claim: "A factual claim.", status: "supported",
-      supporting_excerpts: [{ source_id: "ev_known1", excerpt: "The system completed 12 tests\n successfully." }]
+      supporting_excerpts: [{ source_id: "ev_known1", excerpt: "The system completed twelve tests successfully." }]
     }] }) }) }
   });
   assert.equal(verify.claims[0].status, "unclear");
@@ -217,7 +217,7 @@ test("evidence verifier accepts whitespace-normalized exact excerpt quotes", asy
   const verify = await verifyEvidenceClaims("Twelve tests passed.", evidence, {
     AI: { run: async () => ({ response: JSON.stringify({ claims: [{
       claim: "The system completed 12 tests successfully.", status: "supported",
-      supporting_excerpts: [{ source_id: "ev_known1", excerpt: "The system completed 12 tests\\n successfully." }]
+      supporting_excerpts: [{ source_id: "ev_known1", excerpt: "The system completed 12 tests\n successfully." }]
     }] }) }) }
   });
   assert.equal(verify.claims[0].status, "supported");
