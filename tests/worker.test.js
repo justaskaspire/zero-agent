@@ -152,3 +152,31 @@ test("rate limiter errors fail closed", async () => {
   assert.equal(response.status, 503);
   assert.equal("detail" in await response.json(), false);
 });
+
+
+test("session endpoint accepts valid API key without invoking AI", async () => {
+  const env = makeEnv({ AI: { run: async () => { throw new Error("AI should not be called"); } } });
+  const response = await worker.fetch(makeRequest("/api/session", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + API_KEY }
+  }), env);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, authenticated: true, agent: "ZERO AGENT" });
+});
+
+test("session endpoint rejects invalid API key", async () => {
+  const response = await worker.fetch(makeRequest("/api/session", {
+    method: "POST",
+    headers: { Authorization: "Bearer wrong-key" }
+  }), makeEnv());
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).error, "Unauthorized");
+});
+
+test("session endpoint rejects missing API key configuration", async () => {
+  const response = await worker.fetch(makeRequest("/api/session", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + API_KEY }
+  }), makeEnv({ AGENT_API_KEY: undefined }));
+  assert.equal(response.status, 503);
+});
