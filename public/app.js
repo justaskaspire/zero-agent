@@ -7,24 +7,58 @@ const taskInput = $("taskInput");
 const resultPanel = $("resultPanel");
 const resultText = $("resultText");
 const connectionState = $("connectionState");
-let connected = Boolean(sessionStorage.getItem("zero_agent_api_key"));
+let connected = false;
 
-function updateConnection() {
-  connectionState.textContent = connected ? "Key saved for this browser session." : "Not connected";
+function updateConnection(message) {
+  connectionState.textContent = message || (connected ? "Connected to Zero Agent." : "Not connected");
   connectionState.classList.toggle("connected", connected);
+  $("connectCard").hidden = connected;
+  $("workspace").hidden = !connected;
   runButton.disabled = !connected;
 }
+
+async function connectWithKey(key) {
+  connectionState.textContent = "Verifying API key…";
+  connectButton.disabled = true;
+  connectButton.textContent = "Checking…";
+  try {
+    const response = await fetch("/api/session", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + key }
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || payload.authenticated !== true) {
+      throw new Error(payload.error || "Authentication failed (" + response.status + ")");
+    }
+    sessionStorage.setItem("zero_agent_api_key", key);
+    connected = true;
+    apiKeyInput.value = "";
+    updateConnection("Connected successfully. Your agent is ready.");
+  } catch (error) {
+    sessionStorage.removeItem("zero_agent_api_key");
+    connected = false;
+    updateConnection(error.message === "Unauthorized" ? "Invalid API key. Check it and try again." : error.message);
+  } finally {
+    connectButton.disabled = false;
+    connectButton.textContent = "Connect";
+  }
+}
+
 connectButton.addEventListener("click", () => {
   const key = apiKeyInput.value.trim();
   if (!key) {
     connectionState.textContent = "Paste your API key first.";
     return;
   }
-  sessionStorage.setItem("zero_agent_api_key", key);
-  apiKeyInput.value = "";
-  connected = true;
-  updateConnection();
+  connectWithKey(key);
 });
+
+$("disconnectButton").addEventListener("click", () => {
+  sessionStorage.removeItem("zero_agent_api_key");
+  connected = false;
+  updateConnection("Disconnected. Your key was cleared from this session.");
+});
+
 $("toggleKey").addEventListener("click", () => {
   const showing = apiKeyInput.type === "text";
   apiKeyInput.type = showing ? "password" : "text";
@@ -55,7 +89,9 @@ taskForm.addEventListener("submit", async (event) => {
     if (/unauthorized/i.test(error.message)) {
       sessionStorage.removeItem("zero_agent_api_key");
       connected = false;
-      updateConnection();
+      const savedKey = sessionStorage.getItem("zero_agent_api_key");
+if (savedKey) connectWithKey(savedKey);
+else updateConnection("Not connected.");
     }
   } finally {
     runButton.disabled = !connected;
