@@ -11,6 +11,7 @@ on:
     branches:
       - main
       - experiment/phase-1-usability
+      - feature/v3-autonomous-research
 
 permissions:
   contents: read
