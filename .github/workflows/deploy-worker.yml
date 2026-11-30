@@ -78,7 +78,7 @@ jobs:
             https://zero-agent.justaskaspire.workers.dev/health |
             node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.version!=="3.0.0")process.exit(1);});'
 
-      - name: Verify deployed V3.0 readiness endpoint through Cloudflare Access
+      - name: Verify V3 test-mode readiness through Cloudflare Access
         env:
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
@@ -87,4 +87,4 @@ jobs:
             -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
             -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
             https://zero-agent.justaskaspire.workers.dev/ready |
-            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.status!=="ready"||x.version!=="3.0.0"||!x.features?.browser||!x.features?.persistence)process.exit(1);});'
+            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.status!=="ready"||x.version!=="3.0.0"||x.features?.browser!==false||x.features?.research_egress!==false||!x.features?.persistence)process.exit(1);});'
