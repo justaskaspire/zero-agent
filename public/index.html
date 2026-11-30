@@ -13,7 +13,9 @@
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <div class="brand"><span class="brand-mark">Z</span><span>ZERO<span class="brand-light"> AGENT</span></span></div>
-      <button class="new-chat" id="newChat">＋ <span>New chat</span></button>
+      <button class="new-chat" id="newChat"><span class="new-chat-plus">＋</span><span>New chat</span><kbd>Ctrl K</kbd></button>
+      <label class="sidebar-search"><span aria-hidden="true">⌕</span><input id="historySearch" type="search" placeholder="Search saved tasks" autocomplete="off" aria-label="Search saved tasks"></label>
+      <div class="recent-section"><div class="recent-heading">RECENT TASKS</div><div class="recent-list" id="recentChats"><p class="recent-empty">Connect to load saved tasks</p></div></div>
       <div class="side-label">WORKSPACE</div>
       <button class="nav-item active" data-panel="chat"><span>◈</span> Chat</button>
       <button class="nav-item" data-panel="history"><span>◷</span> History</button>
@@ -32,7 +34,7 @@
       <header class="topbar">
         <button class="mobile-menu" id="mobileMenu" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">☰</button>
         <div class="top-title" id="topTitle">Chat <span class="version">v2.0.0</span></div>
-        <div class="top-actions"><span class="secure-label">● PRIVATE SESSION</span><button class="icon-button" id="logoutButton" title="Disconnect" aria-label="Disconnect">↪</button></div>
+        <div class="top-actions"><span class="secure-label">● PRIVATE SESSION</span><button class="icon-button theme-toggle" id="themeToggle" title="Toggle appearance" aria-label="Switch to light theme">◐</button><button class="icon-button" id="logoutButton" title="Disconnect" aria-label="Disconnect">↪</button></div>
       </header>
 
       <section class="view chat-view" id="chatView">
