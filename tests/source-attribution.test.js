@@ -65,3 +65,18 @@ test("source attribution leaves answers unchanged when there is no evidence", ()
   assert.equal(output.result, "General answer.");
   assert.equal(output.citation_audit.sources_available, 0);
 });
+
+
+test("source appendix includes cited records even when they appear after the first eight", () => {
+  const records = Array.from({ length: 12 }, (_, index) => ({
+    source_id: "ev_source" + String(index).padStart(2, "0"),
+    provider: "Research provider",
+    title: "Research source " + index,
+    excerpt: "Evidence excerpt " + index + ".",
+    url: "https://example.org/source-" + index
+  }));
+  const output = auditAndAppendSources("Claim [ev_source11].", records);
+  assert.deepEqual(output.citation_audit.valid_ids, ["ev_source11"]);
+  assert.match(output.result, /Research source 11/);
+  assert.match(output.result, /https:\/\/example\.org\/source-11/);
+});
