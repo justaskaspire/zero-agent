@@ -47,3 +47,46 @@ export function createGatewayFetch(egressBinding) {
 }
 
 export const SECURE_EGRESS_REQUIRED_PROVIDERS = [...ALLOWED_HOSTS];
+
+// Public search uses fixed provider endpoints and never accepts a user-supplied URL.
+// This remains safe without a separate Gateway binding because the only reachable
+// hosts are hard-coded search providers; redirects are always rejected.
+const PUBLIC_SEARCH_HOSTS = new Set([
+  "api.tavily.com",
+  "lite.duckduckgo.com",
+  "duckduckgo.com",
+  "en.wikipedia.org"
+]);
+
+export function createPublicSearchFetch(egressBinding = null, fetchImpl = fetch) {
+  const gatewayFetch = egressBinding && typeof egressBinding.fetch === "function"
+    ? createGatewayFetch(egressBinding)
+    : null;
+
+  return async function publicSearchFetch(input, init = {}) {
+    let url;
+    try {
+      url = new URL(typeof input === "string" || input instanceof URL ? input : input.url);
+    } catch {
+      throw new Error("Public search URL is invalid.");
+    }
+    if (url.protocol !== "https:" || url.username || url.password || url.port ||
+        !PUBLIC_SEARCH_HOSTS.has(url.hostname.toLowerCase())) {
+      throw new Error("Public search destination is not permitted.");
+    }
+    const method = String(init.method || "GET").toUpperCase();
+    if (!["GET", "POST"].includes(method)) {
+      throw new Error("Public search method is not permitted.");
+    }
+
+    const response = gatewayFetch
+      ? await gatewayFetch(url.toString(), { ...init, redirect: "manual" })
+      : await fetchImpl(url.toString(), { ...init, redirect: "manual" });
+    if (response && response.status >= 300 && response.status < 400 && response.status !== 304) {
+      try { await response.body?.cancel?.(); } catch {}
+      throw new Error("Public search redirect was blocked.");
+    }
+    return response;
+  };
+}
+
