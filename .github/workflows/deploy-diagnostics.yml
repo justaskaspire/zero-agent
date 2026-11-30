@@ -55,7 +55,7 @@ jobs:
           curl --fail --silent --show-error https://zero-agent.justaskaspire.workers.dev/health |
             node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.version!=="3.0.0")process.exit(1);});'
           curl --fail --silent --show-error https://zero-agent.justaskaspire.workers.dev/ready |
-            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.status!=="ready")process.exit(1);});'
+            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.status!=="ready"||x.version!=="3.0.0"||x.features?.browser!==false||x.features?.research_egress!==false||!x.features?.persistence)process.exit(1);});'
           status="$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" \
             -X POST -H "Content-Type: application/json" \
             --data '{"message":"Release preflight must be rejected without credentials."}' \
@@ -75,7 +75,7 @@ jobs:
             node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.version!=="3.0.0")process.exit(1);});'
           curl --fail --silent --show-error --retry 5 --retry-delay 2 \
             https://zero-agent.justaskaspire.workers.dev/ready |
-            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.status!=="ready"||x.version!=="3.0.0")process.exit(1);});'
+            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.status!=="ready"||x.version!=="3.0.0"||x.features?.browser!==false||x.features?.research_egress!==false||!x.features?.persistence)process.exit(1);});'
           status="$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" \
             -X POST -H "Content-Type: application/json" \
             --data '{"message":"Post-deployment auth check must be rejected."}' \
