@@ -152,7 +152,7 @@ test("non-greeting messages still use the AI model", async () => {
 });
 
 test("agent route returns a model answer", async () => {
-  const response = await post("hello");
+  const response = await post("Explain something");
   assert.equal(response.status, 200);
   assert.equal((await response.json()).result, "Hello");
 });
