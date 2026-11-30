@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080611">
+  <meta name="description" content="ZERO AGENT — your personal AI research and execution workspace.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/zero-agent.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/zero-agent.svg">
+  <link rel="stylesheet" href="/styles.css">
+  <title>ZERO AGENT</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Zero Agent home">
+        <img src="/icons/zero-agent.svg" alt="" class="brand-icon">
+        <span>ZERO <b>AGENT</b></span>
+      </a>
+      <div class="top-actions">
+        <span class="status"><i></i> PERSONAL WORKSPACE</span>
+        <button id="installButton" class="install-button" hidden>Install app</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="eyebrow">YOUR AUTONOMOUS AI WORKSPACE</div>
+        <h1>Think bigger.<br><span>Get things done.</span></h1>
+        <p>One objective. A clear plan. Useful results.</p>
+      </section>
+
+      <section class="connect-card" aria-labelledby="connectTitle">
+        <div class="card-heading">
+          <div><div class="eyebrow">SECURE CONNECTION</div><h2 id="connectTitle">Connect your agent</h2></div>
+          <span class="lock-mark">⌑</span>
+        </div>
+        <label for="apiKey">Agent API key</label>
+        <div class="key-row">
+          <input id="apiKey" type="password" placeholder="Paste your AGENT_API_KEY" autocomplete="off" spellcheck="false">
+          <button id="toggleKey" class="icon-button" type="button" aria-label="Show API key">SHOW</button>
+        </div>
+        <div class="connect-footer">
+          <p>Your key stays in this browser session and is sent only to this Zero Agent origin. Avoid shared devices.</p>
+          <button id="connectButton" class="secondary-button" type="button">Connect</button>
+        </div>
+        <div id="connectionState" class="connection-state" role="status">Not connected</div>
+      </section>
+
+      <section class="workspace" aria-labelledby="workspaceTitle">
+        <div class="workspace-head">
+          <div><div class="eyebrow">MISSION CONTROL</div><h2 id="workspaceTitle">What should I work on?</h2></div>
+          <span class="version-pill">ANDROID PWA</span>
+        </div>
+        <form id="taskForm">
+          <label class="sr-only" for="taskInput">Describe your task</label>
+          <textarea id="taskInput" rows="4" maxlength="4000" placeholder="Describe your objective…&#10;&#10;Example: Explain how satellite internet works and give me a beginner-friendly learning plan." required></textarea>
+          <div class="composer-footer">
+            <span>Up to 4,000 characters</span>
+            <button id="runButton" class="primary-button" type="submit" disabled><span>Run objective</span><b>↗</b></button>
+          </div>
+        </form>
+        <div id="resultPanel" class="result-panel" hidden aria-live="polite">
+          <div class="result-label"><span class="result-dot"></span> AGENT RESPONSE</div>
+          <div id="resultText" class="result-text"></div>
+        </div>
+      </section>
+
+      <section class="capabilities">
+        <div class="eyebrow">BUILT FOR THE WORK AHEAD</div>
+        <div class="capability-grid">
+          <article><span>01</span><h3>Reason</h3><p>Understand the objective and choose a useful approach.</p></article>
+          <article><span>02</span><h3>Plan</h3><p>Break complex work into clear, manageable steps.</p></article>
+          <article><span>03</span><h3>Execute</h3><p>Use connected capabilities and report what actually worked.</p></article>
+        </div>
+      </section>
+    </main>
+    <footer><span>ZERO AGENT</span><span>RESEARCH · AUTOMATE · ACHIEVE</span></footer>
+  </div>
+  <script src="/app.js" defer></script>
+</body>
+</html>
