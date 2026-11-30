@@ -1,4 +1,5 @@
 name: ZERO AGENT diagnostic deployment
+# Deploy only when a commit on the dedicated diagnostics branch carries the explicit deploy marker.
 
 on:
   push:
