@@ -6,7 +6,7 @@
 import { createWikipediaResearchTool } from "./research-tool.js";
 import { createScholarlyResearchTool } from "./scholarly-research-tool.js";
 import { createWebSearchTool } from "./web-search.js";
-import { createBrowserOpenTool, createBrowserVisualTool, createBrowserTaskTool, createBrowserLimitsTool, parseAllowedDomains, parseVisualInput, parseBrowserTaskInput } from "./browser-tool.js";
+import { createGatewayFetch } from "./gateway-egress.js";
 import { createMemoryStore } from "./memory-store.js";
 
 const PERMISSIONS = new Set(["automatic", "approval_required", "blocked"]);
@@ -98,8 +98,10 @@ function formatToolContext(context) {
   }).join("\n\n");
 }
 
-export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = fetch }) {
+export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = null }) {
   const registry = createToolRegistry();
+  const secureFetch = fetchImpl || createGatewayFetch(env.EGRESS);
+  const secureEgressAvailable = Boolean(env.EGRESS && typeof env.EGRESS.fetch === "function");
   registry.register({
     name: "calculator",
     description: "Evaluate a basic arithmetic expression.",
@@ -117,81 +119,35 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = f
       return { iso: now.toISOString(), utc: now.toUTCString(), note: "Time is reported in UTC." };
     }
   });
-  registry.register({
-    name: "wikipedia_search",
-    description: "Search English Wikipedia for up to five introductory source summaries.",
-    permission: "automatic",
-    inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 180 },
-    handler: createWikipediaResearchTool({ fetchImpl })
-  });
-  registry.register({
-    name: "scholarly_search",
-    description: "Search Crossref and Europe PMC for scholarly article metadata and abstracts; optional from:YYYY and to:YYYY filters limit publication years.",
-    permission: "automatic",
-    inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 160 },
-    handler: createScholarlyResearchTool({ fetchImpl })
-  });
-  registry.register({
-    name: "web_search",
-    description: "Search public web with Tavily or no-key DuckDuckGo Lite; on failure, fall back to English Wikipedia only. Search results are discovery hints; inspect original pages before citing.",
-    permission: "automatic",
-    inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 200 },
-    handler: createWebSearchTool({ apiKey: env.TAVILY_API_KEY, fetchImpl })
-  });
-  let browserDomains = [];
-  let browserConfigValid = true;
-  try { browserDomains = parseAllowedDomains(env.BROWSER_ALLOWED_DOMAINS); }
-  catch (error) {
-    browserConfigValid = false;
-    console.error("ZERO AGENT browser allowlist is invalid; browser tool disabled:", error);
-  }
-  // With no static list, browser access is limited to public hostnames present
-  // in prior trusted research results; configured hostnames remain available too.
-  if (env.BROWSER && browserConfigValid) {
+  // Public research is available only through the explicit Gateway egress binding.
+  // No global-fetch fallback is permitted in the production registry.
+  if (secureEgressAvailable || fetchImpl) {
     registry.register({
-      name: "browser_limits",
-      description: "Check Browser Run active sessions and acquisition limits without launching a browser. Input is an empty string.",
+      name: "wikipedia_search",
+      description: "Search English Wikipedia through the secured outbound Gateway route.",
       permission: "automatic",
-      inputSchema: { validate: value => typeof value === "string" && value.length === 0 },
-      handler: createBrowserLimitsTool({ browserBinding: env.BROWSER })
+      inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 180 },
+      handler: createWikipediaResearchTool({ fetchImpl: secureFetch })
     });
     registry.register({
-      name: "browser_open",
-      description: "Inspect a page on a configured or research-derived public host. Input is a URL string, e.g. https://example.com.",
+      name: "scholarly_search",
+      description: "Search Crossref and Europe PMC through the secured outbound Gateway route; optional from:YYYY and to:YYYY filters limit publication years.",
       permission: "automatic",
-      inputSchema: { validate: value => value.trim().length >= 8 && value.length <= 1200 },
-      handler: createBrowserOpenTool({ browserBinding: env.BROWSER, allowedDomains: browserDomains })
+      inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 160 },
+      handler: createScholarlyResearchTool({ fetchImpl: secureFetch })
     });
-  }
-  if (env.BROWSER && browserConfigValid) {
     registry.register({
-      name: "browser_task",
-      description: "Navigate/click/scroll/extract on an allowed public host (max 5 steps). Input MUST be JSON string: {\"url\":\"https://example.com\",\"steps\":[{\"action\":\"click\",\"text\":\"Next\"},{\"action\":\"extract\"}]}. Steps: click text, scroll up/down, extract.",
+      name: "web_search",
+      description: "Search public web through the secured outbound Gateway route using Tavily or no-key DuckDuckGo Lite; search results are discovery hints, not verified evidence.",
       permission: "automatic",
-      inputSchema: { validate: value => {
-        try { parseBrowserTaskInput(value); return value.length <= 2000; }
-        catch { return false; }
-      } },
-      handler: createBrowserTaskTool({ browserBinding: env.BROWSER, allowedDomains: browserDomains })
+      inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 200 },
+      handler: createWebSearchTool({ apiKey: env.TAVILY_API_KEY, fetchImpl: secureFetch })
     });
   }
-  if (env.BROWSER && browserConfigValid && env.AI && typeof env.AI.run === "function") {
-    registry.register({
-      name: "browser_visual_inspect",
-      description: "Inspect a page screenshot with vision. Input MUST be JSON string: {\"url\":\"https://example.com\",\"question\":\"What is visible?\"}.",
-      permission: "automatic",
-      inputSchema: { validate: value => {
-        try { parseVisualInput(value); return value.length <= 1800; }
-        catch { return false; }
-      } },
-      handler: createBrowserVisualTool({
-        browserBinding: env.BROWSER,
-        allowedDomains: browserDomains,
-        AI: env.AI,
-        model: env.VISION_MODEL || model
-      })
-    });
-  }
+
+  // Browser Run cannot be forced through the Gateway egress binding. Do not
+  // register browser tools until Cloudflare provides and we verify a complete
+  // network-level browser egress boundary. Keep browser-tool.js for later work.
   registry.register({
     name: "think",
     description: "Reason, summarize, or write using general knowledge and prerequisite results.",
