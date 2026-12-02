@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGatewayFetch } from "../gateway-egress.js";
+import { createGatewayFetch, createPublicSearchFetch } from "../gateway-egress.js";
 import { createDefaultToolRegistry } from "../tool-registry.js";
 
 test("Gateway egress fails closed when the binding is absent", async () => {
