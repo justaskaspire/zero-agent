@@ -65,6 +65,26 @@ If absent, the Worker uses its built-in defaults.
 - No paid provider, plan upgrade, or new production D1 migration is part of this configuration.
 
 
+## Production Gateway egress setup
+
+The production Worker must not expose research tools merely because a VPC binding exists. After Gateway proxying and the reviewed IPv4/IPv6 destination-IP deny policy are active, run the public/private/reserved/metadata and DNS-rebinding acceptance tests described in `docs/v3-gateway-policy-setup.md`. Confirm the expected Workers VPC traffic and policy decisions in Gateway logs.
+
+Only after those live tests pass, add the following to production `wrangler.toml`:
+
+```toml
+[[vpc_networks]]
+binding = "EGRESS"
+network_id = "cf1:network"
+remote = true
+
+[vars]
+RESEARCH_EGRESS_POLICY_VERIFIED = "true"
+```
+
+The variable is an operator attestation, not an independent runtime proof. Never set it to true before the live tests pass. The production deployment workflow blocks release unless both the binding and attestation are present. Keep Browser Run disabled; this VPC binding does not prove that Browser Run traffic uses the same egress boundary.
+
+The earlier preview deployment returned Cloudflare error 10196 for the VPC binding. The member that owns the GitHub Actions deploy token and the token itself need the documented **Connectivity Directory Bind** permission (or the documented higher Connectivity Directory Admin role). See `docs/v3-vpc-deploy-permissions.md`. Do not solve this by upgrading to a paid plan.
+
 ## Private production access (required before V3 deployment)
 
 The production Worker must be protected by Cloudflare Access at the Worker level. A `workers.dev` hostname is publicly reachable by default; API-key authentication alone does not satisfy the private-deployment requirement.
@@ -76,6 +96,7 @@ The production Worker must be protected by Cloudflare Access at the Worker level
 5. Add the service token values to GitHub Actions secrets:
    - `CF_ACCESS_CLIENT_ID`
    - `CF_ACCESS_CLIENT_SECRET`
+   - `CLOUDFLARE_D1_READ_TOKEN` — a separate Cloudflare API token with D1 Read permission for the workflow's read-only production schema check.
 6. Keep the existing `CLOUDFLARE_DEPLOY_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets. Do not put any of these values in source control.
 7. The production deployment workflow requires both service-token secrets. Before deployment it verifies that unauthenticated requests to the UI, health, readiness, and API paths are blocked by Access, and that the service token can reach health/readiness. It also verifies that an API request without the application Bearer key is still rejected after passing Access. Post-deployment checks repeat these tests.
 
