@@ -69,6 +69,6 @@ jobs:
           grep -q 'ZERO AGENT' /tmp/index.html
           curl --fail --silent --show-error "$base/styles.css" -o /dev/null
           curl --fail --silent --show-error "$base/app.js" -o /dev/null
-          status="$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" "$base/api/history")"
+          status="$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" "$base/api/diagnostics/tools")"
           test "$status" = "401" || { echo "API proxy check failed: HTTP $status (expected 401 from the Worker auth layer)"; exit 1; }
           echo "UI preview and same-origin API proxy are responding."
