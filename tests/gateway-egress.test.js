@@ -75,3 +75,11 @@ test("runtime registry exposes research only through Gateway or explicit test in
   assert.equal(gatewayRegistry.has("wikipedia_search"), true);
   assert.equal(gatewayRegistry.has("scholarly_search"), true);
 });
+
+test("public search fetch fails closed without Gateway or an explicit test fetch", async () => {
+  const searchFetch = createPublicSearchFetch(null);
+  await assert.rejects(
+    () => searchFetch("https://lite.duckduckgo.com/lite/", { method: "POST" }),
+    /Secure outbound egress is unavailable/
+  );
+});
