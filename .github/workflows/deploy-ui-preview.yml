@@ -1,4 +1,5 @@
 name: ZERO AGENT UI preview deployment
+# Isolated Pages preview only; this workflow does not deploy the Worker or touch main.
 
 on:
   push:
