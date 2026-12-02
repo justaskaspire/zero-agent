@@ -143,7 +143,7 @@ test("task timeout aborts the handler signal", async () => {
 test("web search snippets stay discovery-only until an original page is extracted", () => {
   const tasks = [
     { id: "search", tool: "web_search" },
-    { id: "page", tool: "browser_open" }
+    { id: "page", tool: "web_fetch" }
   ];
   const url = "https://example.com/research";
   const discovery = buildEvidenceLedger(tasks, {
@@ -168,6 +168,8 @@ test("web search snippets stay discovery-only until an original page is extracte
     page: {
       title: "Research page — original",
       text: "The original page contains the full text and primary details for this research topic.",
+      excerpt: "The original page contains the full text and primary details for this research topic.",
+      source: "Original page fetch",
       url,
       requested_url: url,
       retrieved_at: "2026-11-29T09:05:00.000Z"
@@ -175,10 +177,10 @@ test("web search snippets stay discovery-only until an original page is extracte
   });
   assert.equal(verified.length, 1);
   assert.equal("discovery_only" in verified[0], false);
-  assert.equal(verified[0].provider, "Browser Run");
+  assert.equal(verified[0].provider, "Original page fetch");
   assert.equal(verified[0].excerpt, "The original page contains the full text and primary details for this research topic.");
   assert.equal(verified[0].retrieved_at, "2026-11-29T09:05:00.000Z");
-  assert.deepEqual(verified[0].providers, ["DuckDuckGo Lite", "Browser Run"]);
+  assert.deepEqual(verified[0].providers, ["DuckDuckGo Lite", "Original page fetch"]);
 });
 
 
