@@ -80,6 +80,12 @@ export default {
         general_web_search: webSearchAvailable,
         persistence
       };
+      if (env.REQUIRE_RESEARCH_EGRESS === "true" && !webSearchAvailable) {
+        missing.push("verified research egress (EGRESS binding and Gateway policy attestation)");
+      }
+      if (env.REQUIRE_PERSISTENCE === "true" && !persistence) {
+        missing.push("AGENT_DB persistence probe");
+      }
       const providers = {
         web_search: !webSearchAvailable
           ? (!egressBindingAvailable
