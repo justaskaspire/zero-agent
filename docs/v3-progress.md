@@ -25,6 +25,20 @@ Last updated: 2026-12-02
 | Workspace | Chat, history, approvals, goals, jobs, Research Library, Browser Activity | File intake/document viewer, live activity/artifact previews, Android-only acceptance |
 | Documents | PDF parsing intentionally deferred because Free Worker CPU limits make server-side parsing unreliable | Bounded client-side text extraction or separately approved compute path; no PDF claim until tested |
 
+## Live Cloudflare account audit — 2026-12-02
+
+Read-only inspection of the connected Cloudflare account confirmed:
+
+- Production Worker `zero-agent` has `AGENT_DB`, `AGENT_API_KEY`, `AI`, `ASSETS`, `BROWSER` and rate-limit bindings. It does **not** currently have an `EGRESS` VPC binding.
+- The production Worker settings API shows no Access protection binding/configuration.
+- The Cloudflare Access applications API returns `access.api.error.not_enabled`: Access is not enabled for this account.
+- The Gateway traffic-rules API currently returns an empty list; no Gateway policy has been configured through that API.
+- The account's virtual-network list is empty. The default `cf1:network` Workers VPC binding can still route public egress through Gateway, but Cloudflare documents that a Zero Trust organization with Gateway set up and Gateway proxy enabled is required.
+- Production D1 `agent-zero-memory` was queried read-only. Tables `agent_runs`, `agent_memories`, `agent_approvals`, `agent_jobs` and `d1_migrations` exist; migrations `0001`–`0005` are recorded, including `0005_job_cancellation.sql`. This corrects the stale database-list metadata that reported `num_tables: 0`.
+- No Cloudflare settings, policies, bindings, secrets, Worker deployments or D1 rows were changed during this audit.
+
+**Result:** production is correctly blocked from release. Do not set `RESEARCH_EGRESS_POLICY_VERIFIED=true`, add an EGRESS binding, or enable research until the account owner enables/configures Gateway, creates and tests the required outbound restrictions, and confirms the actual traffic path. Access must also be enabled and configured before the private production deployment gate can pass. These are account-level prerequisites, not code defects that can safely be bypassed in a repository commit.
+
 ## Recent browser reliability work
 
 - Added an injectable Browser Run launch adapter so the browser lifecycle can be tested without consuming real Browser Run minutes.
