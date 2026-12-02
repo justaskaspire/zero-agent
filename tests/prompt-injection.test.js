@@ -4,7 +4,7 @@ import { createDefaultToolRegistry } from "../tool-registry.js";
 import { verifyEvidenceClaims } from "../evidence-verifier.js";
 import { evaluateGoalCompletion } from "../completion-planner.js";
 
-test("browser page instructions are explicitly isolated as untrusted reasoning context", async () => {
+test("fetched page instructions are explicitly isolated as untrusted reasoning context", async () => {
   let messages;
   const registry = createDefaultToolRegistry({
     env: {
