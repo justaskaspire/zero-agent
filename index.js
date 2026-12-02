@@ -68,7 +68,7 @@ export default {
       const registry = createDefaultToolRegistry({ env, model: env.AI_MODEL || DEFAULT_MODEL, calculate });
       const registeredTools = registry.describe().map(({ name, permission }) => ({ name, permission }));
       const egressBindingAvailable = Boolean(env.EGRESS && typeof env.EGRESS.fetch === "function");
-      const egressPolicyAttested = env.RESEARCH_EGRESS_POLICY_VERIFIED === "true";
+      const egressPolicyAttested = egressBindingAvailable && env.RESEARCH_EGRESS_POLICY_VERIFIED === "true";
       const webSearchAvailable = registry.has("web_search");
       const features = {
         // Browser Run remains disabled: its full destination-IP egress path is not verified.
