@@ -20,6 +20,7 @@ function makeEnv(overrides = {}) {
     AI: { run: async () => ({ response: JSON.stringify({ action: "answer", message: "Hello" }) }) },
     // Test-only Gateway binding stub; production never falls back to global fetch.
     EGRESS: { fetch: (...args) => globalThis.fetch(...args) },
+    RESEARCH_EGRESS_POLICY_VERIFIED: "true",
     ...overrides
   };
 }
@@ -185,6 +186,7 @@ test("ready reports optional V3 runtime capabilities without exposing secrets", 
   const data = await response.json();
   assert.equal(data.features.browser, false);
   assert.equal(data.features.research_egress_binding, true);
+  assert.equal(data.features.research_egress_policy_attested, true);
   assert.equal(data.features.research_egress_policy_verified, false);
   assert.equal(data.features.general_web_search, true);
   assert.equal(data.features.persistence, true);
@@ -196,6 +198,18 @@ test("ready disables external research when secure Gateway egress is missing", a
   const data = await response.json();
   assert.equal(response.status, 200);
   assert.equal(data.features.research_egress_binding, false);
+  assert.equal(data.features.research_egress_policy_verified, false);
+  assert.equal(data.features.general_web_search, false);
+  assert.equal(data.providers.web_search, "Disabled: secure EGRESS binding unavailable");
+  assert.ok(!data.registered_tools.some(tool => ["web_search", "wikipedia_search", "scholarly_search"].includes(tool.name)));
+});
+
+test("ready and registry fail closed when Gateway policy has not been attested", async () => {
+  const response = await worker.fetch(makeRequest("/ready"), makeEnv({ RESEARCH_EGRESS_POLICY_VERIFIED: undefined }));
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.features.research_egress_binding, true);
+  assert.equal(data.features.research_egress_policy_attested, false);
   assert.equal(data.features.research_egress_policy_verified, false);
   assert.equal(data.features.general_web_search, false);
   assert.equal(data.providers.web_search, "Disabled: secure EGRESS binding unavailable");
