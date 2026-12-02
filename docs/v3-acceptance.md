@@ -10,7 +10,7 @@ V3.0 is not releasable until every required gate below is verified. Unit tests a
 - [ ] No infinite loop; every stop state explains what remains.
 
 ## 2. Web research
-- [ ] Reliable general-search availability is not yet proven; DuckDuckGo Lite may bot-check. A restricted English-Wikipedia fallback now runs after provider failure/empty results, but it is not general-web coverage.
+- [ ] General search, Wikipedia and scholarly research remain disabled unless both the EGRESS binding and an explicit operator attestation of tested Gateway IP-deny policies are present. DuckDuckGo Lite may bot-check; the restricted English-Wikipedia fallback is not general-web coverage.
 - [x] Search results are bounded, parsed, deduplicated and source-attributed; discovery snippets are not accepted as claim evidence.
 - [x] Provider bot-check/rate-limit/unavailable states are surfaced without presenting empty results as successful research.
 - [x] Relevant sources returned by discovery can be opened and inspected through the guarded browser in the isolated preview; broad live multi-site acceptance remains outstanding.
@@ -147,3 +147,11 @@ Official references:
 - [ ] The account Gateway rules list is empty. No destination-IP deny policy was found. Do not enable outbound research or browser capabilities until the VPC/Gateway policy is configured and adversarially tested.
 - [x] Production deployment workflow now requires Access service-token secrets, tests URL-level Access enforcement before/after deployment, checks application Bearer authentication separately, and verifies the production D1 cancellation column read-only.
 - [ ] The deployment workflow's new external gates have not yet been run against live GitHub Actions secrets. A green code CI run does not prove those account settings or secrets exist.
+
+
+### Gateway policy fail-closed gate — 2026-12-02
+
+- [x] Runtime research tools now require both the Workers VPC `EGRESS` binding and `RESEARCH_EGRESS_POLICY_VERIFIED="true"`; a binding by itself cannot activate outbound research.
+- [x] The public-search fetch helper no longer defaults to global `fetch()`; direct fetch is available only when a test explicitly injects a fetch implementation.
+- [x] Readiness distinguishes the binding, operator attestation, and policy verification; it never claims the Worker has independently verified Cloudflare account policy.
+- [ ] Account-level Gateway policies are still absent in the inspected account. Do not set the attestation variable or enable research until reviewed policies and live adversarial tests pass.
