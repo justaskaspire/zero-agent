@@ -48,9 +48,8 @@ export function createGatewayFetch(egressBinding) {
 
 export const SECURE_EGRESS_REQUIRED_PROVIDERS = [...ALLOWED_HOSTS];
 
-// Public search uses fixed provider endpoints and never accepts a user-supplied URL.
-// This remains safe without a separate Gateway binding because the only reachable
-// hosts are hard-coded search providers; redirects are always rejected.
+// Public search is also required to use the explicit Gateway binding at runtime.
+// An injected fetch implementation is supported only for deterministic unit tests.
 const PUBLIC_SEARCH_HOSTS = new Set([
   "api.tavily.com",
   "lite.duckduckgo.com",
@@ -58,10 +57,11 @@ const PUBLIC_SEARCH_HOSTS = new Set([
   "en.wikipedia.org"
 ]);
 
-export function createPublicSearchFetch(egressBinding = null, fetchImpl = fetch) {
+export function createPublicSearchFetch(egressBinding = null, fetchImpl = null) {
   const gatewayFetch = egressBinding && typeof egressBinding.fetch === "function"
     ? createGatewayFetch(egressBinding)
     : null;
+  const injectedFetch = typeof fetchImpl === "function" ? fetchImpl : null;
 
   return async function publicSearchFetch(input, init = {}) {
     let url;
@@ -79,9 +79,12 @@ export function createPublicSearchFetch(egressBinding = null, fetchImpl = fetch)
       throw new Error("Public search method is not permitted.");
     }
 
+    if (!gatewayFetch && !injectedFetch) {
+      throw new Error("Secure outbound egress is unavailable; public web search is disabled.");
+    }
     const response = gatewayFetch
       ? await gatewayFetch(url.toString(), { ...init, redirect: "manual" })
-      : await fetchImpl(url.toString(), { ...init, redirect: "manual" });
+      : await injectedFetch(url.toString(), { ...init, redirect: "manual" });
     if (response && response.status >= 300 && response.status < 400 && response.status !== 304) {
       try { await response.body?.cancel?.(); } catch {}
       throw new Error("Public search redirect was blocked.");
