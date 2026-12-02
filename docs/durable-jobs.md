@@ -1,6 +1,6 @@
 # ZERO AGENT durable background jobs
 
-Status: experimental on `experiment/phase-1-usability`. This document describes the development implementation; it is not a production-readiness claim.
+Historical design note from `experiment/phase-1-usability`; V3 implementation and acceptance status are tracked in `docs/v3-progress.md` and `docs/v3-acceptance.md`.
 
 ## API
 
@@ -9,7 +9,7 @@ All routes require `Authorization: Bearer <AGENT_API_KEY>` and the configured ra
 - `POST /api/jobs` — JSON body `{"message":"..."}`; returns HTTP 202 and a pending job ID.
 - `GET /api/jobs` — lists up to 50 recent jobs, including progress, attempt counts, and last error.
 - `GET /api/jobs/{id}` — reads one job and its persisted result.
-- `DELETE /api/jobs/{id}` — cancels a pending job. A running job cannot be cancelled by this endpoint.
+- `DELETE /api/jobs/{id}` — cancels a pending job, or records a cooperative cancellation request for a running job.
 
 Messages are limited to 4,000 characters. The API returns 503 when the D1 binding is unavailable.
 
@@ -29,6 +29,7 @@ The job runner uses the same `runAgent` pipeline as synchronous requests. Approv
 
 - `migrations/0003_agent_jobs.sql` creates the original job table.
 - `migrations/0004_agent_job_checkpoints.sql` additively adds retry, fencing, completion, and checkpoint columns, plus the optional approval-to-job link.
+- `migrations/0005_job_cancellation.sql` adds `cancel_requested_at` for cooperative cancellation of running jobs.
 
 Neither migration has been applied to production as part of this development work. Apply them in order only after separate review and explicit approval.
 
@@ -36,7 +37,7 @@ Neither migration has been applied to production as part of this development wor
 
 - Scheduler polling is one minute; this is not an instant queue.
 - One job is processed per scheduled invocation; throughput is intentionally conservative.
-- Job cancellation is available only while status is `pending`.
+- Running-job cancellation is cooperative: an active bounded provider/browser operation may finish before the next durable checkpoint observes the cancellation request.
 - There is no automatic retention/cleanup policy yet.
 - Recovery resumes at completed task boundaries, not within a running tool call.
 - Automatic retries are for interrupted/expired leases. An ordinary failed tool/plan result is saved as failed rather than retried at the whole-job level.
