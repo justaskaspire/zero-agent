@@ -79,6 +79,8 @@ remote = true
 
 [vars]
 RESEARCH_EGRESS_POLICY_VERIFIED = "true"
+REQUIRE_RESEARCH_EGRESS = "true"
+REQUIRE_PERSISTENCE = "true"
 ```
 
 The variable is an operator attestation, not an independent runtime proof. Never set it to true before the live tests pass. The production deployment workflow blocks release unless both the binding and attestation are present. Keep Browser Run disabled; this VPC binding does not prove that Browser Run traffic uses the same egress boundary.
