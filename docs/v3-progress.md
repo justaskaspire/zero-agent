@@ -454,3 +454,17 @@ The six remaining workstreams are being advanced in parallel. This section recor
 - Cloudflare Access service-token secrets were absent from GitHub Actions. The test deployment therefore retains the app-level Bearer API key and rate limiter, but does **not** have Cloudflare Access protection verified. The static UI and health/readiness metadata are publicly reachable; protected API operations require the existing `AGENT_API_KEY`. This is not full URL-level privacy.
 - Browser Run tools are not registered and external research tools are not registered because production has no verified secure `EGRESS` binding. These capabilities must remain disabled until the Gateway/VPC boundary is configured and tested.
 - No GitHub stable release/tag has been created. Treat this as a deployed V3.0.0 test build pending Jay's hands-on acceptance and remaining security work.
+
+
+## Current workflow behavior — 2026-12-02
+
+The current `.github/workflows/v3-preview.yml` is narrower than the earlier historical preview runs described above:
+
+- It deploys the separate `zero-agent-v3-preview` Worker only when a push commit message contains `[preview-v3]`.
+- It runs `npm test`, deploys the preview configuration, sets a random preview-only API key, checks `/ready`, tests the no-key web-search path, checks UI asset delivery, and verifies unauthenticated API rejection.
+- Its readiness gate expects browser tools to be disabled (`features.browser === false`) and the research-egress feature flag to be enabled (`features.research_egress === true`). The latter is a configuration/readiness assertion, not proof that Gateway policies or IP-level SSRF protections are correctly enforced.
+- Browser Run navigation and screenshot acceptance are intentionally omitted from this current workflow. Earlier successful Browser Run preview runs remain historical evidence for the earlier candidate; they do not prove the current workflow or production test build has browser enabled.
+- `wrangler.preview.toml` has no D1 binding, so this preview cannot validate persistent memories, approvals, jobs, or checkpoints.
+- The production test deployment recorded above has browser and external research tools disabled, persistence readiness true, and Cloudflare Access protection unverified. Do not conflate preview feature flags, historical browser tests, and production runtime capabilities.
+
+This section describes configuration and workflow code inspected on the V3 development branch. It does not claim that a new preview run was triggered.
