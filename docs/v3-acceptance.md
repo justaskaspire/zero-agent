@@ -10,7 +10,7 @@ V3.0 is not releasable until every required gate below is verified. Unit tests a
 - [ ] No infinite loop; every stop state explains what remains.
 
 ## 2. Web research
-- [ ] General search, Wikipedia and scholarly research remain disabled unless both the EGRESS binding and an explicit operator attestation of tested Gateway IP-deny policies are present. DuckDuckGo Lite may bot-check; the restricted English-Wikipedia fallback is not general-web coverage.
+- [ ] General search, Wikipedia, scholarly research and original-page fetching remain disabled unless both the EGRESS binding and an explicit operator attestation of tested Gateway IP-deny policies are present. DuckDuckGo Lite may bot-check; the restricted English-Wikipedia fallback is not general-web coverage.
 - [x] Search results are bounded, parsed, deduplicated and source-attributed; discovery snippets are not accepted as claim evidence.
 - [x] Provider bot-check/rate-limit/unavailable states are surfaced without presenting empty results as successful research.
 - [x] Relevant sources returned by discovery can be opened and inspected through the guarded browser in the isolated preview; broad live multi-site acceptance remains outstanding.
@@ -155,3 +155,11 @@ Official references:
 - [x] The public-search fetch helper no longer defaults to global `fetch()`; direct fetch is available only when a test explicitly injects a fetch implementation.
 - [x] Readiness distinguishes the binding, operator attestation, and policy verification; it never claims the Worker has independently verified Cloudflare account policy.
 - [ ] Account-level Gateway policies are still absent in the inspected account. Do not set the attestation variable or enable research until reviewed policies and live adversarial tests pass.
+
+
+### Task-scoped original-page extraction — 2026-12-02
+
+- [x] Added `web_fetch` for bounded static HTML/plain-text extraction of exact HTTPS URLs returned by prerequisite research tasks.
+- [x] Redirects, arbitrary URLs, credentials, IP literals, custom ports, non-text types, scripts, subresources, and oversized responses are rejected or not executed.
+- [x] Original-page excerpts are added to the evidence ledger and can be cited after evidence verification.
+- [ ] Live provider and Gateway policy tests remain blocked until account-level Gateway configuration and the operator attestation are complete. This is not a JavaScript browser or screenshot capability.
