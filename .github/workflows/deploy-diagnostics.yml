@@ -88,6 +88,14 @@ jobs:
             --data '{"message":"Release preflight must be rejected without the app API key."}' "$base/api/agent")"
           test "$status" = "401" || { echo "::error::App API authentication did not reject the request after Access (HTTP $status)."; exit 1; }
 
+      - name: Verify production D1 schema with read-only credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_READ_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_D1_READ_TOKEN; production deployment is blocked."; exit 1; }
+          npx wrangler d1 execute agent-zero-memory --remote --command "SELECT cancel_requested_at FROM agent_jobs LIMIT 0;"
+
       - name: Verify current production health and readiness
         env:
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
