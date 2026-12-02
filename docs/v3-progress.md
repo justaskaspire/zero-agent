@@ -461,8 +461,8 @@ The six remaining workstreams are being advanced in parallel. This section recor
 The current `.github/workflows/v3-preview.yml` is narrower than the earlier historical preview runs described above:
 
 - It deploys the separate `zero-agent-v3-preview` Worker only when a push commit message contains `[preview-v3]`.
-- It runs `npm test`, deploys the preview configuration, sets a random preview-only API key, checks `/ready`, tests the no-key web-search path, checks UI asset delivery, and verifies unauthenticated API rejection.
-- Its readiness gate expects browser tools to be disabled (`features.browser === false`) and the `research_egress_binding` flag to be true. The binding is not proof that Gateway policies or IP-level SSRF protections are configured or enforced; readiness now explicitly reports `research_egress_policy_verified: false`.
+- It runs `npm test`, deploys the preview configuration, sets a random preview-only API key, checks `/ready`, verifies that research and browser tools remain disabled while Gateway policy is unattested, checks UI asset delivery, and verifies unauthenticated API rejection.
+- Its readiness gate expects browser tools to be disabled (`features.browser === false`) and the `research_egress_binding` flag to be true. The binding is not proof that Gateway policies or IP-level SSRF protections are configured or enforced; readiness reports the separate operator attestation and always keeps `research_egress_policy_verified: false`.
 - Browser Run navigation and screenshot acceptance are intentionally omitted from this current workflow. Earlier successful Browser Run preview runs remain historical evidence for the earlier candidate; they do not prove the current workflow or production test build has browser enabled.
 - `wrangler.preview.toml` has no D1 binding, so this preview cannot validate persistent memories, approvals, jobs, or checkpoints.
 - The production test deployment recorded above has browser and external research tools disabled, persistence readiness true, and Cloudflare Access protection unverified. Do not conflate preview feature flags, historical browser tests, and production runtime capabilities.
