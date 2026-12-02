@@ -34,3 +34,7 @@ crons = ["*/1 * * * *"]
 
 [browser]
 binding = "BROWSER"
+
+
+[vars]
+RESEARCH_EGRESS_POLICY_VERIFIED = "false"
