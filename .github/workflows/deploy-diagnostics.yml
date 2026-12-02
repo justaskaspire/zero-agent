@@ -56,17 +56,49 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing CLOUDFLARE_DEPLOY_TOKEN."; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing CLOUDFLARE_ACCOUNT_ID."; exit 1; }
 
-      - name: Verify current production health and API authentication
+      - name: Require Cloudflare Access service-token secrets
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
-          curl --fail --silent --show-error https://zero-agent.justaskaspire.workers.dev/health |
-            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||!["0.2.0","3.0.0"].includes(x.version))process.exit(1);console.log("Current production baseline:",x.version);});'
-          curl --fail --silent --show-error https://zero-agent.justaskaspire.workers.dev/ready |
-            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);const legacy=x.version==="0.2.0";const v3=x.version==="3.0.0"&&x.features?.browser===false&&x.features?.research_egress===false&&x.features?.persistence;if(!x.ok||x.status!=="ready"||(!legacy&&!v3))process.exit(1);});'
-          status="$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" \
+          test -n "$CF_ACCESS_CLIENT_ID" || { echo "::error::Missing CF_ACCESS_CLIENT_ID; production deployment is blocked."; exit 1; }
+          test -n "$CF_ACCESS_CLIENT_SECRET" || { echo "::error::Missing CF_ACCESS_CLIENT_SECRET; production deployment is blocked."; exit 1; }
+
+      - name: Verify production is protected by Cloudflare Access
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          base="https://zero-agent.justaskaspire.workers.dev"
+          for path in / /health /ready /api/agent; do
+            status="$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" "$base$path")"
+            case "$status" in
+              302|401|403) echo "Access blocks unauthenticated $path (HTTP $status)." ;;
+              *) echo "::error::Cloudflare Access did not block unauthenticated $path (HTTP $status)."; exit 1 ;;
+            esac
+          done
+          access_headers=(-H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET")
+          for path in / /health /ready; do
+            status="$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" "${access_headers[@]}" "$base$path")"
+            test "$status" = "200" || { echo "::error::Access service token cannot reach $path (HTTP $status)."; exit 1; }
+          done
+          status="$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" "${access_headers[@]}" \
             -X POST -H "Content-Type: application/json" \
-            --data '{"message":"Release preflight must be rejected without credentials."}' \
-            https://zero-agent.justaskaspire.workers.dev/api/agent)"
-          test "$status" = "401"
+            --data '{"message":"Release preflight must be rejected without the app API key."}' "$base/api/agent")"
+          test "$status" = "401" || { echo "::error::App API authentication did not reject the request after Access (HTTP $status)."; exit 1; }
+
+      - name: Verify current production health and readiness
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          access_headers=(-H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET")
+          curl --fail --silent --show-error "${access_headers[@]}" https://zero-agent.justaskaspire.workers.dev/health |
+            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||!["0.2.0","3.0.0"].includes(x.version))process.exit(1);console.log("Current production baseline:",x.version);});'
+          curl --fail --silent --show-error "${access_headers[@]}" https://zero-agent.justaskaspire.workers.dev/ready |
+            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);const legacy=x.version==="0.2.0";const v3=x.version==="3.0.0"&&x.features?.browser===false&&x.features?.research_egress_binding===false&&x.features?.general_web_search===false&&x.features?.persistence;if(!x.ok||x.status!=="ready"||(!legacy&&!v3))process.exit(1);});'
 
       - name: Deploy approved ZERO AGENT v3 source
         run: npx wrangler deploy
@@ -74,16 +106,23 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      - name: Verify deployed Worker version, readiness, and API authentication
+      - name: Verify deployed Worker, Cloudflare Access, and app authentication
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
-          curl --fail --silent --show-error --retry 5 --retry-delay 2 \
-            https://zero-agent.justaskaspire.workers.dev/health |
+          set -euo pipefail
+          base="https://zero-agent.justaskaspire.workers.dev"
+          access_headers=(-H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET")
+          for path in / /health /ready /api/agent; do
+            status="$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" "$base$path")"
+            case "$status" in 302|401|403) ;; *) echo "::error::Unauthenticated $path was not blocked by Access (HTTP $status)."; exit 1 ;; esac
+          done
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 "${access_headers[@]}" "$base/health" |
             node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.version!=="3.0.0")process.exit(1);});'
-          curl --fail --silent --show-error --retry 5 --retry-delay 2 \
-            https://zero-agent.justaskaspire.workers.dev/ready |
-            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.status!=="ready"||x.version!=="3.0.0"||x.features?.browser!==false||x.features?.research_egress!==false||!x.features?.persistence)process.exit(1);});'
-          status="$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" \
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 "${access_headers[@]}" "$base/ready" |
+            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.status!=="ready"||x.version!=="3.0.0"||x.features?.browser!==false||x.features?.research_egress_binding!==false||x.features?.general_web_search!==false||!x.features?.persistence)process.exit(1);});'
+          status="$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" "${access_headers[@]}" \
             -X POST -H "Content-Type: application/json" \
-            --data '{"message":"Post-deployment auth check must be rejected."}' \
-            https://zero-agent.justaskaspire.workers.dev/api/agent)"
-          test "$status" = "401"
+            --data '{"message":"Post-deployment auth check must be rejected."}' "$base/api/agent")"
+          test "$status" = "401" || { echo "::error::App API authentication failed after Access (HTTP $status)."; exit 1; }
