@@ -218,6 +218,27 @@ test("ready and registry fail closed when Gateway policy has not been attested",
   assert.ok(!data.registered_tools.some(tool => ["web_search", "wikipedia_search", "scholarly_search"].includes(tool.name)));
 });
 
+test("ready fails when production-required research egress is not attested", async () => {
+  const response = await worker.fetch(makeRequest("/ready"), makeEnv({
+    REQUIRE_RESEARCH_EGRESS: "true",
+    RESEARCH_EGRESS_POLICY_VERIFIED: undefined
+  }));
+  const data = await response.json();
+  assert.equal(response.status, 503);
+  assert.equal(data.status, "not_ready");
+  assert.ok(data.missing.includes("verified research egress (EGRESS binding and Gateway policy attestation)"));
+});
+
+test("ready fails when production-required D1 persistence is unavailable", async () => {
+  const response = await worker.fetch(makeRequest("/ready"), makeEnv({
+    REQUIRE_PERSISTENCE: "true",
+    AGENT_DB: undefined
+  }));
+  const data = await response.json();
+  assert.equal(response.status, 503);
+  assert.ok(data.missing.includes("AGENT_DB persistence probe"));
+});
+
 test("ready reports persistence unavailable when the D1 probe fails", async () => {
   const response = await worker.fetch(makeRequest("/ready"), makeEnv({
     AGENT_DB: { prepare() { return { first: async () => { throw new Error("D1 unavailable"); } }; } }
