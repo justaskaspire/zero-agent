@@ -81,7 +81,7 @@ User-uploaded PDF, DOCX, XLSX, PPTX parsing and scanned-document OCR are not req
 
 ## Current release status
 
-**NOT READY — controlled test deployment only.** A V3.0.0 test build was deployed to the production Worker on 2026-11-30 (deployment commit `745d959f2e3b21425f4aaf557e4785ffddbff18b`; Actions run `46371185165`). This was not a stable release, and no release tag was created. The recorded post-deploy checks reported `/health` version `3.0.0`, `/ready` ready with persistence true, browser false and research egress false, and unauthenticated `POST /api/agent` returning HTTP 401. The deployment record also says Cloudflare Access service-token secrets were absent, so URL-level Access protection was not verified; the static UI and health/readiness metadata remained publicly reachable. No production D1 migration was run. The controlled deployment does not establish that the current V3 development branch head is identical to the deployed commit. Historical isolated-preview runs verified bounded Browser Run navigation and screenshot vision, but those tests do not mean browser or external research is enabled in the production test build. Current open gates include DNS-rebinding/private-address egress protection, Cloudflare Access, live D1/Cron and durable-job checks, physical Android acceptance, broader research/citation quality, visual fixtures, and complex-task end-to-end acceptance.
+**NOT READY — controlled test deployment only.** A V3.0.0 test build was deployed to the production Worker on 2026-11-30 (deployment commit `745d959f2e3b21425f4aaf557e4785ffddbff18b`; Actions run `46371185165`). This was not a stable release, and no release tag was created. The recorded post-deploy checks reported `/health` version `3.0.0`, `/ready` ready with persistence true, browser false and research egress false, and unauthenticated `POST /api/agent` returning HTTP 401. The deployment record also says Cloudflare Access service-token secrets were absent, so URL-level Access protection was not verified; the static UI and health/readiness metadata remained publicly reachable. Production D1 migration status has since been inspected read-only: migrations `0001` through `0005` are recorded and `agent_jobs.cancel_requested_at` exists. The controlled deployment does not establish that the current V3 development branch head is identical to the deployed commit. Historical isolated-preview runs verified bounded Browser Run navigation and screenshot vision, but those tests do not mean browser or external research is enabled in the production test build. Current open gates include DNS-rebinding/private-address egress protection, Cloudflare Access, live D1/Cron and durable-job checks, physical Android acceptance, broader research/citation quality, visual fixtures, and complex-task end-to-end acceptance.
 
 
 ### Latest exact-head CI evidence — 2026-11-29
@@ -138,3 +138,12 @@ Official references:
 - Cloudflare Browser Run outbound Workers: https://developers.cloudflare.com/browser-run/features/outbound-workers/
 - Cloudflare Browser binding API: https://developers.cloudflare.com/browser-run/reference/browser-binding-api/
 - Cloudflare Workers TCP sockets: https://developers.cloudflare.com/workers/runtime-apis/tcp-sockets/
+
+
+### Live account checks — 2026-12-02
+
+- [x] Read-only Cloudflare D1 inspection confirmed the four expected application tables, migrations `0001` through `0005`, and the `cancel_requested_at` column. No D1 rows or schema were changed during inspection.
+- [ ] Cloudflare Access is not enabled in the account; the Access API returned `access.api.error.not_enabled`. Enable Access and configure an application for the production Worker before deployment.
+- [ ] The account Gateway rules list is empty. No destination-IP deny policy was found. Do not enable outbound research or browser capabilities until the VPC/Gateway policy is configured and adversarially tested.
+- [x] Production deployment workflow now requires Access service-token secrets, tests URL-level Access enforcement before/after deployment, checks application Bearer authentication separately, and verifies the production D1 cancellation column read-only.
+- [ ] The deployment workflow's new external gates have not yet been run against live GitHub Actions secrets. A green code CI run does not prove those account settings or secrets exist.
