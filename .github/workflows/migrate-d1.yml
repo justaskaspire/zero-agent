@@ -32,33 +32,33 @@ jobs:
         run: npm install
 
       - name: Show remote migration status before applying
-        run: npx wrangler d1 migrations list zero-agent-memory --remote
+        run: npx wrangler d1 migrations list agent-zero-memory --remote
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Apply remote migrations
-        run: npx wrangler d1 migrations apply zero-agent-memory --remote
+        run: npx wrangler d1 migrations apply agent-zero-memory --remote
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Verify all migrations are recorded
-        run: npx wrangler d1 migrations list zero-agent-memory --remote
+        run: npx wrangler d1 migrations list agent-zero-memory --remote
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Verify v2.0 job table and checkpoint columns
-        run: npx wrangler d1 execute zero-agent-memory --remote --command "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name IN ('agent_jobs', 'agent_approvals') ORDER BY name;"
+        run: npx wrangler d1 execute agent-zero-memory --remote --command "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name IN ('agent_jobs', 'agent_approvals') ORDER BY name;"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Verify job and approval columns
         run: |
-          npx wrangler d1 execute zero-agent-memory --remote --command "PRAGMA table_info(agent_jobs);"
-          npx wrangler d1 execute zero-agent-memory --remote --command "PRAGMA table_info(agent_approvals);"
+          npx wrangler d1 execute agent-zero-memory --remote --command "PRAGMA table_info(agent_jobs);"
+          npx wrangler d1 execute agent-zero-memory --remote --command "PRAGMA table_info(agent_approvals);"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
