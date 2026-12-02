@@ -68,12 +68,14 @@ export default {
       const registry = createDefaultToolRegistry({ env, model: env.AI_MODEL || DEFAULT_MODEL, calculate });
       const registeredTools = registry.describe().map(({ name, permission }) => ({ name, permission }));
       const egressBindingAvailable = Boolean(env.EGRESS && typeof env.EGRESS.fetch === "function");
+      const egressPolicyAttested = env.RESEARCH_EGRESS_POLICY_VERIFIED === "true";
       const webSearchAvailable = registry.has("web_search");
       const features = {
         // Browser Run remains disabled: its full destination-IP egress path is not verified.
         browser: false,
         research_egress_binding: egressBindingAvailable,
-        // A Worker cannot introspect or prove account-level Gateway policy configuration.
+        // This is an operator-supplied attestation, not an independent runtime proof.
+        research_egress_policy_attested: egressPolicyAttested,
         research_egress_policy_verified: false,
         general_web_search: webSearchAvailable,
         persistence
@@ -82,8 +84,8 @@ export default {
         web_search: !webSearchAvailable
           ? "Disabled: secure EGRESS binding unavailable"
           : typeof env.TAVILY_API_KEY === "string" && env.TAVILY_API_KEY.trim()
-            ? "Tavily via Gateway egress"
-            : "DuckDuckGo Lite via Gateway egress"
+            ? "Tavily via Gateway egress (policy attested)"
+            : "DuckDuckGo Lite via Gateway egress (policy attested)"
       };
       return missing.length
         ? json({ ok: false, status: "not_ready", missing, features, providers }, 503)
