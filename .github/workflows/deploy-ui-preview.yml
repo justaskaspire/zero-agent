@@ -64,7 +64,7 @@ jobs:
       - name: Verify preview page and API proxy
         run: |
           set -euo pipefail
-          base="https://feature-v3-autonomous-research.zero-agent-ui-preview.pages.dev"
+          base="https://feature-v3-autonomous-resear.zero-agent-ui-preview.pages.dev"
           curl --fail --silent --show-error --retry 5 --retry-delay 3 "$base/" -o /tmp/index.html
           grep -q 'ZERO AGENT' /tmp/index.html
           curl --fail --silent --show-error "$base/styles.css" -o /dev/null
