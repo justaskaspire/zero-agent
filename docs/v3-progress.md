@@ -40,7 +40,7 @@ Last updated: 2026-12-02
 - That suite includes 125 tests; the earlier intermediate commits `aef8649` and `a561abe` failed due to a temporary regression in URL validation. The bug was fixed in `07047f1`; subsequent CI passed.
 - Mocked Browser Run tests are not live Cloudflare Browser Run tests.
 - Earlier isolated-preview results are not production acceptance. The production V3.0.0 test deployment is recorded in the section at the end of this document; no production D1 migration was run.
-- No production D1 migration is currently planned; existing migrations `0001` through `0004` are the known baseline and must be checked remotely before any migration decision.
+- Production D1 was later inspected read-only on 2026-12-02: migrations `0001` through `0005` are recorded. No new production migration is currently required by this V3 candidate.
 - Package and Worker version strings are `3.0.0` in the production test deployment.
 
 ## Remaining path to full V3.0 feature acceptance
@@ -450,7 +450,7 @@ The six remaining workstreams are being advanced in parallel. This section recor
 - GitHub Actions deployment run: `46371185165` (success).
 - Automated suite: 181/181 tests passed; frontend JavaScript syntax check passed.
 - Post-deploy checks passed: `/health` reports V3.0.0; `/ready` reports ready, persistence true, browser false, research egress false; unauthenticated `POST /api/agent` returns HTTP 401.
-- No production D1 migration was run. The read-only migration inspection returned Cloudflare API error 7403 (the deployment token lacks D1 query authorization); that inspection was allowed to continue because no V3 migration is planned. The Worker readiness D1 `SELECT 1` probe passed, but full production table-by-table and Cron recovery acceptance remains outstanding.
+- No D1 migration was applied as part of the 2026-11-30 Worker deployment. A later read-only Cloudflare account inspection on 2026-12-02 confirmed that migrations `0001` through `0005` are now recorded and `agent_jobs.cancel_requested_at` exists. Full production table-by-table behavior and Cron recovery acceptance remain outstanding.
 - Cloudflare Access service-token secrets were absent from GitHub Actions. The test deployment therefore retains the app-level Bearer API key and rate limiter, but does **not** have Cloudflare Access protection verified. The static UI and health/readiness metadata are publicly reachable; protected API operations require the existing `AGENT_API_KEY`. This is not full URL-level privacy.
 - Browser Run tools are not registered and external research tools are not registered because production has no verified secure `EGRESS` binding. These capabilities must remain disabled until the Gateway/VPC boundary is configured and tested.
 - No GitHub stable release/tag has been created. Treat this as a deployed V3.0.0 test build pending Jay's hands-on acceptance and remaining security work.
