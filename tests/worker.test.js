@@ -198,6 +198,7 @@ test("ready disables external research when secure Gateway egress is missing", a
   const data = await response.json();
   assert.equal(response.status, 200);
   assert.equal(data.features.research_egress_binding, false);
+  assert.equal(data.features.research_egress_policy_attested, false);
   assert.equal(data.features.research_egress_policy_verified, false);
   assert.equal(data.features.general_web_search, false);
   assert.equal(data.providers.web_search, "Disabled: secure EGRESS binding unavailable");
