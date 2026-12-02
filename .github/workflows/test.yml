@@ -35,7 +35,9 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Check browser application JavaScript syntax
         run: node --check public/app.js
-      - name: Validate isolated preview Worker configuration
-        run: npx wrangler deploy --dry-run --config wrangler.preview.toml
+      - name: Validate preview and production Worker configurations without deploying
+        run: |
+          npx wrangler deploy --dry-run --config wrangler.preview.toml
+          npx wrangler deploy --dry-run --config wrangler.toml
       - name: Run test suite
         run: npm test
