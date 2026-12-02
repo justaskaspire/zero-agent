@@ -1,8 +1,9 @@
 /**
  * ZERO AGENT V3 — fail-closed outbound HTTP egress.
  *
- * Only fixed public research providers are reachable through the Cloudflare
- * Workers VPC/Gateway binding. Never falls back to global fetch().
+ * This helper permits only fixed provider endpoints and never falls back to
+ * global fetch(). Task-scoped original-page fetching is implemented separately
+ * and requires the same VPC binding plus an attested Gateway IP-deny policy.
  */
 const ALLOWED_HOSTS = new Set([
   "en.wikipedia.org",
