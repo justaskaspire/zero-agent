@@ -13,13 +13,14 @@ Never commit API keys or paste secrets into source files or chat.
 
 ## General web search (secure egress required)
 
-The `web_search`, `wikipedia_search`, and `scholarly_search` tools are registered only when the `EGRESS` Workers VPC binding is present. They never fall back to the Worker's global `fetch()` in production.
+The `web_search`, `wikipedia_search`, and `scholarly_search` tools are registered only when both the `EGRESS` Workers VPC binding is present and `RESEARCH_EGRESS_POLICY_VERIFIED="true"` is set after the account-level policy has passed live tests. They never fall back to the Worker's global `fetch()` in production.
 
 - If `TAVILY_API_KEY` exists, general search uses Tavily basic search through Gateway egress.
 - Without the key, it uses DuckDuckGo Lite through Gateway egress; no API key is required.
-- If the `EGRESS` binding is absent, all outbound research tools are disabled and readiness reports this explicitly.
+- If the `EGRESS` binding is absent, or the policy-attestation variable is not exactly `"true"`, all outbound research tools are disabled.
+- Readiness distinguishes the binding from the operator attestation and always reports `research_egress_policy_verified: false`; the Worker cannot independently inspect or prove account-level Gateway policy enforcement.
 
-The presence of the binding does not prove that Cloudflare Gateway proxying and destination-IP policies are configured. The Worker reports the binding separately and never claims that account-level policy is verified.
+Only set `RESEARCH_EGRESS_POLICY_VERIFIED="true"` after enabling Gateway proxying, installing a reviewed IPv4/IPv6 destination-IP deny policy, confirming the correct Workers VPC traffic path in Gateway logs, and passing public-destination, private/reserved-address, metadata, and DNS-rebinding tests. This flag is an operator attestation, not cryptographic proof.
 
 Configure Tavily as a Worker secret in Cloudflare settings or with Wrangler's secret command. Never place the key in `wrangler.toml`, GitHub commits, or chat.
 
