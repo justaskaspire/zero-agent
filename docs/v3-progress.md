@@ -462,9 +462,23 @@ The current `.github/workflows/v3-preview.yml` is narrower than the earlier hist
 
 - It deploys the separate `zero-agent-v3-preview` Worker only when a push commit message contains `[preview-v3]`.
 - It runs `npm test`, deploys the preview configuration, sets a random preview-only API key, checks `/ready`, tests the no-key web-search path, checks UI asset delivery, and verifies unauthenticated API rejection.
-- Its readiness gate expects browser tools to be disabled (`features.browser === false`) and the research-egress feature flag to be enabled (`features.research_egress === true`). The latter is a configuration/readiness assertion, not proof that Gateway policies or IP-level SSRF protections are correctly enforced.
+- Its readiness gate expects browser tools to be disabled (`features.browser === false`) and the `research_egress_binding` flag to be true. The binding is not proof that Gateway policies or IP-level SSRF protections are configured or enforced; readiness now explicitly reports `research_egress_policy_verified: false`.
 - Browser Run navigation and screenshot acceptance are intentionally omitted from this current workflow. Earlier successful Browser Run preview runs remain historical evidence for the earlier candidate; they do not prove the current workflow or production test build has browser enabled.
 - `wrangler.preview.toml` has no D1 binding, so this preview cannot validate persistent memories, approvals, jobs, or checkpoints.
 - The production test deployment recorded above has browser and external research tools disabled, persistence readiness true, and Cloudflare Access protection unverified. Do not conflate preview feature flags, historical browser tests, and production runtime capabilities.
 
 This section describes configuration and workflow code inspected on the V3 development branch. It does not claim that a new preview run was triggered.
+
+
+## Live account configuration inspection — 2026-12-02
+
+Read-only inspection through the connected Cloudflare account confirmed:
+
+- Cloudflare Access is **not enabled** for the account; the Access applications API returned the explicit `access.api.error.not_enabled` response. The production Worker is therefore not protected by the required account-level Access application.
+- The account's Gateway rules API returned an empty rule list. No account Gateway policy was visible to enforce the documented destination-IP deny boundary.
+- The production D1 database ID referenced by `wrangler.toml` is the existing database whose actual Cloudflare name is `agent-zero-memory`, not `zero-agent-memory`. The Wrangler database name has now been corrected.
+- Read-only SQL inspection confirmed the existing `agent_runs`, `agent_memories`, `agent_approvals`, and `agent_jobs` tables and recorded migrations `0001` through `0005`; `agent_jobs.cancel_requested_at` exists. The D1 data itself was not modified.
+- The production deployment workflow now requires a separate `CLOUDFLARE_D1_READ_TOKEN` secret and checks the cancellation column with a read-only query before deployment.
+- The production deployment workflow now requires Cloudflare Access service-token secrets and verifies Access blocks unauthenticated requests to the UI, health, readiness and API paths before it deploys. The service token must pass Access while the application API still rejects requests without the app Bearer key.
+
+The Access and Gateway account configuration blockers cannot be truthfully marked fixed from repository changes. Access must be enabled and configured by the account owner. Gateway policy creation was deliberately not attempted because the documented destination-IP policy may affect other Gateway traffic in the account and requires a reviewed policy scope.
