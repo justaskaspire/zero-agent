@@ -28,13 +28,13 @@ jobs:
         run: npm install
 
       - name: List remote D1 migration status (read-only)
-        run: npx wrangler d1 migrations list zero-agent-memory --remote
+        run: npx wrangler d1 migrations list agent-zero-memory --remote
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Inspect existing remote D1 tables (read-only)
-        run: npx wrangler d1 execute zero-agent-memory --remote --command "SELECT name, sql FROM sqlite_master WHERE type = 'table' ORDER BY name;"
+        run: npx wrangler d1 execute agent-zero-memory --remote --command "SELECT name, sql FROM sqlite_master WHERE type = 'table' ORDER BY name;"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
