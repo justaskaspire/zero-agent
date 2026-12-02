@@ -51,16 +51,27 @@ test("Gateway egress blocks redirects instead of following them", async () => {
   assert.equal(called, 1);
 });
 
-test("runtime registry exposes fixed-provider web search without Gateway but keeps other tools gated", () => {
+test("runtime registry disables all outbound research when Gateway is absent", () => {
   const registry = createDefaultToolRegistry({
     env: { AI: { run: async () => ({ response: "ok" }) }, BROWSER: {} },
     model: "test",
     calculate: value => value
   });
-  assert.equal(registry.has("web_search"), true);
+  assert.equal(registry.has("web_search"), false);
   assert.equal(registry.has("wikipedia_search"), false);
   assert.equal(registry.has("scholarly_search"), false);
   assert.equal(registry.has("browser_open"), false);
   assert.equal(registry.has("browser_task"), false);
   assert.equal(registry.has("browser_visual_inspect"), false);
+});
+
+test("runtime registry exposes research only through Gateway or explicit test injection", () => {
+  const gatewayRegistry = createDefaultToolRegistry({
+    env: { EGRESS: { fetch: async () => new Response("ok") } },
+    model: "test",
+    calculate: value => value
+  });
+  assert.equal(gatewayRegistry.has("web_search"), true);
+  assert.equal(gatewayRegistry.has("wikipedia_search"), true);
+  assert.equal(gatewayRegistry.has("scholarly_search"), true);
 });
