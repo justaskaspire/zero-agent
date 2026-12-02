@@ -554,8 +554,18 @@ $("newChat").addEventListener("click", () => { $("messages").replaceChildren(); 
 $("historySearch").addEventListener("input", event => renderRecentTasks(event.target.value));
 $("themeToggle").addEventListener("click", () => {
   const light = document.documentElement.dataset.theme !== "light";
-  if (light) { document.documentElement.dataset.theme = "light"; localStorage.setItem("zero_agent_theme", "light"); $("themeToggle").setAttribute("aria-label", "Switch to dark theme"); }
-  else { delete document.documentElement.dataset.theme; localStorage.setItem("zero_agent_theme", "dark"); $("themeToggle").setAttribute("aria-label", "Switch to light theme"); }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (light) {
+    document.documentElement.dataset.theme = "light";
+    localStorage.setItem("zero_agent_theme", "light");
+    $("themeToggle").setAttribute("aria-label", "Switch to dark theme");
+    if (meta) meta.setAttribute("content", "#fafafa");
+  } else {
+    delete document.documentElement.dataset.theme;
+    localStorage.setItem("zero_agent_theme", "dark");
+    $("themeToggle").setAttribute("aria-label", "Switch to light theme");
+    if (meta) meta.setAttribute("content", "#0c0c0e");
+  }
 });
 document.querySelectorAll("[data-panel]").forEach(button => button.addEventListener("click", () => switchPanel(button.dataset.panel)));
 document.querySelectorAll("[data-prompt]").forEach(button => button.addEventListener("click", () => sendMessage(button.dataset.prompt)));
@@ -602,7 +612,12 @@ document.addEventListener("keydown", event => {
 });
 
 const savedTheme = localStorage.getItem("zero_agent_theme");
-if (savedTheme === "light") { document.documentElement.dataset.theme = "light"; $("themeToggle").setAttribute("aria-label", "Switch to dark theme"); }
+if (savedTheme === "light") {
+  document.documentElement.dataset.theme = "light";
+  $("themeToggle").setAttribute("aria-label", "Switch to dark theme");
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", "#fafafa");
+}
 setConnected(Boolean(apiKey));
 if (apiKey) {
   fetch("/api/history", { headers: { Authorization: `Bearer ${apiKey}` } })
