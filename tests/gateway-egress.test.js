@@ -74,6 +74,7 @@ test("runtime registry exposes research only through Gateway or explicit test in
   assert.equal(gatewayRegistry.has("web_search"), true);
   assert.equal(gatewayRegistry.has("wikipedia_search"), true);
   assert.equal(gatewayRegistry.has("scholarly_search"), true);
+  assert.equal(gatewayRegistry.has("web_fetch"), true);
 });
 
 test("Gateway binding without policy attestation does not register research tools", () => {
@@ -85,6 +86,7 @@ test("Gateway binding without policy attestation does not register research tool
   assert.equal(registry.has("web_search"), false);
   assert.equal(registry.has("wikipedia_search"), false);
   assert.equal(registry.has("scholarly_search"), false);
+  assert.equal(registry.has("web_fetch"), false);
 });
 
 test("public search fetch fails closed without Gateway or an explicit test fetch", async () => {
