@@ -6,6 +6,7 @@
 import { createWikipediaResearchTool } from "./research-tool.js";
 import { createScholarlyResearchTool } from "./scholarly-research-tool.js";
 import { createWebSearchTool } from "./web-search.js";
+import { createPageFetchTool } from "./page-fetch-tool.js";
 import { createGatewayFetch, createPublicSearchFetch } from "./gateway-egress.js";
 import { createMemoryStore } from "./memory-store.js";
 
@@ -153,6 +154,28 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = n
       permission: "automatic",
       inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 200 },
       handler: createWebSearchTool({ apiKey: env.TAVILY_API_KEY, fetchImpl: publicSearchFetch })
+    });
+  }
+
+  // Fetch original pages only when their exact HTTPS URLs came from prerequisite
+  // research results. This is static text extraction, not a JavaScript browser.
+  if (secureEgressAvailable || fetchImpl) {
+    registry.register({
+      name: "web_fetch",
+      description: "Fetch original text from an exact HTTPS URL returned by a prerequisite research result; no redirects, scripts, subresources or arbitrary URLs.",
+      permission: "automatic",
+      inputSchema: { validate: value => {
+        try {
+          const parsed = JSON.parse(value);
+          return parsed && typeof parsed === "object" && !Array.isArray(parsed) &&
+            Object.keys(parsed).length === 1 && typeof parsed.url === "string" &&
+            parsed.url.length <= 1200;
+        } catch { return false; }
+      } },
+      handler: createPageFetchTool({
+        egressBinding: env.EGRESS,
+        fetchImpl: fetchImpl || null
+      })
     });
   }
 
