@@ -101,7 +101,10 @@ function formatToolContext(context) {
 export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = null }) {
   const registry = createToolRegistry();
   const secureFetch = fetchImpl || createGatewayFetch(env.EGRESS);
-  const secureEgressAvailable = Boolean(env.EGRESS && typeof env.EGRESS.fetch === "function");
+  const secureEgressBindingAvailable = Boolean(env.EGRESS && typeof env.EGRESS.fetch === "function");
+  // A binding alone does not prove account-level Gateway IP-deny policies exist.
+  // Research is enabled only after an explicit operator attestation following live policy tests.
+  const secureEgressAvailable = secureEgressBindingAvailable && env.RESEARCH_EGRESS_POLICY_VERIFIED === "true";
   const publicSearchFetch = fetchImpl
     ? createPublicSearchFetch(null, fetchImpl)
     : createPublicSearchFetch(env.EGRESS);
@@ -122,7 +125,8 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = n
       return { iso: now.toISOString(), utc: now.toUTCString(), note: "Time is reported in UTC." };
     }
   });
-  // Wikipedia and scholarly APIs remain behind the optional Gateway egress binding.
+  // Wikipedia and scholarly APIs require both the Gateway binding and an explicit
+  // operator attestation that account-level destination-IP policies were tested.
   if (secureEgressAvailable || fetchImpl) {
     registry.register({
       name: "wikipedia_search",
@@ -140,8 +144,8 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = n
     });
   }
 
-  // General web search is available only when all provider requests can use
-  // the explicit Gateway/VPC egress binding. Never silently fall back to global fetch.
+  // General web search also requires the Gateway binding and the same policy
+  // attestation. Never silently fall back to global fetch or trust a binding alone.
   if (secureEgressAvailable || fetchImpl) {
     registry.register({
       name: "web_search",
