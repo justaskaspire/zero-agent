@@ -67,18 +67,23 @@ export default {
       }
       const registry = createDefaultToolRegistry({ env, model: env.AI_MODEL || DEFAULT_MODEL, calculate });
       const registeredTools = registry.describe().map(({ name, permission }) => ({ name, permission }));
+      const egressBindingAvailable = Boolean(env.EGRESS && typeof env.EGRESS.fetch === "function");
+      const webSearchAvailable = registry.has("web_search");
       const features = {
-        // Browser Run is intentionally disabled until its entire network path
-        // can be proven to use an IP-enforcing egress boundary.
+        // Browser Run remains disabled: its full destination-IP egress path is not verified.
         browser: false,
-        research_egress: Boolean(env.EGRESS && typeof env.EGRESS.fetch === "function"),
-        general_web_search: registry.has("web_search"),
+        research_egress_binding: egressBindingAvailable,
+        // A Worker cannot introspect or prove account-level Gateway policy configuration.
+        research_egress_policy_verified: false,
+        general_web_search: webSearchAvailable,
         persistence
       };
       const providers = {
-        web_search: typeof env.TAVILY_API_KEY === "string" && env.TAVILY_API_KEY.trim()
-          ? "Tavily (fixed provider endpoint)"
-          : "DuckDuckGo Lite (no API key required)"
+        web_search: !webSearchAvailable
+          ? "Disabled: secure EGRESS binding unavailable"
+          : typeof env.TAVILY_API_KEY === "string" && env.TAVILY_API_KEY.trim()
+            ? "Tavily via Gateway egress"
+            : "DuckDuckGo Lite via Gateway egress"
       };
       return missing.length
         ? json({ ok: false, status: "not_ready", missing, features, providers }, 503)
