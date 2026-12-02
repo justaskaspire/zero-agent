@@ -82,7 +82,9 @@ export default {
       };
       const providers = {
         web_search: !webSearchAvailable
-          ? "Disabled: secure EGRESS binding unavailable"
+          ? (!egressBindingAvailable
+            ? "Disabled: secure EGRESS binding unavailable"
+            : "Disabled: Gateway policy attestation missing")
           : typeof env.TAVILY_API_KEY === "string" && env.TAVILY_API_KEY.trim()
             ? "Tavily via Gateway egress (policy attested)"
             : "DuckDuckGo Lite via Gateway egress (policy attested)"
