@@ -91,11 +91,12 @@ The earlier preview deployment returned Cloudflare error 10196 for the VPC bindi
 
 The production Worker must be protected by Cloudflare Access at the Worker level. A `workers.dev` hostname is publicly reachable by default; API-key authentication alone does not satisfy the private-deployment requirement.
 
-1. In Cloudflare Workers & Pages, open the `zero-agent` Worker and select **Access**.
-2. Choose **Protect this Worker behind Access** and apply it to **All traffic** (production and previews for this Worker).
-3. Add an allow policy for the user's Cloudflare account identity or exact personal email.
-4. Create a Cloudflare Access service token and add a policy allowing that service token. This is for GitHub Actions health/readiness checks only.
-5. Add the service token values to GitHub Actions secrets:
+1. The connected Cloudflare account currently reports Access as not enabled. Open the Cloudflare Zero Trust dashboard and enable Access for the account first; the Access applications API must become available.
+2. In Cloudflare Workers & Pages, open the `zero-agent` Worker and select **Access**.
+3. Choose **Protect this Worker behind Access** and apply it to **All traffic** (production and previews for this Worker).
+4. Add an allow policy for the user's Cloudflare account identity or exact personal email.
+5. Create a Cloudflare Access service token and add a policy allowing that service token. This is for GitHub Actions health/readiness checks only.
+6. Add the service token values to GitHub Actions secrets:
    - `CF_ACCESS_CLIENT_ID`
    - `CF_ACCESS_CLIENT_SECRET`
    - `CLOUDFLARE_D1_READ_TOKEN` — a separate Cloudflare API token with D1 Read permission for the workflow's read-only production schema check.
