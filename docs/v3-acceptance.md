@@ -2,6 +2,14 @@
 
 V3.0 is not releasable until every required gate below is verified. Unit tests alone do not establish live provider capability.
 
+## Current live infrastructure blockers — 2026-12-02
+
+- [ ] Cloudflare Access is not enabled for the connected account (Access applications API returned `access.api.error.not_enabled`). Production private-access checks cannot pass yet.
+- [ ] The production `zero-agent` Worker has no `EGRESS` VPC binding.
+- [ ] The account Gateway rules API returned no configured traffic rules. A VPC binding alone is not an IP-level SSRF guarantee; the required Gateway policy and live adversarial tests are still absent.
+- [x] Production D1 schema was inspected read-only: the four agent tables and migrations `0001`–`0005` exist, including cooperative job cancellation.
+- [x] Latest branch CI run `46807767240` passed the full `npm test` suite and frontend JavaScript syntax/config validation on the current branch head. This is code-level verification only, not live deployment acceptance.
+
 ## 1. Core task execution
 - [ ] User goal becomes a valid bounded task graph.
 - [ ] Dependencies, parallel waves, checkpoints and resume behavior are tested.
