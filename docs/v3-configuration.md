@@ -11,12 +11,15 @@ Never commit API keys or paste secrets into source files or chat.
 - `ASSETS`: static frontend assets.
 - `BROWSER`: Cloudflare Browser Run binding, declared in Wrangler configuration; live operation still requires account-side validation.
 
-## Optional general web search
+## General web search (secure egress required)
 
-The `web_search` tool is always registered:
+The `web_search`, `wikipedia_search`, and `scholarly_search` tools are registered only when the `EGRESS` Workers VPC binding is present. They never fall back to the Worker's global `fetch()` in production.
 
-- If `TAVILY_API_KEY` exists, it uses Tavily basic search.
-- Without the key, it uses DuckDuckGo Lite HTML search; no API key is required.
+- If `TAVILY_API_KEY` exists, general search uses Tavily basic search through Gateway egress.
+- Without the key, it uses DuckDuckGo Lite through Gateway egress; no API key is required.
+- If the `EGRESS` binding is absent, all outbound research tools are disabled and readiness reports this explicitly.
+
+The presence of the binding does not prove that Cloudflare Gateway proxying and destination-IP policies are configured. The Worker reports the binding separately and never claims that account-level policy is verified.
 
 Configure Tavily as a Worker secret in Cloudflare settings or with Wrangler's secret command. Never place the key in `wrangler.toml`, GitHub commits, or chat.
 
@@ -72,6 +75,6 @@ The production Worker must be protected by Cloudflare Access at the Worker level
    - `CF_ACCESS_CLIENT_ID`
    - `CF_ACCESS_CLIENT_SECRET`
 6. Keep the existing `CLOUDFLARE_DEPLOY_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets. Do not put any of these values in source control.
-7. The production deployment workflow verifies that an unauthenticated request is blocked and that the service token can read readiness before deployment. Post-deployment health/readiness checks also use the service token.
+7. The production deployment workflow requires both service-token secrets. Before deployment it verifies that unauthenticated requests to the UI, health, readiness, and API paths are blocked by Access, and that the service token can reach health/readiness. It also verifies that an API request without the application Bearer key is still rejected after passing Access. Post-deployment checks repeat these tests.
 
 Do not merge or deploy V3 until the Access policy is active and both service-token secrets are configured. The isolated `zero-agent-v3-preview` Worker is a separate test target and does not contain production D1 data or secrets.
