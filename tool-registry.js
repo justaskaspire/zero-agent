@@ -162,7 +162,7 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = n
   if (secureEgressAvailable || fetchImpl) {
     registry.register({
       name: "web_fetch",
-      description: "Fetch original text from an exact HTTPS URL returned by a prerequisite research result; no redirects, scripts, subresources or arbitrary URLs.",
+      description: 'Fetch original text from a prerequisite result URL using {"url":"https://..."}; no redirects, scripts, subresources or arbitrary URLs.',
       permission: "automatic",
       inputSchema: { validate: value => {
         try {
