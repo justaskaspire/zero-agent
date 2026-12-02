@@ -97,7 +97,7 @@ test("ready succeeds with built-in DuckDuckGo search when Tavily is not configur
   const data = await response.json();
   assert.equal(response.status, 200);
   assert.equal(data.features.general_web_search, true);
-  assert.equal(data.providers.web_search, "DuckDuckGo Lite (no API key required)");
+  assert.equal(data.providers.web_search, "DuckDuckGo Lite via Gateway egress");
   assert.equal(data.features.general_web_search, true);
   assert.ok(data.registered_tools.some(tool => tool.name === "web_search" && tool.permission === "automatic"));
 });
