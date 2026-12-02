@@ -1,6 +1,17 @@
-# ZERO AGENT v2.0.0 — Release Candidate
+# ZERO AGENT — V3 development branch
 
-ZERO AGENT **v2.0.0 is deployed** to the production Cloudflare Worker at `https://zero-agent.justaskaspire.workers.dev`. Deployment run `46155135922` succeeded, including pre-deployment readiness, full tests, deployment, and post-deployment v2.0 health/readiness checks. All four production D1 migrations were applied and verified. See `docs/release-readiness.md` for remaining live-operation checks.
+## Current status — 2026-12-02
+
+The production Cloudflare Worker at `https://zero-agent.justaskaspire.workers.dev` has a **controlled V3.0.0 test build** deployed from 2026-11-30. This is not a stable V3 release and the current development branch head is not confirmed to be the exact deployed commit. The stable `main` branch has not been changed by the current V3/UI integration work.
+
+- Current development branch: `feature/v3-autonomous-research`.
+- Production D1 database: `agent-zero-memory`; read-only inspection confirmed tables and migrations `0001`–`0005`, including running-job cancellation.
+- Production API uses the app Bearer key, but Cloudflare Access is not enabled; the static UI and health/readiness paths are publicly reachable. Do not treat the deployment as private.
+- Browser Run tools are disabled because a complete browser IP-level egress boundary has not been verified.
+- External research tools are disabled until a Workers VPC EGRESS binding and reviewed Gateway IP-deny policy have been configured and explicitly attested after live tests.
+- V3 is **NOT READY** for stable release. See `docs/v3-progress.md`, `docs/v3-configuration.md`, and `docs/v3-acceptance.md` for current evidence and blockers.
+
+The remaining sections below are historical implementation notes from the incremental v0.x–v2.x development history; they are not a current deployment guide.
 
 A Cloudflare Worker with a bounded AI task planner, dependency-aware execution waves, limited retries, and a small built-in tool registry.
 
@@ -69,7 +80,7 @@ After Cloudflare reports a successful deployment:
 The Worker is not considered live until these checks pass.
 
 
-## Autonomous Core v0.3
+## Historical implementation notes\n\n## Autonomous Core v0.3
 
 The `feature/autonomous-core` branch adds a bounded task planner and execution engine.
 
@@ -155,12 +166,7 @@ The feature branch now includes optional Cloudflare D1 persistence.
 
 ### Enable D1 (required for persistence)
 
-1. Create a D1 database named `zero-agent-memory` in your Cloudflare account (for example, run `npx wrangler d1 create zero-agent-memory`).
-2. Copy its real database ID into the optional `[[d1_databases]]` block in `wrangler.toml`, keeping the binding name `AGENT_DB`.
-3. Apply all pending migrations (including 0001 and 0002) with `npx wrangler d1 migrations apply zero-agent-memory --remote`.
-4. Deploy only after reviewing the binding and migration settings.
-
-Without the D1 binding, the existing agent API remains usable, but persistent history and memory endpoints return a configuration error. No database has been created and no deployment has been performed by this change.
+The existing production database is named `agent-zero-memory` (not `zero-agent-memory`) and its ID is already configured in `wrangler.toml`. Read-only inspection on 2026-12-02 confirmed the application tables and migrations `0001` through `0005`. Do not create a second database or reapply those migrations to production. For a separate new environment, create a separate D1 database, update its ID/name in that environment's Wrangler config, and apply its pending migrations only after reviewing the target.
 
 
 ## Multi-source Scholarly Research v0.7
