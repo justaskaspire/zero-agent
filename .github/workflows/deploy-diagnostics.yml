@@ -49,8 +49,8 @@ jobs:
           const config = fs.readFileSync("wrangler.toml", "utf8");
           const hasVPC = /\[\[vpc_networks\]\][\s\S]*?binding\s*=\s*"EGRESS"[\s\S]*?network_id\s*=\s*"cf1:network"/m.test(config);
           const hasAttestation = /^RESEARCH_EGRESS_POLICY_VERIFIED\s*=\s*"true"\s*$/m.test(config);
-          if (!hasVPC || !hasAttestation) {
-            throw new Error("Production release blocked: wrangler.toml must declare the EGRESS VPC binding and RESEARCH_EGRESS_POLICY_VERIFIED=\"true\" only after live Gateway IP/DNS-rebinding policy tests pass.");
+          if (!hasVPC || !hasAttestation || !requiresResearch || !requiresPersistence) {
+            throw new Error("Production release blocked: wrangler.toml must declare EGRESS, set RESEARCH_EGRESS_POLICY_VERIFIED=\"true\" only after live Gateway IP/DNS-rebinding policy tests pass, and require both research egress and D1 persistence.");
           }
           console.log("Production source declares Gateway egress and operator attestation.");
           NODE
