@@ -30,8 +30,7 @@ Last updated: 2026-12-02
 Read-only inspection of the connected Cloudflare account confirmed:
 
 - Production Worker `zero-agent` has `AGENT_DB`, `AGENT_API_KEY`, `AI`, `ASSETS`, `BROWSER` and rate-limit bindings. It does **not** currently have an `EGRESS` VPC binding.
-- The production Worker settings API shows no Access protection binding/configuration.
-- The Cloudflare Access applications API returns `access.api.error.not_enabled`: Access is not enabled for this account.
+- The Cloudflare Access applications API returns `access.api.error.not_enabled`: Access is not enabled for this account, so the account's Access application/policy configuration cannot currently be inspected or verified.
 - The Gateway traffic-rules API currently returns an empty list; no Gateway policy has been configured through that API.
 - The account's virtual-network list is empty. The default `cf1:network` Workers VPC binding can still route public egress through Gateway, but Cloudflare documents that a Zero Trust organization with Gateway set up and Gateway proxy enabled is required.
 - Production D1 `agent-zero-memory` was queried read-only. Tables `agent_runs`, `agent_memories`, `agent_approvals`, `agent_jobs` and `d1_migrations` exist; migrations `0001`–`0005` are recorded, including `0005_job_cancellation.sql`. This corrects the stale database-list metadata that reported `num_tables: 0`.
