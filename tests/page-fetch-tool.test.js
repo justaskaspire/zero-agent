@@ -28,6 +28,23 @@ test("page fetch extracts original-page title, description and text from a prere
   assert.equal(call.init.method, "GET");
 });
 
+test("page fetch routes original pages through the explicit Gateway binding", async () => {
+  let called = false;
+  const fetcher = createPageFetchTool({
+    egressBinding: {
+      async fetch(url, init) {
+        called = true;
+        assert.equal(url, "https://example.org/research?q=1");
+        assert.equal(init.redirect, "manual");
+        return new Response("Gateway-routed page text.", { headers: { "Content-Type": "text/plain" } });
+      }
+    }
+  });
+  const result = await fetcher(JSON.stringify({ url: "https://example.org/research?q=1" }), resultContext);
+  assert.equal(called, true);
+  assert.equal(result.text, "Gateway-routed page text.");
+});
+
 test("page fetch rejects arbitrary URLs not present in prerequisite research results", async () => {
   let called = false;
   const fetcher = createPageFetchTool({ fetchImpl: async () => { called = true; return new Response("bad"); } });
