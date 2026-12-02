@@ -75,3 +75,17 @@ test("page fetch fails closed when neither Gateway nor explicit test fetch is su
   const fetcher = createPageFetchTool();
   await assert.rejects(() => fetcher(JSON.stringify({ url: "https://example.org/research?q=1" }), resultContext), /exactly match/);
 });
+
+test("page fetch can use exact URLs from scholarly prerequisite results", async () => {
+  let called = false;
+  const fetcher = createPageFetchTool({
+    fetchImpl: async () => {
+      called = true;
+      return new Response("A scholarly landing page.", { headers: { "Content-Type": "text/plain" } });
+    }
+  });
+  const context = { papers: { sources: [{ name: "Crossref", results: [{ url: "https://doi.org/10.1234/example" }] }] } };
+  const result = await fetcher(JSON.stringify({ url: "https://doi.org/10.1234/example" }), context);
+  assert.equal(called, true);
+  assert.equal(result.text, "A scholarly landing page.");
+});
