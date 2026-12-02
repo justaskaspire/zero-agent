@@ -22,7 +22,7 @@ head_sampling_rate = 1
 # Optional persistent storage (v0.6+).
 [[d1_databases]]
 binding = "AGENT_DB"
-database_name = "zero-agent-memory"
+database_name = "agent-zero-memory"
 database_id = "597d31f8-8279-40ba-8bc0-5afdca57254a"
 migrations_dir = "migrations"
 [assets]
