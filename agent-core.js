@@ -47,7 +47,7 @@ export async function executePlan(plan, registry, {
   const finalTask = normalizedTasks[normalizedTasks.length - 1];
   if (finalTask?.tool === "think") {
     const researchIds = normalizedTasks
-      .filter(task => task.tool === "wikipedia_search" || task.tool === "scholarly_search" || task.tool === "web_search" || task.tool === "browser_open" || task.tool === "browser_task" || task.tool === "browser_visual_inspect")
+      .filter(task => task.tool === "wikipedia_search" || task.tool === "scholarly_search" || task.tool === "web_search" || task.tool === "web_fetch" || task.tool === "browser_open" || task.tool === "browser_task" || task.tool === "browser_visual_inspect")
       .map(task => task.id)
       .filter(id => id !== finalTask.id);
     const dependencies = Array.isArray(finalTask.depends_on) ? finalTask.depends_on : [];
@@ -61,10 +61,10 @@ export async function executePlan(plan, registry, {
     if (!registry.has(task.tool)) throw new Error("Unsupported tool in plan.");
     let input = task.input;
     if (task.tool === "browser_limits" && (input === undefined || input === null)) input = "";
-    // Models often express structured browser arguments as nested JSON objects.
-    // Normalize only the three read-only browser tools; all other tools keep
+    // Models often express structured browser/page-fetch arguments as nested JSON objects.
+    // Normalize only explicitly read-only URL tools; all other tools keep
     // the strict string-only input contract.
-    if (["browser_open", "browser_task", "browser_visual_inspect"].includes(task.tool) &&
+    if (["browser_open", "browser_task", "browser_visual_inspect", "web_fetch"].includes(task.tool) &&
         input && typeof input === "object" && !Array.isArray(input)) {
       input = JSON.stringify(input);
     }
