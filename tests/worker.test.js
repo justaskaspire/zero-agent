@@ -98,7 +98,7 @@ test("ready succeeds with built-in DuckDuckGo search when Tavily is not configur
   const data = await response.json();
   assert.equal(response.status, 200);
   assert.equal(data.features.general_web_search, true);
-  assert.equal(data.providers.web_search, "DuckDuckGo Lite via Gateway egress");
+  assert.equal(data.providers.web_search, "DuckDuckGo Lite via Gateway egress (policy attested)");
   assert.equal(data.features.general_web_search, true);
   assert.ok(data.registered_tools.some(tool => tool.name === "web_search" && tool.permission === "automatic"));
 });
@@ -212,7 +212,7 @@ test("ready and registry fail closed when Gateway policy has not been attested",
   assert.equal(data.features.research_egress_policy_attested, false);
   assert.equal(data.features.research_egress_policy_verified, false);
   assert.equal(data.features.general_web_search, false);
-  assert.equal(data.providers.web_search, "Disabled: secure EGRESS binding unavailable");
+  assert.equal(data.providers.web_search, "Disabled: Gateway policy attestation missing");
   assert.ok(!data.registered_tools.some(tool => ["web_search", "wikipedia_search", "scholarly_search"].includes(tool.name)));
 });
 
