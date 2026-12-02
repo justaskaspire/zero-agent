@@ -67,13 +67,24 @@ test("runtime registry disables all outbound research when Gateway is absent", (
 
 test("runtime registry exposes research only through Gateway or explicit test injection", () => {
   const gatewayRegistry = createDefaultToolRegistry({
-    env: { EGRESS: { fetch: async () => new Response("ok") } },
+    env: { EGRESS: { fetch: async () => new Response("ok") }, RESEARCH_EGRESS_POLICY_VERIFIED: "true" },
     model: "test",
     calculate: value => value
   });
   assert.equal(gatewayRegistry.has("web_search"), true);
   assert.equal(gatewayRegistry.has("wikipedia_search"), true);
   assert.equal(gatewayRegistry.has("scholarly_search"), true);
+});
+
+test("Gateway binding without policy attestation does not register research tools", () => {
+  const registry = createDefaultToolRegistry({
+    env: { EGRESS: { fetch: async () => new Response("ok") } },
+    model: "test",
+    calculate: value => value
+  });
+  assert.equal(registry.has("web_search"), false);
+  assert.equal(registry.has("wikipedia_search"), false);
+  assert.equal(registry.has("scholarly_search"), false);
 });
 
 test("public search fetch fails closed without Gateway or an explicit test fetch", async () => {
