@@ -31,7 +31,7 @@ test("page fetch extracts original-page title, description and text from a prere
 test("page fetch rejects arbitrary URLs not present in prerequisite research results", async () => {
   let called = false;
   const fetcher = createPageFetchTool({ fetchImpl: async () => { called = true; return new Response("bad"); } });
-  await assert.rejects(() => fetcher(JSON.stringify({ url: "https://attacker.example/" }), resultContext), /Secure outbound egress is unavailable/);
+  await assert.rejects(() => fetcher(JSON.stringify({ url: "https://attacker.com/" }), resultContext), /exactly match/);
   assert.equal(called, false);
 });
 
@@ -73,7 +73,7 @@ test("page fetch enforces response size and content type limits", async () => {
 
 test("page fetch fails closed when neither Gateway nor explicit test fetch is supplied", async () => {
   const fetcher = createPageFetchTool();
-  await assert.rejects(() => fetcher(JSON.stringify({ url: "https://example.org/research?q=1" }), resultContext), /exactly match/);
+  await assert.rejects(() => fetcher(JSON.stringify({ url: "https://example.org/research?q=1" }), resultContext), /Secure outbound egress is unavailable/);
 });
 
 test("page fetch can use exact URLs from scholarly prerequisite results", async () => {
