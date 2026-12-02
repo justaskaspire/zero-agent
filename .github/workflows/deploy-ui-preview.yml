@@ -32,10 +32,11 @@ jobs:
         with:
           node-version: 22
 
-      - name: Validate frontend JavaScript and service worker
+      - name: Validate frontend and Pages Worker JavaScript
         run: |
           node --check public/app.js
           node --check public/sw.js
+          node --check public/_worker.js
 
       - name: Validate PWA manifest and referenced icons
         run: |
@@ -53,6 +54,10 @@ jobs:
           for (const path of ["/", "/index.html", "/styles.css", "/app.js", "/manifest.webmanifest"]) {
             if (!shell.includes(JSON.stringify(path))) throw new Error("Service worker shell missing " + path);
           }
+          const worker = fs.readFileSync("public/_worker.js", "utf8");
+          if (!worker.includes("zero-agent.justaskaspire.workers.dev") || !worker.includes("env.ASSETS.fetch(request)")) {
+            throw new Error("Pages Worker must use the fixed API origin and serve static assets.");
+          }
           NODE
 
       - name: Deploy isolated UI preview to Cloudflare Pages
@@ -61,7 +66,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      - name: Verify preview page and API proxy
+      - name: Verify preview page and authenticated API gateway
         run: |
           set -euo pipefail
           base="https://feature-v3-autonomous-resear.zero-agent-ui-preview.pages.dev"
@@ -69,6 +74,12 @@ jobs:
           grep -q 'ZERO AGENT' /tmp/index.html
           curl --fail --silent --show-error "$base/styles.css" -o /dev/null
           curl --fail --silent --show-error "$base/app.js" -o /dev/null
-          status="$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" "$base/api/diagnostics/tools")"
-          test "$status" = "401" || { echo "API proxy check failed: HTTP $status (expected 401 from the Worker auth layer)"; exit 1; }
-          echo "UI preview and same-origin API proxy are responding."
+
+          headers="$(mktemp)"
+          body="$(mktemp)"
+          status="$(curl --silent --show-error --dump-header "$headers" --output "$body" --write-out "%{http_code}" "$base/api/diagnostics/tools")"
+          content_type="$(tr -d '\r' < "$headers" | awk 'BEGIN{IGNORECASE=1} /^content-type:/ {print tolower($0)}' | tail -n 1)"
+          test "$status" = "401" || { echo "API gateway check failed: HTTP $status (expected 401 from Worker auth layer)"; cat "$body"; exit 1; }
+          echo "$content_type" | grep -q 'application/json' || { echo "API gateway returned non-JSON content"; cat "$headers"; cat "$body"; exit 1; }
+          node --input-type=module -e 'import fs from "node:fs"; const body=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); if (!body || typeof body !== "object" || !body.error) throw new Error("Expected a JSON auth error from the Worker");' "$body"
+          echo "UI preview and same-origin API gateway reached the Worker auth layer successfully."
