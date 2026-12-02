@@ -140,16 +140,17 @@ export function createDefaultToolRegistry({ env, model, calculate, fetchImpl = n
     });
   }
 
-  // General web search is always available through fixed HTTPS provider endpoints.
-  // It uses Gateway egress when configured, otherwise direct fetch is restricted
-  // to the hard-coded provider host allowlist and rejects redirects.
-  registry.register({
-    name: "web_search",
-    description: "Search the public web through fixed Tavily or no-key DuckDuckGo Lite endpoints; results are discovery hints, not verified evidence.",
-    permission: "automatic",
-    inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 200 },
-    handler: createWebSearchTool({ apiKey: env.TAVILY_API_KEY, fetchImpl: publicSearchFetch })
-  });
+  // General web search is available only when all provider requests can use
+  // the explicit Gateway/VPC egress binding. Never silently fall back to global fetch.
+  if (secureEgressAvailable || fetchImpl) {
+    registry.register({
+      name: "web_search",
+      description: "Search the public web through fixed Tavily or no-key DuckDuckGo Lite endpoints via secured Gateway egress; results are discovery hints, not verified evidence.",
+      permission: "automatic",
+      inputSchema: { validate: value => value.trim().length >= 3 && value.length <= 200 },
+      handler: createWebSearchTool({ apiKey: env.TAVILY_API_KEY, fetchImpl: publicSearchFetch })
+    });
+  }
 
   // Browser Run cannot be forced through the Gateway egress binding. Do not
   // register browser tools until Cloudflare provides and we verify a complete
