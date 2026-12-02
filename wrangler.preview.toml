@@ -29,6 +29,7 @@ head_sampling_rate = 1
 [vars]
 BROWSER_ALLOWED_DOMAINS = "example.com,iana.org"
 DEBUG_AGENT_ERRORS = "true"
+RESEARCH_EGRESS_POLICY_VERIFIED = "false"
 
 # All programmatic research HTTP egress must use Cloudflare Gateway.
 # Requires a Zero Trust organization with Gateway proxy enabled and policies configured.
