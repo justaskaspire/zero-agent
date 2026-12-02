@@ -13,7 +13,7 @@ export function createPageFetchTool({ egressBinding = null, fetchImpl = null } =
   const request = typeof fetchImpl === "function"
     ? fetchImpl
     : egressBinding && typeof egressBinding.fetch === "function"
-      ? egressBinding.fetch.bind(egressBinding)
+      ? (url, init) => egressBinding.fetch(url, init)
       : null;
 
   return async function fetchOriginalPage(input, context = {}) {
@@ -121,7 +121,9 @@ function canonicalUrl(url) {
 
 function isPublicHostname(host) {
   const value = String(host || "").toLowerCase();
+  const privateMappingDomains = ["nip.io", "sslip.io", "xip.io", "localtest.me", "lvh.me", "traefik.me"];
   if (!value || value === "localhost" || value.endsWith(".localhost") ||
+      privateMappingDomains.some(domain => value === domain || value.endsWith("." + domain)) ||
       value.endsWith(".local") || value.endsWith(".internal") ||
       value.endsWith(".test") || value.endsWith(".invalid") ||
       value.endsWith(".example") || value.endsWith(".arpa") ||
