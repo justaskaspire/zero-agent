@@ -31,7 +31,7 @@ test("page fetch extracts original-page title, description and text from a prere
 test("page fetch rejects arbitrary URLs not present in prerequisite research results", async () => {
   let called = false;
   const fetcher = createPageFetchTool({ fetchImpl: async () => { called = true; return new Response("bad"); } });
-  await assert.rejects(() => fetcher(JSON.stringify({ url: "https://attacker.example/" }), resultContext), /exactly match/);
+  await assert.rejects(() => fetcher(JSON.stringify({ url: "https://attacker.example/" }), resultContext), /Secure outbound egress is unavailable/);
   assert.equal(called, false);
 });
 
