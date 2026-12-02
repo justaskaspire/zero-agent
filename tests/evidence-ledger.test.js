@@ -202,3 +202,38 @@ test("evidence ledger preserves restricted fallback provider identity", () => {
   assert.equal(ledger[0].provider, "Wikipedia (restricted fallback)");
   assert.equal(ledger[0].discovery_only, true);
 });
+
+
+test("final synthesis waits for web_fetch and normalizes its structured URL input", async () => {
+  let pageInput;
+  let synthesisContext;
+  const registry = {
+    has: () => true,
+    execute: async (name, input, context) => {
+      if (name === "web_search") return {
+        source: "Test search",
+        results: [{ title: "Original page", url: "https://example.org/article", extract: "Search snippet." }]
+      };
+      if (name === "web_fetch") {
+        pageInput = input;
+        return {
+          title: "Original page",
+          url: "https://example.org/article",
+          requested_url: "https://example.org/article",
+          excerpt: "Original page evidence excerpt.",
+          text: "Original page evidence excerpt."
+        };
+      }
+      synthesisContext = context;
+      return "synthesis complete";
+    }
+  };
+  const result = await executePlan({ tasks: [
+    { id: "search", tool: "web_search", input: "topic", depends_on: [] },
+    { id: "page", tool: "web_fetch", input: { url: "https://example.org/article" }, depends_on: ["search"] },
+    { id: "synthesis", tool: "think", input: "Summarize the source.", depends_on: [] }
+  ] }, registry);
+  assert.equal(pageInput, '{"url":"https://example.org/article"}');
+  assert.deepEqual(result.plan[2].depends_on, ["search", "page"]);
+  assert.equal(synthesisContext.__zero_agent_evidence_ledger__[0].excerpt, "Original page evidence excerpt.");
+});
