@@ -63,6 +63,17 @@ export function buildEvidenceLedger(tasks, taskResults) {
       }
     }
 
+    if (task.tool === "web_fetch" && typeof value.url === "string") {
+      candidates.push({
+        provider: "Original page fetch",
+        title: value.title,
+        excerpt: value.excerpt || value.text,
+        url: value.url,
+        query: value.requested_url,
+        retrieved_at: value.retrieved_at
+      });
+    }
+
     if (task.tool === "web_search" && Array.isArray(value.results)) {
       for (const item of value.results) candidates.push({
         provider: cleanText(value.source, 80) || "Web Search",
