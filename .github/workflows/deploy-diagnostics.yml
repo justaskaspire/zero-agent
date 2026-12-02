@@ -42,6 +42,19 @@ jobs:
       - name: Run complete test suite
         run: npm test
 
+      - name: Require secure Gateway configuration before V3 production deployment
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const config = fs.readFileSync("wrangler.toml", "utf8");
+          const hasVPC = /\[\[vpc_networks\]\][\s\S]*?binding\s*=\s*"EGRESS"[\s\S]*?network_id\s*=\s*"cf1:network"/m.test(config);
+          const hasAttestation = /^RESEARCH_EGRESS_POLICY_VERIFIED\s*=\s*"true"\s*$/m.test(config);
+          if (!hasVPC || !hasAttestation) {
+            throw new Error("Production release blocked: wrangler.toml must declare the EGRESS VPC binding and RESEARCH_EGRESS_POLICY_VERIFIED=\"true\" only after live Gateway IP/DNS-rebinding policy tests pass.");
+          }
+          console.log("Production source declares Gateway egress and operator attestation.");
+          NODE
+
       - name: Validate production Worker bundle without deploying
         run: npx wrangler deploy --dry-run
         env:
@@ -129,7 +142,7 @@ jobs:
           curl --fail --silent --show-error --retry 5 --retry-delay 2 "${access_headers[@]}" "$base/health" |
             node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.version!=="3.0.0")process.exit(1);});'
           curl --fail --silent --show-error --retry 5 --retry-delay 2 "${access_headers[@]}" "$base/ready" |
-            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.status!=="ready"||x.version!=="3.0.0"||x.features?.browser!==false||x.features?.research_egress_binding!==false||x.features?.general_web_search!==false||!x.features?.persistence)process.exit(1);});'
+            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||x.status!=="ready"||x.version!=="3.0.0"||x.features?.browser!==false||x.features?.research_egress_binding!==true||x.features?.research_egress_policy_attested!==true||x.features?.research_egress_policy_verified!==false||x.features?.general_web_search!==true||!(x.registered_tools||[]).some(t=>t.name==="web_fetch")||!x.features?.persistence)process.exit(1);});'
           status="$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" "${access_headers[@]}" \
             -X POST -H "Content-Type: application/json" \
             --data '{"message":"Post-deployment auth check must be rejected."}' "$base/api/agent")"
