@@ -91,7 +91,7 @@ The live account audit on 2026-12-02 found no EGRESS binding on either the produ
 
 The production Worker must be protected by Cloudflare Access at the Worker level. A `workers.dev` hostname is publicly reachable by default; API-key authentication alone does not satisfy the private-deployment requirement.
 
-1. The connected Cloudflare account was rechecked on 2026-12-02 and still reports Access as not enabled (`access.api.error.not_enabled`). The production Worker has no Access protection binding. Open the Cloudflare Zero Trust dashboard and enable Access for the account first; the Access applications API must become available.
+1. The connected Cloudflare account was rechecked on 2026-12-02 and still reports Access as not enabled (`access.api.error.not_enabled`), so the account's Access applications and policies cannot currently be inspected or verified. Open the Cloudflare Zero Trust dashboard and enable Access for the account first; the Access applications API must become available.
 2. In Cloudflare Workers & Pages, open the `zero-agent` Worker and select **Access**.
 3. Choose **Protect this Worker behind Access** and apply it to **All traffic** (production and previews for this Worker).
 4. Add an allow policy for the user's Cloudflare account identity or exact personal email.
