@@ -97,8 +97,14 @@ function parseInput(input) {
 function collectPrerequisiteUrls(context) {
   const urls = new Set();
   for (const value of Object.values(context || {})) {
-    if (!value || typeof value !== "object" || !Array.isArray(value.results)) continue;
-    for (const result of value.results.slice(0, 10)) {
+    if (!value || typeof value !== "object") continue;
+    const candidates = Array.isArray(value.results) ? value.results.slice(0, 10) : [];
+    if (Array.isArray(value.sources)) {
+      for (const source of value.sources.slice(0, 5)) {
+        if (Array.isArray(source?.results)) candidates.push(...source.results.slice(0, 5));
+      }
+    }
+    for (const result of candidates) {
       if (typeof result?.url !== "string") continue;
       try {
         const url = new URL(result.url);
