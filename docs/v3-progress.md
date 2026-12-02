@@ -1,6 +1,6 @@
 # ZERO AGENT V3 development progress
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 
 ## Branch and release boundary
 
@@ -8,7 +8,7 @@ Last updated: 2026-12-01
 - Development branch: `feature/v3-autonomous-research`
 - Development head is tracked by the branch ref; check the GitHub branch for the exact current SHA.
 - PR #1 was merged into `experiment/phase-1-usability` on 2026-11-30 (merge commit `d53376181400e5fc5396a9f61dd41b6dbeaf0fd1`).
-- `main` remains unchanged. The production branch now contains the V3.0.0 controlled test deployment.
+- `main` remains unchanged. A controlled V3.0.0 test build was deployed to the production Worker; this does not mean V3 is released or feature-complete.
 - The user explicitly authorized a controlled V3.0.0 production test deployment. It is deployed; this is not a claim that all V3 features are complete.
 
 ## Implementation status
