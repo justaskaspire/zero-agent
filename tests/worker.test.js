@@ -148,9 +148,9 @@ test("direct web search diagnostics reject invalid queries", async () => {
   assert.equal(response.status, 400);
 });
 
-test("general web search is registered without a Gateway binding", () => {
+test("general web search is disabled without a Gateway binding", () => {
   const registry = createDefaultToolRegistry({ env: {}, model: "test-model", calculate: value => value });
-  assert.equal(registry.has("web_search"), true);
+  assert.equal(registry.has("web_search"), false);
   assert.equal(registry.has("wikipedia_search"), false);
   assert.equal(registry.has("scholarly_search"), false);
 });
@@ -184,9 +184,22 @@ test("ready reports optional V3 runtime capabilities without exposing secrets", 
   }));
   const data = await response.json();
   assert.equal(data.features.browser, false);
+  assert.equal(data.features.research_egress_binding, true);
+  assert.equal(data.features.research_egress_policy_verified, false);
   assert.equal(data.features.general_web_search, true);
   assert.equal(data.features.persistence, true);
   assert.equal(JSON.stringify(data).includes("configured-test-key"), false);
+});
+
+test("ready disables external research when secure Gateway egress is missing", async () => {
+  const response = await worker.fetch(makeRequest("/ready"), makeEnv({ EGRESS: undefined }));
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.features.research_egress_binding, false);
+  assert.equal(data.features.research_egress_policy_verified, false);
+  assert.equal(data.features.general_web_search, false);
+  assert.equal(data.providers.web_search, "Disabled: secure EGRESS binding unavailable");
+  assert.ok(!data.registered_tools.some(tool => ["web_search", "wikipedia_search", "scholarly_search"].includes(tool.name)));
 });
 
 test("ready reports persistence unavailable when the D1 probe fails", async () => {
