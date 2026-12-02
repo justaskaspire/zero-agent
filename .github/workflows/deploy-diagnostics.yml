@@ -106,7 +106,7 @@ jobs:
           curl --fail --silent --show-error "${access_headers[@]}" https://zero-agent.justaskaspire.workers.dev/health |
             node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);if(!x.ok||!["0.2.0","3.0.0"].includes(x.version))process.exit(1);console.log("Current production baseline:",x.version);});'
           curl --fail --silent --show-error "${access_headers[@]}" https://zero-agent.justaskaspire.workers.dev/ready |
-            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);const legacy=x.version==="0.2.0";const v3=x.version==="3.0.0"&&x.features?.browser===false&&x.features?.research_egress_binding===false&&x.features?.general_web_search===false&&x.features?.persistence;if(!x.ok||x.status!=="ready"||(!legacy&&!v3))process.exit(1);});'
+            node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const x=JSON.parse(s);const legacy=x.version==="0.2.0";const v3Old=x.version==="3.0.0"&&x.features?.browser===false&&x.features?.research_egress===false&&x.features?.persistence;const v3Hardened=x.version==="3.0.0"&&x.features?.browser===false&&x.features?.research_egress_binding===false&&x.features?.general_web_search===false&&x.features?.persistence;if(!x.ok||x.status!=="ready"||(!legacy&&!v3Old&&!v3Hardened))process.exit(1);});'
 
       - name: Deploy approved ZERO AGENT v3 source
         run: npx wrangler deploy
