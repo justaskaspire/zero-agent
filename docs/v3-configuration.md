@@ -85,13 +85,13 @@ REQUIRE_PERSISTENCE = "true"
 
 The variable is an operator attestation, not an independent runtime proof. Never set it to true before the live tests pass. The production deployment workflow blocks release unless both the binding and attestation are present. Keep Browser Run disabled; this VPC binding does not prove that Browser Run traffic uses the same egress boundary.
 
-The earlier preview deployment returned Cloudflare error 10196 for the VPC binding. The member that owns the GitHub Actions deploy token and the token itself need the documented **Connectivity Directory Bind** permission (or the documented higher Connectivity Directory Admin role). See `docs/v3-vpc-deploy-permissions.md`. Do not solve this by upgrading to a paid plan.
+The live account audit on 2026-12-02 found no EGRESS binding on the production Worker and no configured Gateway traffic rules. The preview Worker must be checked separately before claiming its VPC binding is active. The earlier preview deployment returned Cloudflare error 10196 for the VPC binding. The member that owns the GitHub Actions deploy token and the token itself need the documented **Connectivity Directory Bind** permission (or the documented higher Connectivity Directory Admin role). See `docs/v3-vpc-deploy-permissions.md`. Do not solve this by upgrading to a paid plan.
 
 ## Private production access (required before V3 deployment)
 
 The production Worker must be protected by Cloudflare Access at the Worker level. A `workers.dev` hostname is publicly reachable by default; API-key authentication alone does not satisfy the private-deployment requirement.
 
-1. The connected Cloudflare account currently reports Access as not enabled. Open the Cloudflare Zero Trust dashboard and enable Access for the account first; the Access applications API must become available.
+1. The connected Cloudflare account was rechecked on 2026-12-02 and still reports Access as not enabled (`access.api.error.not_enabled`). The production Worker has no Access protection binding. Open the Cloudflare Zero Trust dashboard and enable Access for the account first; the Access applications API must become available.
 2. In Cloudflare Workers & Pages, open the `zero-agent` Worker and select **Access**.
 3. Choose **Protect this Worker behind Access** and apply it to **All traffic** (production and previews for this Worker).
 4. Add an allow policy for the user's Cloudflare account identity or exact personal email.
