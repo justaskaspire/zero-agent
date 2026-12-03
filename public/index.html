@@ -3,89 +3,227 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b0d12">
+  <meta name="theme-color" content="#08070c">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="ZERO AGENT — a premium autonomous AI assistant for research, reasoning and execution.">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icons/zero-agent.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icons/zero-agent.svg">
-  <meta name="description" content="ZERO AGENT — your personal AI task agent.">
   <title>ZERO AGENT</title>
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
-      <div class="brand"><span class="brand-mark">Z</span><span>ZERO<span class="brand-light"> AGENT</span></span></div>
-      <button class="new-chat" id="newChat"><span class="new-chat-plus">＋</span><span>New chat</span><kbd>Ctrl K</kbd></button>
-      <label class="sidebar-search"><span aria-hidden="true">⌕</span><input id="historySearch" type="search" placeholder="Search saved tasks" autocomplete="off" aria-label="Search saved tasks"></label>
-      <div class="recent-section"><div class="recent-heading">RECENT TASKS</div><div class="recent-list" id="recentChats"><p class="recent-empty">Connect to load saved tasks</p></div></div>
-      <div class="side-label">WORKSPACE</div>
-      <button class="nav-item active" data-panel="chat"><span>◈</span> Chat</button>
-      <button class="nav-item" data-panel="history"><span>◷</span> History</button>
-      <button class="nav-item" data-panel="research"><span>⌕</span> Research library</button>
-      <button class="nav-item" data-panel="browser"><span>▣</span> Browser activity</button>
-      <button class="nav-item" data-panel="goals"><span>◎</span> Goals</button>
-      <button class="nav-item" data-panel="jobs"><span>▣</span> Background jobs</button>
-      <button class="nav-item" data-panel="approvals"><span>◇</span> Approvals <span class="nav-count" id="approvalCount"></span></button>
+  <div class="app-shell" id="appShell">
+    <div class="sidebar-scrim" id="sidebarScrim" hidden></div>
+
+    <aside class="sidebar" id="sidebar" aria-label="Workspace navigation">
+      <div class="sidebar-top">
+        <a class="brand" href="/" aria-label="ZERO AGENT home">
+          <span class="brand-mark" aria-hidden="true">Z</span>
+          <span class="brand-word">ZERO<span class="brand-light"> AGENT</span></span>
+        </a>
+        <button class="icon-button sidebar-collapse" id="sidebarCollapse" type="button" aria-label="Collapse sidebar" title="Collapse sidebar">
+          <span aria-hidden="true">‹</span>
+        </button>
+      </div>
+
+      <button class="new-chat" id="newChat" type="button">
+        <span class="new-chat-plus" aria-hidden="true">＋</span>
+        <span class="new-chat-label">New chat</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+
+      <label class="sidebar-search" for="historySearch">
+        <span aria-hidden="true">⌕</span>
+        <input id="historySearch" type="search" placeholder="Search conversations" autocomplete="off" aria-label="Search conversations">
+      </label>
+
+      <div class="recent-section">
+        <div class="recent-heading">RECENT</div>
+        <div class="recent-list" id="recentChats">
+          <p class="recent-empty">Connect to load saved tasks</p>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Workspace sections">
+        <div class="side-label">WORKSPACE</div>
+        <button class="nav-item active" type="button" data-panel="chat"><span class="nav-icon" aria-hidden="true">◈</span><span class="nav-text">Chat</span></button>
+        <button class="nav-item" type="button" data-panel="history"><span class="nav-icon" aria-hidden="true">◷</span><span class="nav-text">History</span></button>
+        <button class="nav-item" type="button" data-panel="research"><span class="nav-icon" aria-hidden="true">⌕</span><span class="nav-text">Saved research</span></button>
+        <button class="nav-item" type="button" data-panel="browser"><span class="nav-icon" aria-hidden="true">▣</span><span class="nav-text">Browser activity</span></button>
+        <button class="nav-item" type="button" data-panel="goals"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-text">Goals</span></button>
+        <button class="nav-item" type="button" data-panel="jobs"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-text">Background jobs</span></button>
+        <button class="nav-item" type="button" data-panel="approvals"><span class="nav-icon" aria-hidden="true">◇</span><span class="nav-text">Approvals</span><span class="nav-count" id="approvalCount"></span></button>
+        <button class="nav-item" type="button" data-panel="settings"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-text">Settings</span></button>
+      </nav>
+
       <div class="sidebar-bottom">
         <div class="connection"><span class="status-dot" id="statusDot"></span><span id="connectionText">Not connected</span></div>
-        <button class="account" id="accountButton"><span class="avatar">Z</span><span><b>ZERO AGENT</b><small id="accountState">Connect API key</small></span><span class="more">···</span></button>
+        <button class="account" id="accountButton" type="button">
+          <span class="avatar" aria-hidden="true">Z</span>
+          <span class="account-copy"><b>ZERO AGENT</b><small id="accountState">Connect API key</small></span>
+          <span class="more" aria-hidden="true">···</span>
+        </button>
       </div>
     </aside>
 
     <main class="main">
       <header class="topbar">
-        <button class="mobile-menu" id="mobileMenu" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+        <button class="mobile-menu" id="mobileMenu" type="button" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">☰</button>
         <div class="top-title" id="topTitle">Chat <span class="version">v3.0.0</span></div>
-        <div class="top-actions"><span class="secure-label">● PRIVATE SESSION</span><button class="subtle-button install-button" id="installButton" type="button" hidden>Install app</button><button class="icon-button theme-toggle" id="themeToggle" title="Toggle appearance" aria-label="Switch to light theme">◐</button><button class="icon-button" id="logoutButton" title="Disconnect" aria-label="Disconnect">↪</button></div>
+        <div class="top-actions">
+          <span class="agent-mode" id="agentMode" title="Agent mode: autonomous plan execution">
+            <span class="agent-mode-dot" aria-hidden="true"></span>
+            <span class="agent-mode-text">Autonomous</span>
+          </span>
+          <span class="secure-label">● PRIVATE SESSION</span>
+          <button class="subtle-button install-button" id="installButton" type="button" hidden>Install app</button>
+          <button class="icon-button theme-toggle" id="themeToggle" type="button" title="Toggle appearance" aria-label="Switch to light theme">◐</button>
+          <button class="icon-button" id="logoutButton" type="button" title="Disconnect" aria-label="Disconnect">↪</button>
+        </div>
       </header>
 
+      <!-- ============================ CHAT ============================ -->
       <section class="view chat-view" id="chatView">
         <div class="welcome" id="welcome">
-          <div class="welcome-orb"><span>Z</span></div>
-          <p class="eyebrow">YOUR AI TASK AGENT</p>
+          <div class="welcome-orb" aria-hidden="true"><span>Z</span></div>
+          <p class="eyebrow">AUTONOMOUS AI ASSISTANT</p>
           <h1>What are we<br><span>working on?</span></h1>
-          <p class="welcome-copy">Give ZERO AGENT a goal. It can plan tasks, use its available tools, and ask for approval when needed.</p>
+          <p class="welcome-copy">Give ZERO AGENT a goal. It plans the work, runs its tools step by step, cites its sources, and asks for approval before anything sensitive.</p>
           <div class="suggestions">
-            <button class="suggestion" data-prompt="Calculate 125 × 8 and explain the result."><span>⌗</span><b>Quick calculation</b><small>Use the calculator tool</small></button>
-            <button class="suggestion" data-prompt="Give me a beginner-friendly overview of how AI agents work."><span>✳</span><b>Learn something</b><small>Research and explain a topic</small></button>
-            <button class="suggestion" data-prompt="What is today's date and time in UTC?"><span>◷</span><b>Check date & time</b><small>Use the datetime tool</small></button>
+            <button class="suggestion" type="button" data-prompt="Calculate 125 × 8 and explain the result.">
+              <span class="suggestion-icon" aria-hidden="true">⌗</span>
+              <b>Quick calculation</b>
+              <small>Use the calculator tool</small>
+            </button>
+            <button class="suggestion" type="button" data-prompt="Give me a beginner-friendly overview of how AI agents work.">
+              <span class="suggestion-icon" aria-hidden="true">✳</span>
+              <b>Learn something</b>
+              <small>Research and explain a topic</small>
+            </button>
+            <button class="suggestion" type="button" data-prompt="What is today's date and time in UTC?">
+              <span class="suggestion-icon" aria-hidden="true">◷</span>
+              <b>Check date &amp; time</b>
+              <small>Use the datetime tool</small>
+            </button>
           </div>
         </div>
-        <div class="messages" id="messages" aria-live="polite"></div>
+
+        <div class="messages" id="messages" aria-live="polite" aria-relevant="additions text"></div>
+
         <div class="composer-wrap">
+          <div class="attachment-tray" id="attachmentTray" hidden></div>
           <form class="composer" id="composer">
             <textarea id="messageInput" rows="1" maxlength="4000" placeholder="Message ZERO AGENT…" aria-label="Message ZERO AGENT"></textarea>
-            <div class="composer-footer"><span>Enter to send · Shift + Enter for new line</span><button class="send-button" id="sendButton" type="submit" aria-label="Send message">↑</button></div>
+            <div class="composer-footer">
+              <div class="composer-tools">
+                <button class="composer-icon" id="attachButton" type="button" aria-label="Attach a file" title="Attach a file">
+                  <span aria-hidden="true">＋</span>
+                </button>
+                <input id="fileInput" type="file" multiple hidden accept=".txt,.md,.markdown,.csv,.json,.js,.mjs,.ts,.tsx,.jsx,.py,.html,.css,.xml,.yml,.yaml,.log,image/*">
+                <span class="composer-hint" id="composerHint">Enter to send · Shift + Enter for new line</span>
+              </div>
+              <div class="composer-actions">
+                <button class="stop-button" id="stopButton" type="button" aria-label="Stop generating" hidden><span aria-hidden="true">■</span> Stop</button>
+                <button class="send-button" id="sendButton" type="submit" aria-label="Send message">↑</button>
+              </div>
+            </div>
           </form>
           <p class="disclaimer">ZERO AGENT can make mistakes. Review important information and approve sensitive actions.</p>
         </div>
       </section>
 
-      <section class="view list-view hidden" id="historyView"><div class="section-heading"><div><p class="eyebrow">YOUR WORK</p><h1>History</h1><p>Previous agent runs saved to your workspace.</p></div><button class="subtle-button" id="refreshHistory">↻ Refresh</button></div><div id="historyList" class="card-list"></div></section>
-      <section class="view list-view hidden" id="researchView"><div class="section-heading"><div><p class="eyebrow">SOURCE LIBRARY</p><h1>Research</h1><p>Evidence records collected by your saved agent runs.</p></div><button class="subtle-button" id="refreshResearch">↻ Refresh</button></div><div id="researchList" class="card-list"></div></section>
-      <section class="view list-view hidden" id="browserView"><div class="section-heading"><div><p class="eyebrow">WEB INSPECTION</p><h1>Browser activity</h1><p>Pages inspected by guarded browser tasks in saved runs.</p></div><button class="subtle-button" id="refreshBrowser">↻ Refresh</button></div><div id="browserList" class="card-list"></div></section>
-      <section class="view list-view hidden" id="approvalsView"><div class="section-heading"><div><p class="eyebrow">YOUR CONTROL</p><h1>Approvals</h1><p>Review actions that need your permission.</p></div><button class="subtle-button" id="refreshApprovals">↻ Refresh</button></div><div id="approvalsList" class="card-list"></div></section>
-      <section class="view list-view hidden" id="jobsView"><div class="section-heading"><div><p class="eyebrow">ASYNC EXECUTION</p><h1>Background jobs</h1><p>Queue longer tasks and check their saved results.</p></div><button class="subtle-button" id="refreshJobs">↻ Refresh</button></div><form class="job-form" id="jobForm"><textarea id="jobMessage" rows="3" maxlength="4000" placeholder="Describe a task to run in the background…" aria-label="Background task" required></textarea><button class="primary-button" type="submit">Queue task <span>＋</span></button></form><div id="jobsList" class="card-list"></div></section>
-      <section class="view list-view hidden" id="goalsView"><div class="section-heading"><div><p class="eyebrow">LONG-TERM CONTEXT</p><h1>Goals</h1><p>Save goals that ZERO AGENT can consider as context. You control their status.</p></div><button class="subtle-button" id="refreshGoals">↻ Refresh</button></div><form class="goal-form" id="goalForm"><input id="goalTitle" maxlength="100" placeholder="Goal title" aria-label="Goal title" required><textarea id="goalDescription" maxlength="1000" rows="2" placeholder="Optional description" aria-label="Goal description"></textarea><button class="primary-button" type="submit">Add goal <span>＋</span></button></form><div id="goalsList" class="card-list"></div></section>
+      <!-- ============================ HISTORY ============================ -->
+      <section class="view list-view hidden" id="historyView">
+        <div class="section-heading">
+          <div><p class="eyebrow">YOUR WORK</p><h1>History</h1><p>Previous agent runs saved to your workspace.</p></div>
+          <button class="subtle-button" id="refreshHistory" type="button">↻ Refresh</button>
+        </div>
+        <div id="historyList" class="card-list"></div>
+      </section>
+
+      <!-- ============================ RESEARCH ============================ -->
+      <section class="view list-view hidden" id="researchView">
+        <div class="section-heading">
+          <div><p class="eyebrow">SOURCE LIBRARY</p><h1>Saved research</h1><p>Evidence records collected by your saved agent runs.</p></div>
+          <button class="subtle-button" id="refreshResearch" type="button">↻ Refresh</button>
+        </div>
+        <div id="researchList" class="card-list"></div>
+      </section>
+
+      <!-- ============================ BROWSER ============================ -->
+      <section class="view list-view hidden" id="browserView">
+        <div class="section-heading">
+          <div><p class="eyebrow">WEB INSPECTION</p><h1>Browser activity</h1><p>Pages inspected by guarded browser tasks in saved runs.</p></div>
+          <button class="subtle-button" id="refreshBrowser" type="button">↻ Refresh</button>
+        </div>
+        <div id="browserList" class="card-list"></div>
+      </section>
+
+      <!-- ============================ APPROVALS ============================ -->
+      <section class="view list-view hidden" id="approvalsView">
+        <div class="section-heading">
+          <div><p class="eyebrow">YOUR CONTROL</p><h1>Approvals</h1><p>Review actions that need your permission.</p></div>
+          <button class="subtle-button" id="refreshApprovals" type="button">↻ Refresh</button>
+        </div>
+        <div id="approvalsList" class="card-list"></div>
+      </section>
+
+      <!-- ============================ JOBS ============================ -->
+      <section class="view list-view hidden" id="jobsView">
+        <div class="section-heading">
+          <div><p class="eyebrow">ASYNC EXECUTION</p><h1>Background jobs</h1><p>Queue longer tasks and check their saved results.</p></div>
+          <button class="subtle-button" id="refreshJobs" type="button">↻ Refresh</button>
+        </div>
+        <form class="job-form" id="jobForm">
+          <textarea id="jobMessage" rows="3" maxlength="4000" placeholder="Describe a task to run in the background…" aria-label="Background task" required></textarea>
+          <button class="primary-button" type="submit">Queue task <span aria-hidden="true">＋</span></button>
+        </form>
+        <div id="jobsList" class="card-list"></div>
+      </section>
+
+      <!-- ============================ GOALS ============================ -->
+      <section class="view list-view hidden" id="goalsView">
+        <div class="section-heading">
+          <div><p class="eyebrow">LONG-TERM CONTEXT</p><h1>Goals</h1><p>Save goals that ZERO AGENT can consider as context. You control their status.</p></div>
+          <button class="subtle-button" id="refreshGoals" type="button">↻ Refresh</button>
+        </div>
+        <form class="goal-form" id="goalForm">
+          <input id="goalTitle" maxlength="100" placeholder="Goal title" aria-label="Goal title" required>
+          <textarea id="goalDescription" maxlength="1000" rows="2" placeholder="Optional description" aria-label="Goal description"></textarea>
+          <button class="primary-button" type="submit">Add goal <span aria-hidden="true">＋</span></button>
+        </form>
+        <div id="goalsList" class="card-list"></div>
+      </section>
+
+      <!-- ============================ SETTINGS ============================ -->
+      <section class="view list-view hidden" id="settingsView">
+        <div class="section-heading">
+          <div><p class="eyebrow">WORKSPACE CONTROL</p><h1>Settings</h1><p>Appearance, privacy, connection and the agent capabilities reported by your Worker.</p></div>
+          <button class="subtle-button" id="refreshSettings" type="button">↻ Refresh</button>
+        </div>
+        <div id="settingsList" class="settings-list"></div>
+      </section>
     </main>
   </div>
 
   <div class="modal-backdrop" id="authModal">
     <form class="auth-card" id="authForm">
-      <div class="welcome-orb small-orb"><span>Z</span></div>
-      <p class="eyebrow">SECURE CONNECTION</p><h2>Connect to ZERO AGENT</h2>
+      <div class="welcome-orb small-orb" aria-hidden="true"><span>Z</span></div>
+      <p class="eyebrow">SECURE CONNECTION</p>
+      <h2>Connect to ZERO AGENT</h2>
       <p>Enter the API key configured in your Cloudflare Worker. It stays in this browser tab only.</p>
       <label for="apiKeyInput">API key</label>
       <input id="apiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key" required>
-      <button class="primary-button" type="submit" id="connectButton">Connect securely <span>→</span></button>
+      <button class="primary-button" type="submit" id="connectButton">Connect securely <span aria-hidden="true">→</span></button>
       <div class="auth-error" id="authError" role="alert"></div>
       <small class="privacy-note">Your key is kept in session storage and sent only to this ZERO AGENT origin.</small>
     </form>
   </div>
-  <div class="toast" id="toast" role="status"></div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
