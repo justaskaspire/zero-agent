@@ -1,0 +1,10 @@
+{
+  "d1_databases": [
+    {
+      "binding": "PREVIEW_DB",
+      "database_name": "agent-zero-memory-preview",
+      "database_id": "090cc6cc-d52f-4c99-a3a6-8baf94b53021",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
