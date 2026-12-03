@@ -1,5 +1,5 @@
 // Network-first app code keeps installed ZERO AGENT clients up to date.
-const CACHE_NAME = "zero-agent-v3-shell-v2";
+const CACHE_NAME = "zero-agent-v3-shell-teamily-1";
 const APP_SHELL = [
   "/",
   "/index.html",
