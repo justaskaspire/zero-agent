@@ -40,3 +40,23 @@ binding = "BROWSER"
 RESEARCH_EGRESS_POLICY_VERIFIED = "false"
 REQUIRE_RESEARCH_EGRESS = "true"
 REQUIRE_PERSISTENCE = "true"
+
+# Isolated Worker Preview configuration. Production bindings above remain unchanged.
+[previews]
+
+[[previews.d1_databases]]
+binding = "AGENT_DB"
+database_name = "agent-zero-memory-preview"
+database_id = "090cc6cc-d52f-4c99-a3a6-8baf94b53021"
+migrations_dir = "migrations"
+
+[previews.ai]
+binding = "AI"
+
+[previews.browser]
+binding = "BROWSER"
+
+[previews.vars]
+RESEARCH_EGRESS_POLICY_VERIFIED = "false"
+REQUIRE_RESEARCH_EGRESS = "true"
+REQUIRE_PERSISTENCE = "true"
